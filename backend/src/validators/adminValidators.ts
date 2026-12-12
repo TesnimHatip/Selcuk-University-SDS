@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ALL_ROLES, CANCEL_POLICIES, RESET_REQUEST_STATUS, TERM_SEASONS, TERM_STATUS } from '../utils/constants';
 import { academicYearSchema, emailSchema, objectIdSchema } from './common';
-import { policyComponentsSchema } from './courseValidators';
+import { planFields, planGiven } from './courseValidators';
 
 const nameSchema = (label: string) =>
   z
@@ -24,6 +24,7 @@ export const createUserSchema = z.object({
   personnelNumber: personnelNumberSchema,
   role: roleSchema.default('OGRETIM_ELEMANI'),
   department: objectIdSchema.nullable().optional(),
+  faculty: objectIdSchema.nullable().optional(),
 });
 
 export const updateUserSchema = z
@@ -220,6 +221,20 @@ export const opticalLayoutSchema = z
   })
   .superRefine((t, ctx) => noOverlap(t.fields, ctx));
 
+const printFormSchema = z.object({
+  optionCount: z.number({ error: 'Şık sayısı sayısal olmalıdır.' }).int('Şık sayısı tam sayı olmalıdır.').min(2, 'En az 2 şık olmalıdır.').max(5, 'En fazla 5 şık (A–E) desteklenir.'),
+  bookletCount: z.number({ error: 'Kitapçık sayısı sayısal olmalıdır.' }).int('Kitapçık sayısı tam sayı olmalıdır.').min(0, 'Kitapçık sayısı negatif olamaz.').max(26, 'En fazla 26 kitapçık kodu olabilir.'),
+  title: z.string().trim().max(100).optional(),
+});
+const looseRange = z.object({ startIndex: positiveInt('Başlangıç sütunu', 1000), endIndex: positiveInt('Bitiş sütunu', 1000) });
+/** Drawing request of the editor: overlapping ranges are accepted, because showing them is the point. */
+export const templateIllustrationSchema = z.object({
+  name: z.string().trim().max(100).optional(),
+  fields: z.object({ studentNumber: looseRange, studentName: looseRange.nullable(), bookletType: looseRange.nullable(), examType: looseRange.nullable(), answers: looseRange }),
+  form: printFormSchema.nullable().optional(),
+});
+export const templateFormQuerySchema = z.object({ format: z.enum(['pdf', 'svg']).optional(), version: z.string().regex(/^\d{1,4}$/).optional() });
+
 export const opticalTemplateSchema = z
   .object({
     name: z.string().trim().min(2, 'Şablon adı en az 2 karakter olmalıdır.').max(100),
@@ -241,6 +256,7 @@ export const opticalTemplateSchema = z
           }
         }, 'Cevap anahtarı satırı kuralı geçerli bir düzenli ifade olmalıdır.'),
     }),
+    form: printFormSchema.nullable().optional(),
     isDefault: z.boolean().optional(),
     isActive: z.boolean().optional(),
     note: z.string().trim().max(300).optional(),
@@ -260,14 +276,14 @@ const letterGradesSchema = z
 
 export const institutionPolicySchema = z.object({
   effectiveTermId: objectIdSchema.nullable(),
-  components: policyComponentsSchema,
+  ...planFields,
   makeupReplacesFinal: z.boolean(),
   passingScore: scoreSchema('Geçme notu'),
   minFinalScore: scoreSchema('Final alt sınırı').nullable(),
   letterGrades: letterGradesSchema,
   cancelPolicy: z.enum(Object.values(CANCEL_POLICIES) as [string, ...string[]], { error: 'Geçersiz iptal soru kuralı.' }),
   note: z.string().trim().max(300).optional(),
-});
+}).refine(planGiven, { message: 'En az bir değerlendirme bileşeni tanımlanmalıdır.', path: ['components'] });
 
 // ------------------------------------------------------------------ organisation
 
@@ -311,7 +327,16 @@ export const errorLogQuerySchema = z.object({
   page: z.string().regex(/^\d{1,4}$/).optional(),
 });
 
+const dayOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Tarih YYYY-AA-GG biçiminde olmalıdır.').refine((v) => !Number.isNaN(Date.parse(v)), 'Geçersiz tarih.');
 export const auditQuerySchema = z.object({
+  view: z.enum(['yonetim', 'ders']).optional(),
+  category: z.enum(['OTURUM', 'KULLANICI', 'YAPI', 'KURAL', 'SINAV', 'NOT', 'YAPAY_ZEKA', 'RAPOR']).optional(),
+  actor: z.string().trim().max(100).optional(),
+  q: z.string().trim().max(100).optional(),
+  result: z.enum(['BASARILI', 'BASARISIZ']).optional(),
+  from: dayOnly.optional(),
+  to: dayOnly.optional(),
+  format: z.enum(['csv', 'xlsx']).optional(),
   action: z.string().trim().max(60).optional(),
   departmentId: objectIdSchema.optional(),
   courseId: objectIdSchema.optional(),

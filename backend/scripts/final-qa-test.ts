@@ -236,7 +236,9 @@ async function main() {
   r = await call('PUT', `/exams/${abExam}/canonical-map`, ayse.token, { mappings: [{ booklet: 'B', positions }], reason: 'Eşleme kontrol edildi' });
   check('re-saving the same mapping needs no reason', r.status === 200);
   r = await call('GET', `/admin/audit-logs?action=CANONICAL_MAP_SAVED`, dean.token);
-  check('mapping saves are audited', r.status === 200 && JSON.stringify(r.json).includes('kitapçık soru eşlemesi'), r.json?.data?.logs?.length);
+  check('mapping saves are audited', r.status === 200 && r.json.data.logs.length >= 1 && r.json.data.logs.every((l: Json) => l.action === 'CANONICAL_MAP_SAVED' && l.actorName), r.json?.data?.logs?.length);
+  const teamLog = (await call('GET', '/audit/logs?action=CANONICAL_MAP_SAVED', ayse.token)).json;
+  check('the course team sees which booklets were mapped', JSON.stringify(teamLog).includes('kitapçık eşlemesi kaydedildi (B'), teamLog?.data?.logs?.[0]);
 
   // Historical exam keeps its template version after a layout change.
   r = await call('PUT', `/admin/optical-templates/${tplId}`, dean.token, { ...tpl, description: 'Açıklama düzeltildi', encoding: 'utf-8', note: 'UTF-8 dosyalar için' });

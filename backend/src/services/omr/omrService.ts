@@ -1,8 +1,6 @@
 import crypto from 'crypto';
-import fs from 'fs/promises';
 import path from 'path';
 import sharp from 'sharp';
-import { env } from '../../config/env';
 import type { CourseDocument } from '../../models/Course';
 import type { ExamDocument } from '../../models/Exam';
 import type { IOmrLayout } from '../../models/Governance';
@@ -14,6 +12,7 @@ import { ANSWER_OPTIONS } from '../../utils/constants';
 import { audit, displayName } from '../auditService';
 import { examLabel, importScannedRecords } from '../exams/examService';
 import { pdfPageScans } from '../files/pdfImages';
+import { readStoredFile, removeFile, saveFile } from '../storage';
 
 /**
  * "AI ile Optik Tara": reads photographed/scanned optical forms (JPG, JPEG,
@@ -45,9 +44,6 @@ const MARK_CENTRES = (l: IOmrLayout) => ({
 });
 /** Asymmetric orientation bar (top centre) used to detect upside-down or sideways images. */
 const ORIENTATION_BAR = (l: IOmrLayout) => ({ x: l.width / 2, y: 60 });
-
-export const OMR_DIR = path.join(env.uploadDir, 'omr');
-const scanPath = (storedName: string) => path.join(OMR_DIR, path.basename(storedName));
 
 // ------------------------------------------------------------------ geometry
 
@@ -365,6 +361,26 @@ export interface OmrReadResult {
   warnings: string[];
 }
 
+/**
+ * The scanned page in the form's own orientation with a function that maps form coordinates to
+ * image pixels. Used to draw the result on the real scan; null when the form cannot be located.
+ */
+export async function locatedPage(buffer: Buffer, l: IOmrLayout = DEFAULT_OMR_LAYOUT) {
+  const meta = await sharp(buffer, { limitInputPixels: 60_000_000 }).rotate().metadata().catch(() => null);
+  if (!meta?.width || !meta.height) return null;
+  for (const t of (meta.width > meta.height ? [90, 270] : [0, 180]) as (0 | 90 | 180 | 270)[]) {
+    const gray = await normalise(buffer, l, t);
+    const a = aligner(gray, l);
+    if (!a || !orientationOk(gray, a.map, l)) continue;
+    let img = sharp(await sharp(buffer, { limitInputPixels: 60_000_000 }).rotate().toBuffer());
+    if (t) img = sharp(await img.rotate(t).toBuffer());
+    const page = await img.flatten({ background: '#ffffff' }).resize(l.width, l.height, { fit: 'fill' }).jpeg({ quality: 82 }).toBuffer();
+    return { page, map: a.map, layout: l };
+  }
+  return null;
+}
+export const formGeometry = { answerCentre, digitCentre, bookletCentre };
+
 /** The orientation bar (top centre) must be dark and its mirrored position light. */
 function orientationOk(g: Gray, map: Mapper, l: IOmrLayout) {
   const bar = discMean(g, map(ORIENTATION_BAR(l)), 9);
@@ -515,7 +531,6 @@ export async function uploadScans(exam: ExamDocument, user: UserDocument, upload
   const existing = await OmrScan.countDocuments({ exam: exam._id });
   const pages = (await Promise.all(uploads.map(async (u) => (await pagesOf(u)).map((p, i, all) => ({ ...p, name: all.length > 1 ? `${u.originalName} (sayfa ${i + 1})` : u.originalName }))))).flat();
   if (existing + pages.length > 2000) throw AppError.badRequest('Bir sınav için en fazla 2000 form görüntüsü okunabilir.');
-  await fs.mkdir(OMR_DIR, { recursive: true });
   const l = layoutFor(exam);
   const created: OmrScanDocument[] = [];
   const warnings: string[] = [];
@@ -523,7 +538,7 @@ export async function uploadScans(exam: ExamDocument, user: UserDocument, upload
     // Without an answer key yet, the whole form is read; trailing blanks are trimmed on import (as for the TXT file).
     const read = await readForm(p.buffer, l, exam.questionCount || l.answers.questions);
     const storedName = `${exam._id.toString()}-${crypto.randomBytes(8).toString('hex')}${p.ext}`;
-    await fs.writeFile(scanPath(storedName), p.buffer);
+    await saveFile('omr', storedName, p.buffer);
     warnings.push(...read.warnings.map((w) => `${p.name}: ${w}`));
     created.push(
       await OmrScan.create({
@@ -564,7 +579,7 @@ async function scanOf(exam: ExamDocument, id: string) {
 
 export async function scanImage(exam: ExamDocument, id: string) {
   const scan = await scanOf(exam, id);
-  const data = await fs.readFile(scanPath(scan.storedName)).catch(() => null);
+  const data = await readStoredFile('omr', scan.storedName);
   if (!data) throw AppError.notFound('Görüntü dosyası sunucuda bulunamadı.');
   return { data, mime: scan.storedName.endsWith('.png') ? 'image/png' : 'image/jpeg' };
 }
@@ -615,7 +630,7 @@ export async function reviewScan(
 export async function deleteScan(exam: ExamDocument, id: string) {
   const scan = await scanOf(exam, id);
   if (scan.imported) throw AppError.conflict('Sınava aktarılmış form silinemez; yeniden okutma yapın.');
-  await fs.rm(scanPath(scan.storedName), { force: true });
+  await removeFile('omr', scan.storedName);
   await scan.deleteOne();
 }
 

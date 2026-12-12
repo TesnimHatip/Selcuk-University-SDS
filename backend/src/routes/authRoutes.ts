@@ -12,6 +12,7 @@ router.post('/forgot-password', forgotPasswordLimiter, validate({ body: forgotPa
 
 // Reachable while mustChangePassword is true.
 router.get('/me', authenticate, auth.me);
+router.post('/logout', authenticate, auth.logout);
 router.post('/change-password', authenticate, validate({ body: changePasswordSchema }), auth.changePassword);
 
 export default router;

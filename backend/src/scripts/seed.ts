@@ -2,7 +2,10 @@
  * Development seed (Phase 3 structure). Clears the SDS collections and inserts
  * a demo faculty with two departments, terms, synthetic Bologna courses,
  * offerings, users of all four roles, optical templates and sample exams.
- * Demo credentials are listed in README.md for development use only.
+ * Every account gets its own random password that must be changed at the first
+ * login. They are written once to ILK-GIRIS-BILGILERI-<veritabanı>.txt (ignored
+ * by git). Fixed passwords exist only in disposable "..._test" databases, because
+ * the automated tests have to sign in.
  *
  *   npm run seed
  *
@@ -11,6 +14,8 @@
  * Use a separate database for tests, e.g.
  *   MONGODB_URI=mongodb://127.0.0.1:27017/sds_test npm run seed
  */
+import fs from 'fs';
+import path from 'path';
 import type { Types } from 'mongoose';
 import mongoose from 'mongoose';
 import { connectDatabase, disconnectDatabase } from '../config/db';
@@ -46,7 +51,7 @@ import { autoMatch } from '../services/exams/matching';
 import { distributePoints, regrade } from '../services/exams/grading';
 import { parseOpticalText } from '../services/files/opticalTextParser';
 import { ROLES, termOrder, type ExamType, type Role, type TermSeason, type TermStatus } from '../utils/constants';
-import { hashPassword } from '../utils/password';
+import { generateTemporaryPassword, hashPassword } from '../utils/password';
 import { encodeOpticalFile, formatOpticalLine, generateAnswerKeys, generateStudents, simulateSheets } from './sampleData';
 import { checkSeedTarget } from './seedGuard';
 
@@ -58,12 +63,14 @@ interface SeedUser {
   personnelNumber: string;
   role: Role;
   department: 'BM' | 'EEM' | null;
+  /** Used only in "..._test" databases. */
   password: string;
   mustChangePassword: boolean;
 }
 
 const USERS: SeedUser[] = [
   { key: 'admin', name: 'Dekanlık', surname: 'Yönetimi', email: 'admin@selcuk.edu.tr', personnelNumber: 'P0001', role: ROLES.DEKANLIK, department: null, password: 'Admin2026!', mustChangePassword: false },
+  { key: 'bilgi', name: 'Bilgi İşlem', surname: 'Yöneticisi', email: 'bilgiislem@selcuk.edu.tr', personnelNumber: 'P0002', role: ROLES.BILGI_ISLEM, department: null, password: 'Bilgi2026!', mustChangePassword: false },
   // Department head of Bilgisayar Mühendisliği; also teaches.
   { key: 'mehmet', name: 'Mehmet', surname: 'Kaya', email: 'mehmet.kaya@selcuk.edu.tr', personnelNumber: 'P1001', role: ROLES.OGRETIM_ELEMANI, department: 'BM', password: 'Ogretim2026!', mustChangePassword: false },
   { key: 'ayse', name: 'Ayşe', surname: 'Yılmaz', email: 'ayse.yilmaz@selcuk.edu.tr', personnelNumber: 'P1002', role: ROLES.OGRETIM_ELEMANI, department: 'BM', password: 'Ogretim2026!', mustChangePassword: false },
@@ -155,8 +162,11 @@ async function seedExam(
       answerKey: answers.map((a, i) => ({ question: i + 1, accepted: [a], points: points[i] })),
     }));
     if (opts.bookletCount > 1) {
-      // The simulated booklets share question order; the teacher has confirmed that mapping.
-      exam.canonicalMap = Object.keys(keys).filter((c) => c !== 'A').map((booklet) => ({ booklet, positions: Array.from({ length: opts.questionCount }, (_, i) => i + 1) }));
+      // The simulated booklets share the question order and swap two options where the key letters differ.
+      const swap = (a: string, b: string) => 'ABCDE'.split('').map((l) => (l === a ? b : l === b ? a : l)).join('');
+      exam.canonicalMap = Object.entries(keys)
+        .filter(([c]) => c !== 'A')
+        .map(([booklet, answers]) => ({ booklet, positions: answers.map((_, i) => i + 1), options: answers.map((l, i) => swap(keys.A[i], l)) }));
     }
     exam.learningOutcomes = [
       { code: 'ÖÇ1', description: 'Nesne yönelimli programlamanın temel kavramlarını açıklar.', questions: [1, 2, 3, 4, 5, 6, 7] },
@@ -199,8 +209,19 @@ async function seed() {
   };
 
   const users: Record<string, InstanceType<typeof User>> = {};
-  for (const { key, password, department, ...data } of USERS) {
-    users[key] = await User.create({ ...data, department: department ? departments[department]._id : null, passwordHash: await hashPassword(password), isActive: true });
+  const isTestDatabase = /_test$/i.test(dbName ?? '');
+  const handover: string[] = [];
+  for (const { key, password: testPassword, department, ...data } of USERS) {
+    const password = isTestDatabase ? testPassword : generateTemporaryPassword(12);
+    if (!isTestDatabase) handover.push(`${data.email.padEnd(32)} ${password}`);
+    users[key] = await User.create({
+      ...data,
+      mustChangePassword: isTestDatabase ? data.mustChangePassword : true,
+      department: department ? departments[department]._id : null,
+      faculty: data.role === ROLES.DEKANLIK ? faculty._id : null,
+      passwordHash: await hashPassword(password),
+      isActive: true,
+    });
   }
   const admin = users.admin;
 
@@ -312,7 +333,11 @@ async function seed() {
   console.log(`  users:   ${await User.countDocuments()}`);
   console.log(`  courses: ${await Course.countDocuments()}`);
   console.log(`  exams:   ${await Exam.countDocuments()}`);
-  console.log('  Demo credentials are listed in README.md.');
+  if (handover.length) {
+    const file = path.resolve(__dirname, `../../../ILK-GIRIS-BILGILERI-${dbName}.txt`);
+    fs.writeFileSync(file, `SDS örnek ortamı (${dbName}) — ilk giriş bilgileri. Şifreler ilk girişte değiştirilir; kullandıktan sonra bu dosyayı silin.\r\n\r\n${handover.join('\r\n')}\r\n`, { mode: 0o600 });
+    console.log(`  İlk giriş bilgileri: ${file}`);
+  } else console.log('  Test veritabanı: sabit test şifreleri kullanıldı.');
 }
 
 seed()

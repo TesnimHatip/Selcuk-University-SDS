@@ -12,6 +12,7 @@ import {
   listCoursesQuerySchema,
   offeringPolicySchema,
   reasonBodySchema,
+  termBonusSchema,
 } from '../validators/courseValidators';
 import { createExamSchema } from '../validators/examValidators';
 
@@ -48,6 +49,7 @@ router.delete(
 router.get('/:courseId/assessment-policy', ...course, courses.getAssessmentPolicy);
 router.put('/:courseId/assessment-policy', ...course, requireResponsible, validate({ body: offeringPolicySchema }), courses.saveAssessmentPolicy);
 router.get('/:courseId/term-evaluation', ...course, courses.getTermEvaluation);
+router.put('/:courseId/term-bonus', ...course, validate({ body: termBonusSchema }), courses.setTermBonus);
 router.post('/:courseId/term-evaluation/finalize', ...course, requireResponsible, validate({ body: finalizeSchema }), courses.finalizeTermEvaluation);
 
 export default router;

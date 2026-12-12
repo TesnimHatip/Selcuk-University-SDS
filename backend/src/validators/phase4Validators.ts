@@ -11,7 +11,11 @@ export const examSubIdSchema = z.object({ examId: objectIdSchema, id: objectIdSc
 export const examQuestionParamSchema = z.object({ examId: objectIdSchema, question: z.coerce.number().int().min(1).max(MAX_QUESTIONS * 2) });
 
 // ---------------------------------------------------------------- question extraction
-export const extractSchema = z.object({ useAi: z.boolean().optional() });
+export const extractSchema = z.object({
+  useAi: z.boolean().optional(),
+  /** Separate, explicit permission to let the AI solve questions whose answer is not in the document. */
+  allowInference: z.boolean().optional(),
+});
 export const approveExtractionSchema = z.object({
   items: z
     .array(
@@ -64,16 +68,31 @@ export const openAnswersSchema = z.object({ answers: z.array(z.object({ studentI
 export const scoreDecisionSchema = z.object({ action: z.enum(['KABUL', 'DUZENLE', 'RED']), score: z.number({ error: 'Puan sayısal olmalıdır.' }).min(0, 'Puan negatif olamaz.').max(1000, 'Puan en fazla 1000 olabilir.').optional(), note });
 
 // ---------------------------------------------------------------- reports
+const paperCount = z.coerce.number({ error: 'Kâğıt sayısı sayısal olmalıdır.' }).int('Kâğıt sayısı tam sayı olmalıdır.').min(0, 'Kâğıt sayısı negatif olamaz.').max(20, 'Her gruptan en fazla 20 kâğıt seçilebilir.');
 export const reportQuerySchema = z.object({
-  type: z.enum(['SINAV_BASARI', 'OGRENCI_PERFORMANS', 'SORU_ANALIZ', 'OGRENME_CIKTISI', 'DONEM_DEGERLENDIRME', 'IYILESTIRME', 'BOLUM', 'FAKULTE', 'MUDEK'], { error: 'Geçersiz rapor türü.' }),
+  type: z.enum(['SINAV_DEGERLENDIRME', 'SINAV_BASARI', 'OGRENCI_PERFORMANS', 'SORU_ANALIZ', 'OGRENME_CIKTISI', 'DONEM_DEGERLENDIRME', 'IYILESTIRME', 'BOLUM', 'FAKULTE', 'MUDEK'], { error: 'Geçersiz rapor türü.' }),
   examId: objectIdSchema.optional(),
   courseId: objectIdSchema.optional(),
   departmentId: objectIdSchema.optional(),
   facultyId: objectIdSchema.optional(),
   termId: objectIdSchema.optional(),
   anonymize: z.enum(['true', 'false']).optional(),
+  high: paperCount.optional(),
+  middle: paperCount.optional(),
+  low: paperCount.optional(),
   format: z.enum(['pdf', 'xlsx', 'docx']).optional(),
 });
+export const submissionSchema = z.object({
+  type: z.enum(['SINAV_DEGERLENDIRME', 'DONEM_DEGERLENDIRME', 'MUDEK'], { error: 'Bu rapor türü gönderilemez.' }),
+  examId: objectIdSchema.optional(),
+  courseId: objectIdSchema.optional(),
+  papers: z.object({ high: paperCount, middle: paperCount, low: paperCount }).optional(),
+  includeIdentities: z.boolean().optional(),
+  note: z.string().trim().max(500, 'Açıklama en fazla 500 karakter olabilir.').optional(),
+});
+export const submissionListSchema = z.object({ courseId: objectIdSchema.optional(), departmentId: objectIdSchema.optional(), termId: objectIdSchema.optional(), status: z.enum(['GONDERILDI', 'REVIZYON_ISTENDI']).optional() });
+export const submissionReportQuerySchema = z.object({ version: z.string().regex(/^\d{1,4}$/).optional(), format: z.enum(['pdf', 'xlsx', 'docx', 'json']).optional() });
+export const revisionSchema = z.object({ reason: z.string({ error: 'Gerekçe zorunludur.' }).trim().min(5, 'Gerekçe en az 5 karakter olmalıdır.').max(500, 'Gerekçe en fazla 500 karakter olabilir.') });
 export const archiveReportSchema = z.object({
   type: reportQuerySchema.shape.type,
   examId: objectIdSchema.optional(),

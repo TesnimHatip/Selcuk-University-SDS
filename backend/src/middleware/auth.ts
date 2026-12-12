@@ -4,7 +4,8 @@ import { User } from '../models/User';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
 import { effectiveRole, type Role } from '../utils/constants';
-import { verifyToken } from '../utils/token';
+import { RevokedSession } from '../models/RevokedSession';
+import { tokenHash, verifyToken } from '../utils/token';
 
 /**
  * Verifies the bearer token and loads the user from the database on every
@@ -26,7 +27,11 @@ export const authenticate = asyncHandler(async (req, _res, next) => {
     throw AppError.unauthorized('Geçersiz oturum. Lütfen tekrar giriş yapın.', 'INVALID_TOKEN');
   }
 
-  const user = await User.findById(payload.sub).select('+tokenVersion');
+  const [user, revoked] = await Promise.all([
+    User.findById(payload.sub).select('+tokenVersion'),
+    RevokedSession.exists({ tokenHash: tokenHash(header.slice(7)) }),
+  ]);
+  if (revoked) throw AppError.unauthorized('Oturum kapatıldı. Lütfen tekrar giriş yapın.', 'SESSION_ENDED');
   if (!user || user.tokenVersion !== payload.tv) {
     throw AppError.unauthorized('Oturumunuz geçersiz hale geldi. Lütfen tekrar giriş yapın.', 'INVALID_TOKEN');
   }

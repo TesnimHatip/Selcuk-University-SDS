@@ -48,13 +48,45 @@ export function positionsFor(exam: Pick<IExam, 'bookletCount' | 'questionCount' 
   return m && m.positions.length === n ? m.positions : null;
 }
 
+// ------------------------------------------------------------------ option correspondence
+
+const LETTERS = 'ABCDEFGHIJ';
+
+/** Option order of canonical question k in a booklet ("CABDE"), or null when it is not defined. */
+export function optionOrderFor(exam: Pick<IExam, 'bookletCount' | 'questionCount' | 'canonicalMap'>, booklet: string, k: number): string | null {
+  if (booklet === 'A' || exam.bookletCount === 1) return LETTERS;
+  const m = exam.canonicalMap.find((x) => x.booklet === booklet);
+  return m?.options && m.options.length === (exam.questionCount ?? 0) ? m.options[k - 1] || null : null;
+}
+
+/** Letter printed in the booklet for a canonical option. */
+export const toBookletLetter = (order: string, canonical: string) => order[LETTERS.indexOf(canonical)] ?? null;
+/** Canonical option behind a letter marked in the booklet. */
+export const toCanonicalLetter = (order: string, printed: string) => {
+  const i = order.indexOf(printed);
+  return i < 0 ? null : LETTERS[i];
+};
+
+/** True when the booklet's key shows that its options are ordered differently from booklet A. */
+export function optionOrderDiffers(exam: Pick<IExam, 'booklets' | 'bookletCount' | 'questionCount' | 'canonicalMap'>, booklet: string, k: number): boolean {
+  const pos = positionsFor(exam, booklet);
+  const a = exam.booklets.find((b) => b.code === 'A')?.answerKey.find((x) => x.question === k)?.accepted ?? [];
+  const b = pos ? exam.booklets.find((x) => x.code === booklet)?.answerKey.find((x) => x.question === pos[k - 1])?.accepted ?? [] : [];
+  return [...a].sort().join() !== [...b].sort().join();
+}
+
 export interface MappingIssue {
   booklet: string;
   message: string;
 }
 
 /** Duplicate, missing, invalid or conflicting references in a booklet mapping. */
-export function validateCanonicalMap(exam: Pick<IExam, 'bookletCount' | 'questionCount'>, map: ICanonicalMapping[]): MappingIssue[] {
+export function validateCanonicalMap(
+  exam: Pick<IExam, 'bookletCount' | 'questionCount'> & Partial<Pick<IExam, 'booklets' | 'cancelledQuestions'>>,
+  map: ICanonicalMapping[],
+  /** The booklet keys are being derived from the mapping, so the current ones are not compared. */
+  skipKeyCheck = false,
+): MappingIssue[] {
   const n = exam.questionCount ?? 0;
   const issues: MappingIssue[] = [];
   const codes = bookletCodes(exam.bookletCount).filter((c) => c !== 'A');
@@ -85,6 +117,32 @@ export function validateCanonicalMap(exam: Pick<IExam, 'bookletCount' | 'questio
     for (let p = 1; p <= n; p++) {
       if (!counts.has(p) && m.positions.length === n) {
         issues.push({ booklet: m.booklet, message: `${m.booklet} kitapçığının ${p}. sorusu hiçbir kanonik soruya eşlenmemiş.` });
+      }
+    }
+    if (!m.options) continue;
+    if (m.options.length !== n) {
+      issues.push({ booklet: m.booklet, message: `${m.booklet} kitapçığı için şık sırası ${n} sorunun tamamında verilmelidir (${m.options.length} soru var).` });
+      continue;
+    }
+    m.options.forEach((order, i) => {
+      const letters = [...order];
+      if (letters.length < 2 || letters.length > 5 || new Set(letters).size !== letters.length || letters.some((l) => LETTERS.indexOf(l) < 0 || LETTERS.indexOf(l) >= letters.length)) {
+        issues.push({ booklet: m.booklet, message: `${m.booklet} kitapçığı, A kitapçığının ${i + 1}. sorusu: şık sırası geçersiz ("${order}"). Her şık bir kez yer almalıdır.` });
+      }
+    });
+    if (skipKeyCheck || !exam.booklets?.length) continue;
+    // The mapped correct options must be exactly the booklet's own key: a contradiction means that
+    // either the mapping or the key is wrong, and students would be graded with a wrong letter.
+    const keyA = exam.booklets.find((b) => b.code === 'A')?.answerKey ?? [];
+    const keyB = exam.booklets.find((b) => b.code === m.booklet)?.answerKey ?? [];
+    for (let k = 1; k <= n; k++) {
+      if (exam.cancelledQuestions?.includes(k)) continue;
+      const a = keyA.find((x) => x.question === k)?.accepted ?? [];
+      const b = keyB.find((x) => x.question === m.positions[k - 1])?.accepted ?? [];
+      if (!a.length || !b.length) continue;
+      const expected = a.map((l) => toBookletLetter(m.options![k - 1], l) ?? '?').sort();
+      if (expected.join() !== [...b].sort().join()) {
+        issues.push({ booklet: m.booklet, message: `A kitapçığı ${k}. soru → ${m.booklet} kitapçığı ${m.positions[k - 1]}. soru: A anahtarındaki ${a.join('/')} şıkkı ${m.booklet} kitapçığında ${expected.join('/')} olmalı, ancak ${m.booklet} anahtarında ${[...b].sort().join('/')} var.` });
       }
     }
   }

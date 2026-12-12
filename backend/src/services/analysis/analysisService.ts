@@ -2,7 +2,7 @@ import type { ExamDocument, IStudentResult } from '../../models/Exam';
 import type { ILetterGrade } from '../../models/SystemSettings';
 import { ANSWER_OPTIONS, bookletCodes } from '../../utils/constants';
 import { round2 } from '../../utils/text';
-import { positionsFor, totalQuestionCount } from '../exams/grading';
+import { optionOrderDiffers, optionOrderFor, positionsFor, toCanonicalLetter, totalQuestionCount } from '../exams/grading';
 
 /**
  * Deterministic exam analysis. The web pages, all report formats and the AI
@@ -30,8 +30,41 @@ export const METHODS = {
     'Öğrenme çıktısı başarı yüzdesi = Σ öğrenci Σ soru (kazanılan puan × pay) / (öğrenci sayısı × Σ soru (soru puanı × pay)) × 100. Bir sorunun birden fazla çıktıya payları toplamı 1’dir; böylece aynı puan iki kez sayılmaz. İptal edilen sorular çıktı hesabına katılmaz.',
   coverage:
     'Kapsam: Kitapçık soru eşlemesi onaylanmamış kitapçığı kullanan öğrenciler soru ve öğrenme çıktısı analizine katılamaz. Kapsam "analiz edilen / sınava giren öğrenci" olarak gösterilir, sonuç "Kısmi Analiz" olarak işaretlenir ve eksik gözlem başarısızlık (%0) sayılmaz. Öğrenci puanları her kitapçığın kendi cevap anahtarıyla hesaplanır ve eşlemeden etkilenmez.',
-  representative: 'Temsili kâğıtlar: puana göre sıralı listede %10, %50 ve %90 konumlarındaki öğrenciler.',
+  representative:
+    'Temsili kâğıtlar: en yüksek puanlılar, sınıf medyanına en yakın puanlılar ve en düşük puanlılar. Eşit puanda öğrenci numarası küçük olan önce seçilir; bir öğrenci yalnızca bir grupta yer alır (önce en yüksek, sonra en düşük, sonra orta grup seçilir).',
+  optionDistribution:
+    'Şık dağılımı A kitapçığının şıklarına göredir: diğer kitapçıklarda işaretlenen harf, onaylı şık eşlemesiyle A kitapçığındaki karşılığına çevrilir. Şık sırası farklı olduğu halde eşlemesi tanımlanmamış kitapçıklar dağılıma katılmaz.',
 };
+
+export interface RepresentativeCounts {
+  high: number;
+  middle: number;
+  low: number;
+}
+/**
+ * Best / middle / weakest papers. Deterministic: highest scores, scores closest to the median,
+ * lowest scores; equal scores are ordered by student number. Groups never share a student, so a
+ * small class simply yields fewer papers in the middle group.
+ */
+export function selectRepresentatives(students: Pick<IStudentResult, '_id' | 'studentNumber' | 'attended' | 'finalScore'>[], counts: RepresentativeCounts) {
+  const scored = students.filter((s) => s.attended && s.finalScore !== null).map((s) => ({ id: s._id.toString(), no: s.studentNumber, score: s.finalScore as number }));
+  const asc = scored.map((s) => s.score).sort((a, b) => a - b);
+  const n = asc.length;
+  const median = n ? (n % 2 ? asc[(n - 1) / 2] : (asc[n / 2 - 1] + asc[n / 2]) / 2) : 0;
+  const used = new Set<string>();
+  const take = (count: number, rank: (s: (typeof scored)[number]) => number) => {
+    const out = scored
+      .filter((s) => !used.has(s.id))
+      .sort((a, b) => rank(a) - rank(b) || a.no.localeCompare(b.no, 'tr', { numeric: true }))
+      .slice(0, Math.max(0, count));
+    out.forEach((s) => used.add(s.id));
+    return out.map((s) => s.id);
+  };
+  const yuksek = take(counts.high, (s) => -s.score);
+  const dusuk = take(counts.low, (s) => s.score);
+  const orta = take(counts.middle, (s) => Math.abs(s.score - median));
+  return { yuksek, orta, dusuk, median: round2(median) };
+}
 
 export type OutcomeStatus = 'OLCULMEDI' | 'KISMI_ANALIZ' | 'YETERSIZ_VERI' | 'ULASILDI' | 'ULASILMADI';
 export const OUTCOME_STATUS_LABELS: Record<OutcomeStatus, string> = {
@@ -180,6 +213,8 @@ export function buildExamAnalysis(exam: ExamDocument, opts: AnalysisOptions) {
       }
     }
     const options: Record<string, number> = {};
+    // Booklets whose options are in another order but have no option mapping cannot be counted by letter.
+    const unmappedOptions = new Set<string>();
     if (!isOpen) {
       for (const o of ANSWER_OPTIONS) options[o] = 0;
       options['BOŞ'] = 0;
@@ -188,7 +223,16 @@ export function buildExamAnalysis(exam: ExamDocument, opts: AnalysisOptions) {
         const a = x.c!.answer;
         if (a === '') options['BOŞ']++;
         else if (a === '*') options['GEÇERSİZ']++;
-        else options[a] = (options[a] ?? 0) + 1;
+        else {
+          const booklet = x.s.bookletType ?? 'A';
+          const order = optionOrderFor(exam, booklet, k);
+          if (!order && optionOrderDiffers(exam, booklet, k)) {
+            unmappedOptions.add(booklet);
+            continue;
+          }
+          const canonical = order ? toCanonicalLetter(order, a) ?? a : a;
+          options[canonical] = (options[canonical] ?? 0) + 1;
+        }
       }
     }
     const openBins = isOpen && maxPoints
@@ -207,6 +251,7 @@ export function buildExamAnalysis(exam: ExamDocument, opts: AnalysisOptions) {
       blankPct: isOpen ? null : pct(count('BLANK'), qn),
       invalidPct: isOpen ? null : pct(count('INVALID'), qn),
       optionDistribution: isOpen ? null : options,
+      optionNote: unmappedOptions.size ? `${[...unmappedOptions].sort().join(', ')} kitapçığının şık sırası tanımlı olmadığı için şık dağılımına katılmadı.` : undefined,
       correctAnswers: isOpen
         ? null
         : codes
@@ -313,9 +358,8 @@ export function buildExamAnalysis(exam: ExamDocument, opts: AnalysisOptions) {
       outcomes: outcomeRows,
     };
   });
-  const ranked = [...scored].sort((a, b) => (b.finalScore as number) - (a.finalScore as number));
-  const pick = (q: number) => (ranked.length ? ranked[Math.min(ranked.length - 1, Math.floor(q * (ranked.length - 1)))]._id.toString() : null);
-  const representatives = { yuksek: pick(0.1), orta: pick(0.5), dusuk: pick(0.9) };
+  const rep = selectRepresentatives(students, { high: 1, middle: 1, low: 1 });
+  const representatives = { yuksek: rep.yuksek[0] ?? null, orta: rep.orta[0] ?? null, dusuk: rep.dusuk[0] ?? null };
 
   return {
     classLevel,

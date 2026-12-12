@@ -10,3 +10,5 @@ export * from './Governance';
 export * from './History';
 export * from './Phase4';
 export * from './ProgramOutcome';
+export * from './RevokedSession';
+export * from './ReportSubmission';

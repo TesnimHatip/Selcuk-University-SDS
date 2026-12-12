@@ -1,0 +1,13 @@
+{
+  "fakulte": { "kod": "TF", "ad": "Teknoloji Fakültesi" },
+  "bolumler": [
+    {
+      "kod": "BM",
+      "ad": "Bilgisayar Mühendisliği",
+      "baskan": { "ad": "Bölüm", "soyad": "Başkanı", "eposta": "bolum.baskani@ornek.edu.tr", "personelNo": "B0001" }
+    }
+  ],
+  "dekanlik": { "ad": "Dekanlık", "soyad": "Yönetimi", "eposta": "dekanlik@ornek.edu.tr", "personelNo": "D0001" },
+  "bilgiIslem": { "ad": "Bilgi İşlem", "soyad": "Yöneticisi", "eposta": "bilgi.islem@ornek.edu.tr", "personelNo": "T0001" },
+  "donem": { "akademikYil": "2026-2027", "donem": "GUZ" }
+}

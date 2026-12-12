@@ -2,14 +2,20 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { authenticate, requirePasswordChanged } from '../middleware/auth';
 import { validate } from '../middleware/validate';
+import { auditOptions, downloadAuditLogs, listAuditLogs } from '../controllers/adminController';
 import { undoAction } from '../services/undoService';
+import { auditQuerySchema } from '../validators/adminValidators';
 import { sendSuccess } from '../utils/apiResponse';
 import { asyncHandler } from '../utils/asyncHandler';
 import { objectIdSchema } from '../validators/common';
 
-/** E2: "Geri Al". Authorization is checked per action inside undoAction. */
+/** Audit trail of the signed-in person's scope (see auditQueryService), and E2 "Geri Al". Authorization is checked per action inside undoAction. */
 const router = Router();
 router.use(authenticate, requirePasswordChanged);
+
+router.get('/options', auditOptions);
+router.get('/logs', validate({ query: auditQuerySchema }), listAuditLogs);
+router.get('/export', validate({ query: auditQuerySchema }), downloadAuditLogs);
 
 router.post(
   '/:id/undo',

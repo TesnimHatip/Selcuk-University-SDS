@@ -19,7 +19,7 @@ import { headDepartmentIds } from './scopeService';
  *  - KISISEL: only the owner;
  *  - DERS: instructors assigned to any offering of the same course (Bologna definition or code);
  *  - BOLUM: staff of the department's courses and its head.
- * Dekanlık does not see personal items of instructors. Only the owner edits or deletes.
+ * Dekanlık sees only what its own course assignments (if any) allow. Only the owner edits or deletes.
  */
 
 async function scopeOf(user: UserDocument) {
@@ -33,7 +33,8 @@ async function scopeOf(user: UserDocument) {
 }
 
 async function visibilityFilter(user: UserDocument) {
-  if (effectiveRole(user.role) === ROLES.DEKANLIK) return { $or: [{ owner: user._id }, { visibility: { $in: ['DERS', 'BOLUM'] } }] };
+  // Question contents are confidential: the faculty level has no automatic access.
+  if (effectiveRole(user.role) === ROLES.BILGI_ISLEM) return { owner: user._id };
   const s = await scopeOf(user);
   return {
     $or: [

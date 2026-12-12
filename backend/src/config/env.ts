@@ -28,9 +28,14 @@ export const env = {
   mongodbUri: required('MONGODB_URI', DEFAULT_MONGODB_URI),
   jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '1d',
-  clientUrl: process.env.CLIENT_URL ?? 'http://localhost:5173',
+  /** Allowed browser origin(s), comma separated. */
+  clientUrls: (process.env.CLIENT_URL ?? 'http://localhost:5173').split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean),
   /** Private directory for temporary upload processing (not served to clients). */
   uploadDir: path.resolve(process.env.UPLOAD_DIR || path.resolve(__dirname, '../../uploads')),
+  /** "disk" (default) or "gridfs" (files inside MongoDB, for hosts without a persistent disk). */
+  fileStorage: (process.env.FILE_STORAGE ?? 'disk').trim().toLowerCase() === 'gridfs' ? ('gridfs' as const) : ('disk' as const),
+  /** When set, the API also serves the built web application from this directory (single-service deployment). */
+  webDir: process.env.WEB_DIR ? path.resolve(process.env.WEB_DIR) : '',
   // AI settings stay server-side only. They are read here so that a later phase
   // can use them; they are never sent to the client.
   ai: {

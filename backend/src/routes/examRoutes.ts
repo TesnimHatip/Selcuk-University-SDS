@@ -10,6 +10,9 @@ import { uploadOmr, uploadOptical, uploadQuestion, uploadSpreadsheet } from '../
 import { validate } from '../middleware/validate';
 import {
   answerKeySchema,
+  applyBookletsSchema,
+  bookletParamSchema,
+  generateBookletsSchema,
   assignMatchSchema,
   bonusSchema,
   bookletOverrideSchema,
@@ -20,6 +23,7 @@ import {
   manualScoreSchema,
   openQuestionsSchema,
   openScoresSchema,
+  papersQuerySchema,
   replaceQuerySchema,
   studentParamSchema,
 } from '../validators/examValidators';
@@ -64,6 +68,12 @@ router.post('/:examId/steps/class-list/complete', ...exam, exams.completeClassLi
 // Stage 2
 router.put('/:examId/answer-key', ...exam, validate({ body: answerKeySchema }), exams.saveAnswerKey);
 router.put('/:examId/canonical-map', ...exam, validate({ body: canonicalMapSchema }), exams.saveCanonicalMap);
+// Booklets B, C, D…: mapping suggestion from a document, automatic generation and the printable booklet
+const booklet = [validate({ params: bookletParamSchema }), requireExamAccess];
+router.post('/:examId/booklets/:code/suggest-mapping', ...booklet, uploadQuestion.single('file'), exams.suggestMapping);
+router.post('/:examId/booklets/preview', ...exam, validate({ body: generateBookletsSchema }), exams.previewBooklets);
+router.post('/:examId/booklets/generate', ...exam, validate({ body: applyBookletsSchema }), exams.applyBooklets);
+router.get('/:examId/booklets/:code/document', ...booklet, exams.bookletDocument);
 router.get('/:examId/answer-key-versions', ...exam, exams.answerKeyVersions);
 
 // Stage 3
@@ -94,6 +104,10 @@ const oq = [validate({ params: examQuestionParamSchema }), requireExamAccess];
 
 // Advanced statistics (shared with reports and AI evidence)
 router.get('/:examId/statistics', ...exam, p4.statistics);
+
+// Best / middle / weakest papers with the result drawn on the optical sheet
+router.get('/:examId/papers', ...exam, validate({ query: papersQuerySchema }), p4.listPapers);
+router.get('/:examId/papers/pdf', ...exam, validate({ query: papersQuerySchema }), p4.downloadPapers);
 
 // "AI ile Cevap Anahtarı Oluştur" + "AI Cevap Anahtarı Kontrolü"
 router.post('/:examId/question-extractions', ...exam, validate({ body: extractSchema }), p4.extract);

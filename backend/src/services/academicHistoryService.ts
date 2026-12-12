@@ -9,13 +9,14 @@ import { AcademicTerm, termLabel } from '../models/Organization';
 import { ImprovementAction, LearningOutcomeRevision, ReportArchive, type ActionStatus } from '../models/Phase4';
 import type { UserDocument } from '../models/User';
 import { AppError } from '../utils/AppError';
-import { EXAM_STATUS, EXAM_TYPE_LABELS, ROLES, effectiveRole } from '../utils/constants';
+import { EXAM_STATUS, EXAM_TYPE_LABELS } from '../utils/constants';
 import { round2 } from '../utils/text';
 import { audit, displayName } from './auditService';
 import { getAssignment } from './courseAccessService';
 import { examLabel } from './exams/examService';
 import { resolvePolicy } from './policyService';
-import { isHeadOf, headDepartmentIds } from './scopeService';
+import { ReportSubmission, SUBMISSION_STATUS_LABELS } from '../models/ReportSubmission';
+import { isHeadOf, visibleDepartmentIds } from './scopeService';
 import { getTermEvaluation } from './termEvaluationService';
 import { offeringOutcomes } from './reports/reportModel';
 
@@ -33,13 +34,24 @@ async function loadCourse(id: string) {
   return course;
 }
 
-/** Course staff, the head of the course's department, or Dekanlık (aggregates only for the latter two). */
+/**
+ * Live academic data (results, comparisons, improvement records) belongs to the course team. The
+ * department head and Dekanlık work with the reports the instructor sent, never with this data.
+ */
 export async function assertAcademicAccess(user: UserDocument, course: CourseDocument, manage = false) {
   const a = await getAssignment(user._id, course._id);
   if (a && (!manage || a.assignmentRole === 'SORUMLU')) return 'STAFF' as const;
-  if (effectiveRole(user.role) === ROLES.DEKANLIK) return 'DEAN' as const;
-  if (course.department && (await isHeadOf(user._id, course.department))) return 'HEAD' as const;
-  throw AppError.forbidden(manage ? 'Bu işlem yalnızca dersin sorumlu öğretim elemanı, bölüm başkanı veya Dekanlık tarafından yapılabilir.' : 'Bu derse erişim yetkiniz bulunmuyor.', 'COURSE_ACCESS_DENIED');
+  throw AppError.forbidden(
+    manage ? 'Bu işlem yalnızca dersin sorumlu öğretim elemanı tarafından yapılabilir.' : 'Ders sonuçları yalnızca dersin öğretim elemanlarına açıktır. Bölüm Başkanlığı, gönderilen raporları görür.',
+    'COURSE_ACCESS_DENIED',
+  );
+}
+
+/** Course team, or the head of the course's department (administrative record without results). */
+async function archiveAccess(user: UserDocument, course: CourseDocument): Promise<'STAFF' | 'HEAD'> {
+  if (await getAssignment(user._id, course._id)) return 'STAFF';
+  if (course.department && (await isHeadOf(user._id, course.department))) return 'HEAD';
+  throw AppError.forbidden('Bu dersin arşiv kaydına erişim yetkiniz bulunmuyor.', 'COURSE_ACCESS_DENIED');
 }
 
 /** All offerings of the same course (same Bologna definition, else same code), oldest first. */
@@ -79,6 +91,8 @@ export async function termComparison(user: UserDocument, courseId: string) {
     const c = await Course.findById(o._id);
     if (!c) continue;
     const { finalized, preview } = await getTermEvaluation(c);
+    // Another instructor's offering of the same course appears only once its term results are final.
+    if (!c._id.equals(course._id) && !finalized && !(await getAssignment(user._id, c._id))) continue;
     const policy = finalized ? (finalized.policy as unknown as Awaited<ReturnType<typeof resolvePolicy>>) : preview.policy;
     const res = (finalized?.results ?? preview.results).filter((r) => r.termScore !== null);
     const outcomes = await offeringOutcomes(c);
@@ -142,18 +156,15 @@ export async function listImprovements(user: UserDocument, q: { courseId?: strin
     const course = await loadCourse(q.courseId);
     await assertAcademicAccess(user, course);
     Object.assign(filter, course.courseDefinition ? { courseDefinition: course.courseDefinition } : { courseCode: course.courseCode });
-  } else if (q.departmentId) {
-    if (effectiveRole(user.role) !== ROLES.DEKANLIK && !(await isHeadOf(user._id, q.departmentId))) throw AppError.forbidden('Bu bölümün kayıtlarına erişim yetkiniz bulunmuyor.');
-    filter.department = new Types.ObjectId(q.departmentId);
-  } else if (effectiveRole(user.role) !== ROLES.DEKANLIK) {
-    // Own courses + headed departments.
-    const assigned = await CourseInstructor.find({ instructor: user._id }).select('course').lean();
+  } else {
+    // Records of the courses the person is (actively) assigned to; a department filter only narrows them.
+    const assigned = await CourseInstructor.find({ instructor: user._id, status: { $ne: 'KALDIRILDI' } }).select('course').lean();
     const courses = await Course.find({ _id: { $in: assigned.map((a) => a.course) } }).select('courseDefinition courseCode').lean();
     filter.$or = [
       { courseDefinition: { $in: courses.map((c) => c.courseDefinition).filter(Boolean) } },
       { courseCode: { $in: courses.map((c) => c.courseCode) } },
-      { department: { $in: await headDepartmentIds(user._id) } },
     ];
+    if (q.departmentId) filter.department = new Types.ObjectId(q.departmentId);
   }
   if (q.status) filter.status = q.status;
   return ImprovementAction.find(filter)
@@ -251,18 +262,20 @@ export async function evaluateImprovement(user: UserDocument, id: string, body: 
 
 // ------------------------------------------------------------------ archive
 
-export async function archiveTerms() {
+export async function archiveTerms(user: UserDocument) {
   const terms = await AcademicTerm.find().sort({ order: -1 }).lean();
+  const assigned = await CourseInstructor.find({ instructor: user._id, status: { $ne: 'KALDIRILDI' } }).select('course').lean();
+  const departments = await visibleDepartmentIds(user);
   return Promise.all(
     terms.map(async (t) => {
-      const courses = await Course.find({ term: t._id }).select('_id').lean();
+      const courses = await Course.find({ term: t._id, $or: [{ _id: { $in: assigned.map((x) => x.course) } }, { department: { $in: departments } }] }).select('_id').lean();
       const ids = courses.map((c) => c._id);
       return {
         ...t,
         label: termLabel(t),
         offerings: ids.length,
         finalized: await TermEvaluation.countDocuments({ offering: { $in: ids } }),
-        reports: await ReportArchive.countDocuments({ 'scope.course': { $in: ids } }),
+        reports: await ReportSubmission.countDocuments({ course: { $in: ids }, currentVersion: { $gte: 1 } }),
       };
     }),
   );
@@ -271,7 +284,8 @@ export async function archiveTerms() {
 /** Everything preserved for one offering (read-only; values come from stored snapshots). */
 export async function offeringArchive(user: UserDocument, courseId: string) {
   const course = await loadCourse(courseId);
-  const level = await assertAcademicAccess(user, course);
+  const level = await archiveAccess(user, course);
+  const staff = level === 'STAFF';
   const term = course.term ? await AcademicTerm.findById(course.term).lean() : null;
   const definition = course.courseDefinition && course.definitionVersion ? await CourseDefinitionVersion.findOne({ definition: course.courseDefinition, version: course.definitionVersion }).lean() : null;
   const assignments = await CourseInstructor.find({ course: course._id }).populate('instructor', 'name surname title').populate('assignedBy revokedBy', 'name surname').sort({ createdAt: 1 }).lean();
@@ -282,16 +296,20 @@ export async function offeringArchive(user: UserDocument, courseId: string) {
       label: examLabel(e as never),
       status: e.status,
       evaluationType: e.evaluationType,
+      // Reading, key and outcome records are exam content: course team only.
+      ...(staff && {
       opticalTemplate: e.opticalTemplate ? { name: e.opticalTemplate.name, version: e.opticalTemplate.version } : null,
       opticalSource: e.opticalSource,
       outcomes: e.learningOutcomes,
       outcomeSource: e.outcomeSource,
       answerKeyVersions: await AnswerKeyVersion.find({ exam: e._id }).select('version source reason createdByName createdAt').sort({ version: 1 }).lean(),
       outcomeRevisions: await LearningOutcomeRevision.countDocuments({ exam: e._id }),
+      }),
     })),
   );
   const evaluation = await TermEvaluation.findOne({ offering: course._id }).populate('finalizedBy', 'name surname').lean();
-  const reports = await ReportArchive.find({ 'scope.course': course._id }).select('type title anonymized approvedByName note createdAt').sort({ createdAt: -1 }).lean();
+  const reports = staff ? await ReportArchive.find({ 'scope.course': course._id }).select('type title anonymized approvedByName note createdAt').sort({ createdAt: -1 }).lean() : [];
+  const submissions = (await ReportSubmission.find({ course: course._id, ...(!staff && { currentVersion: { $gte: 1 } }) }).select('type title examLabel status currentVersion updatedAt').sort({ updatedAt: -1 }).lean()).map((s) => ({ ...s, statusLabel: SUBMISSION_STATUS_LABELS[s.status] }));
   return {
     course: { id: course._id, code: course.courseCode, name: course.courseName, academicYear: course.academicYear, offeringStatus: course.offeringStatus, definitionVersion: course.definitionVersion },
     term: term ? { label: termLabel(term), status: term.status } : null,
@@ -314,10 +332,11 @@ export async function offeringArchive(user: UserDocument, courseId: string) {
           origin: evaluation.origin,
           policy: evaluation.policy,
           students: evaluation.results.length,
-          // Student identities only for course staff.
-          results: level === 'STAFF' ? evaluation.results : undefined,
+          // Results only for the course team; the head sees that and when the term was finalized.
+          results: staff ? evaluation.results : undefined,
         }
       : null,
     reports,
+    submissions,
   };
 }

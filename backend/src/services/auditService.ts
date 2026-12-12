@@ -1,8 +1,30 @@
 import type { Types } from 'mongoose';
+import { Course } from '../models/Course';
 import { AuditLog } from '../models/Governance';
 import type { UserDocument } from '../models/User';
+import { effectiveRole } from '../utils/constants';
+import { facultyIdOf, facultyOfDepartment } from './scopeService';
 
 export const AUDIT_ACTIONS = {
+  LOGIN_SUCCESS: 'Sisteme giriş',
+  LOGIN_FAILED: 'Başarısız giriş denemesi',
+  LOGOUT: 'Çıkış',
+  PASSWORD_CHANGED: 'Şifre değiştirildi',
+  PASSWORD_RESET_REQUESTED: 'Şifre sıfırlama talebi',
+  PASSWORD_RESET_REJECTED: 'Şifre talebi reddedildi',
+  AUDIT_EXPORTED: 'İşlem kayıtları dışa aktarıldı',
+  EXAM_CREATED: 'Sınav oluşturuldu',
+  EXAM_FILE_UPLOADED: 'Sınav dosyası yüklendi',
+  MATCHING_SAVED: 'Öğrenci eşleştirmesi değiştirildi',
+  EXAM_COMPLETED: 'Sınav değerlendirmesi tamamlandı',
+  BOOKLETS_GENERATED: 'Kitapçıklar otomatik oluşturuldu',
+  TERM_BONUS_SAVED: 'Dönem bonusu kaydedildi',
+  AI_REQUEST: 'Yapay zekâ isteği gönderildi',
+  REPORT_DOWNLOADED: 'Rapor indirildi',
+  REPORT_DRAFT_SAVED: 'Rapor taslağı kaydedildi',
+  REPORT_SUBMITTED: 'Rapor Bölüm Başkanlığına gönderildi',
+  REPORT_VIEWED: 'Gönderilen rapor görüntülendi',
+  REPORT_REVISION_REQUESTED: 'Rapor için revizyon istendi',
   USER_CREATED: 'Kullanıcı oluşturuldu',
   USER_UPDATED: 'Kullanıcı güncellendi',
   USER_ROLE_CHANGED: 'Kullanıcı rolü değiştirildi',
@@ -55,7 +77,12 @@ export interface AuditInput {
   entityType: string;
   entityId?: Types.ObjectId | string;
   department?: Types.ObjectId | null;
+  /** Filled automatically from the department or the actor when omitted. */
+  faculty?: Types.ObjectId | null;
   course?: Types.ObjectId | null;
+  result?: 'BASARILI' | 'BASARISIZ';
+  /** Used when there is no signed-in actor (failed login). */
+  actorName?: string;
   summary: string;
   before?: unknown;
   after?: unknown;
@@ -71,10 +98,15 @@ export interface AuditInput {
  */
 export async function audit(actor: UserDocument | null, input: AuditInput) {
   try {
+    const department = input.department ?? (input.course ? (await Course.findById(input.course).select('department').lean())?.department : null) ?? null;
+    const faculty = input.faculty ?? (await facultyOfDepartment(department)) ?? (actor ? await facultyIdOf(actor) : null);
     return await AuditLog.create({
       actor: actor?._id ?? null,
       actorName: displayName(actor),
+      ...(actor && { actorRole: effectiveRole(actor.role) }),
       ...input,
+      department,
+      faculty,
     });
   } catch (error) {
     console.error('[audit] could not write audit entry', input.action, error);

@@ -4,12 +4,15 @@ import { consumeUpload } from '../middleware/upload';
 import * as examService from '../services/exams/examService';
 import * as matching from '../services/exams/matching';
 import { afterOutcomesSaved } from '../services/analysis/outcomeService';
+import type { AuditAction } from '../services/auditService';
+import * as booklets from '../services/exams/bookletService';
 import { sendSuccess } from '../utils/apiResponse';
 import { asyncHandler } from '../utils/asyncHandler';
 
 const examOf = (req: Request) => req.exam!;
 const userOf = (req: Request) => req.user!;
 const courseOf = (req: Request) => req.course!;
+const logExam = (req: Request, action: AuditAction, what: string) => examService.auditExam(userOf(req), courseOf(req), examOf(req), action, what);
 const respondExam = (req: Request) => examService.serializeExam(req.exam!, req.course!, req.courseAccess);
 
 // ------------------------------------------------------------------ course-scoped
@@ -44,7 +47,9 @@ export const uploadOptical = asyncHandler(async (req, res) => {
     userOf(req),
     req.query.replace === 'true',
     typeof req.query.templateId === 'string' ? req.query.templateId : undefined,
+    courseOf(req),
   );
+  await logExam(req, 'EXAM_FILE_UPLOADED', `optik okuyucu dosyası yüklendi (${parsed.records.length} kayıt)`);
   const keys = parsed.answerKeyCandidates.length;
   sendSuccess(
     res,
@@ -56,6 +61,7 @@ export const uploadOptical = asyncHandler(async (req, res) => {
 export const uploadClassList = asyncHandler(async (req, res) => {
   const upload = await consumeUpload(req.file);
   const parsed = await examService.uploadClassListFile(examOf(req), upload, userOf(req), req.query.replace === 'true');
+  await logExam(req, 'EXAM_FILE_UPLOADED', `sınıf listesi yüklendi (${parsed.students.length} öğrenci)`);
   sendSuccess(
     res,
     { exam: await respondExam(req), warnings: parsed.warnings },
@@ -66,6 +72,7 @@ export const uploadClassList = asyncHandler(async (req, res) => {
 export const uploadQuestionFile = asyncHandler(async (req, res) => {
   const upload = await consumeUpload(req.file);
   await examService.uploadQuestionFile(examOf(req), upload, userOf(req));
+  await logExam(req, 'EXAM_FILE_UPLOADED', 'soru kitapçığı yüklendi');
   sendSuccess(res, { exam: await respondExam(req) }, 'Soru dosyası yüklendi.');
 });
 
@@ -100,8 +107,26 @@ export const saveAnswerKey = asyncHandler(async (req, res) => {
 });
 
 export const saveCanonicalMap = asyncHandler(async (req, res) => {
-  await examService.saveCanonicalMap(examOf(req), req.body.mappings, userOf(req), courseOf(req), req.body.reason);
-  sendSuccess(res, { exam: await respondExam(req) }, 'Kitapçık soru eşlemesi kaydedildi.');
+  await examService.saveCanonicalMap(examOf(req), req.body.mappings, userOf(req), courseOf(req), req.body.reason, !!req.body.deriveKeys);
+  sendSuccess(res, { exam: await respondExam(req) }, req.body.deriveKeys ? 'Kitapçık eşlemesi kaydedildi; cevap anahtarları A kitapçığından türetildi.' : 'Kitapçık eşlemesi kaydedildi.');
+});
+
+export const suggestMapping = asyncHandler(async (req, res) => {
+  const upload = await consumeUpload(req.file);
+  sendSuccess(res, { suggestion: await booklets.suggestMapping(examOf(req), req.params.code, upload) }, 'Kitapçık karşılaştırıldı. Öneriyi kontrol edip kaydedin.');
+});
+export const previewBooklets = asyncHandler(async (req, res) => sendSuccess(res, { generated: booklets.generateBooklets(examOf(req), req.body) }));
+export const applyBooklets = asyncHandler(async (req, res) => {
+  const r = await booklets.applyGeneratedBooklets(examOf(req), courseOf(req), userOf(req), req.body);
+  sendSuccess(res, { exam: await respondExam(req), generated: r.generated }, `${r.generated.booklets.length} kitapçık üretildi; cevap anahtarı ve eşleme kaydedildi.`, 201);
+});
+export const bookletDocument = asyncHandler(async (req, res) => {
+  const { data, fileName } = await booklets.bookletDocx(examOf(req), courseOf(req), req.params.code);
+  await logExam(req, 'REPORT_DOWNLOADED', `${req.params.code} kitapçığı Word olarak indirildi`);
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  res.setHeader('Content-Disposition', `attachment; filename="kitapcik-${req.params.code}.docx"; filename*=UTF-8''${encodeURIComponent(fileName)}`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.send(data);
 });
 
 export const answerKeyVersions = asyncHandler(async (req, res) => {
@@ -130,6 +155,7 @@ export const assignMatch = asyncHandler(async (req, res) => {
   examService.requireMatchingStep(examOf(req));
   const { opticalRecordId, confirmSuggestion } = req.body as { opticalRecordId: string | null; confirmSuggestion?: boolean };
   matching.assignRecord(examOf(req), req.params.studentId, opticalRecordId, !!confirmSuggestion, userOf(req));
+  await logExam(req, 'MATCHING_SAVED', opticalRecordId ? 'bir öğrenci kaydı elle eşleştirildi' : 'bir öğrencinin eşleşmesi kaldırıldı');
   sendSuccess(res, await matchingResponse(req), opticalRecordId ? 'Eşleştirme kaydedildi.' : 'Eşleşme kaldırıldı.');
 });
 
@@ -142,6 +168,7 @@ export const dismissSuggestions = asyncHandler(async (req, res) => {
 export const setBooklet = asyncHandler(async (req, res) => {
   examService.requireMatchingStep(examOf(req));
   matching.setBookletOverride(examOf(req), req.params.studentId, req.body.bookletType);
+  await logExam(req, 'MATCHING_SAVED', 'bir öğrencinin kitapçık bilgisi elle belirlendi');
   sendSuccess(res, await matchingResponse(req), 'Kitapçık bilgisi güncellendi.');
 });
 
@@ -188,6 +215,7 @@ export const saveLearningOutcomes = asyncHandler(async (req, res) => {
     courseOf(req),
     req.body.definitionVersion,
   );
+  if (req.body.complete) await logExam(req, 'EXAM_COMPLETED', 'sınav değerlendirmesi tamamlandı');
   // Phase 4: keep the outcome shares consistent and record a revision.
   await afterOutcomesSaved(examOf(req), userOf(req));
   sendSuccess(res, { exam: await respondExam(req) }, req.body.complete ? 'Sınav değerlendirmesi tamamlandı.' : 'Öğrenme çıktıları kaydedildi.');

@@ -8,7 +8,7 @@ import { AppError } from '../utils/AppError';
 import { ROLES, effectiveRole } from '../utils/constants';
 import { round2 } from '../utils/text';
 import { audit, displayName } from './auditService';
-import { assertDepartmentHead, isHeadOf } from './scopeService';
+import { assertDepartmentHead, facultyIdOf, isHeadOf } from './scopeService';
 import { offeringOutcomes } from './reports/reportModel';
 
 const EPS = 0.001;
@@ -18,7 +18,8 @@ async function readAccess(user: UserDocument, departmentId: string) {
   if (!Types.ObjectId.isValid(departmentId)) throw AppError.badRequest('Geçersiz bölüm kimliği.');
   const department = await Department.findById(departmentId);
   if (!department) throw AppError.notFound('Bölüm bulunamadı.');
-  if (effectiveRole(user.role) === ROLES.DEKANLIK || (await isHeadOf(user._id, department._id))) return department;
+  if (await isHeadOf(user._id, department._id)) return department;
+  if (effectiveRole(user.role) === ROLES.DEKANLIK && (await facultyIdOf(user))?.equals(department.faculty)) return department;
   throw AppError.forbidden('Bu bölümün program çıktılarına erişim yetkiniz bulunmuyor.', 'DEPARTMENT_ACCESS_DENIED');
 }
 

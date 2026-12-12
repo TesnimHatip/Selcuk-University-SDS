@@ -84,11 +84,37 @@ export const canonicalMapSchema = z.object({
       z.object({
         booklet: z.string().regex(/^[A-Z]$/, 'Geçersiz kitapçık kodu.'),
         positions: z.array(z.number().int()).max(MAX_QUESTIONS),
+        options: z.array(z.string().regex(/^[A-E]{2,5}$/, 'Şık sırası yalnızca A–E harflerinden oluşmalıdır.')).max(MAX_QUESTIONS).nullable().optional(),
       }),
     )
     .max(MAX_BOOKLETS),
+  deriveKeys: z.boolean().optional(),
   reason: z.string().trim().min(3).max(300).optional(),
 });
+
+const generateFields = {
+  bookletCount: z.number({ error: 'Kitapçık sayısı sayısal olmalıdır.' }).int().min(2, 'En az 2 kitapçık üretilmelidir.').max(10, 'Tek seferde en fazla 10 kitapçık üretilebilir.'),
+  shuffleQuestions: z.boolean(),
+  shuffleOptions: z.boolean(),
+};
+const seedSchema = z.string({ error: 'Üretim kodu zorunludur.' }).trim().regex(/^[A-Za-z0-9-]{4,40}$/, 'Geçersiz üretim kodu.');
+const somethingShuffled = (v: { shuffleQuestions: boolean; shuffleOptions: boolean }) => v.shuffleQuestions || v.shuffleOptions;
+const shuffleIssue = () => ({ message: 'Soru veya şık sırasından en az biri karıştırılmalıdır.', path: ['shuffleQuestions'] });
+/** Automatic booklets: the same seed always produces the same booklets, so a preview is applied exactly as shown. */
+export const generateBookletsSchema = z.object({ ...generateFields, seed: seedSchema.optional() }).refine(somethingShuffled, shuffleIssue());
+export const applyBookletsSchema = z.object({ ...generateFields, seed: seedSchema, reason: z.string().trim().min(3).max(300).optional() }).refine(somethingShuffled, shuffleIssue());
+/** "Temsili kâğıtlar": how many papers per group; or explicit students. */
+const paperCount = z.coerce.number({ error: 'Kâğıt sayısı sayısal olmalıdır.' }).int('Kâğıt sayısı tam sayı olmalıdır.').min(0, 'Kâğıt sayısı negatif olamaz.').max(20, 'Her gruptan en fazla 20 kâğıt seçilebilir.');
+export const papersQuerySchema = z.object({
+  high: paperCount.optional(),
+  middle: paperCount.optional(),
+  low: paperCount.optional(),
+  students: z.string().regex(/^[0-9a-f]{24}(,[0-9a-f]{24}){0,99}$/i, 'Geçersiz öğrenci listesi.').optional(),
+  anonymize: z.enum(['true', 'false']).optional(),
+  format: z.enum(['svg', 'png']).optional(),
+});
+
+export const bookletParamSchema = z.object({ examId: objectIdSchema, code: z.string().regex(/^[A-Z]$/, 'Geçersiz kitapçık kodu.') });
 
 // ------------------------------------------------------------------ matching
 

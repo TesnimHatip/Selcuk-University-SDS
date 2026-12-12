@@ -12,7 +12,12 @@ export interface IAuditLog {
   entityType: string;
   entityId?: Types.ObjectId | string;
   department?: Types.ObjectId | null;
+  /** Faculty the entry belongs to (scope of the Dekanlık view). */
+  faculty?: Types.ObjectId | null;
   course?: Types.ObjectId | null;
+  /** Functional role of the actor at the time of the action. */
+  actorRole?: string;
+  result?: 'BASARILI' | 'BASARISIZ';
   summary: string;
   before?: unknown;
   after?: unknown;
@@ -35,7 +40,10 @@ const auditLogSchema = new Schema<IAuditLog>(
     entityType: { type: String, required: true },
     entityId: { type: Schema.Types.Mixed },
     department: { type: Schema.Types.ObjectId, ref: 'Department', default: null },
+    faculty: { type: Schema.Types.ObjectId, ref: 'Faculty', default: null },
     course: { type: Schema.Types.ObjectId, ref: 'Course', default: null },
+    actorRole: { type: String },
+    result: { type: String, enum: ['BASARILI', 'BASARISIZ'], default: 'BASARILI' },
     summary: { type: String, required: true, maxlength: 1000 },
     before: { type: Schema.Types.Mixed },
     after: { type: Schema.Types.Mixed },
@@ -52,6 +60,8 @@ auditLogSchema.index({ createdAt: -1 });
 auditLogSchema.index({ action: 1, createdAt: -1 });
 auditLogSchema.index({ department: 1, createdAt: -1 });
 auditLogSchema.index({ course: 1, createdAt: -1 });
+auditLogSchema.index({ faculty: 1, createdAt: -1 });
+auditLogSchema.index({ actor: 1, createdAt: -1 });
 export const AuditLog: Model<IAuditLog> = model<IAuditLog>('AuditLog', auditLogSchema);
 
 // ------------------------------------------------------------------ optical templates
@@ -86,12 +96,24 @@ export interface IOpticalTemplateVersion {
   encoding: IOpticalFormSettings['encoding'];
   fields: IOpticalFormSettings['fields'];
   answerKeyRule: IAnswerKeyRule;
+  /** Printed form derived from the template (illustration and blank form). */
+  form?: IOpticalPrintForm | null;
   note?: string;
   createdBy: Types.ObjectId;
   createdAt: Date;
 }
 
+export interface IOpticalPrintForm {
+  /** Options printed per question (A..). */
+  optionCount: number;
+  /** Booklet codes printed on the form (A..); 0 = no booklet field. */
+  bookletCount: number;
+  title?: string;
+}
+
 export interface IOpticalTemplate {
+  /** Owning faculty; null = created before faculty scoping, usable by every faculty. */
+  faculty: Types.ObjectId | null;
   name: string;
   description?: string;
   isDefault: boolean;
@@ -126,6 +148,7 @@ const templateVersionSchema = new Schema<IOpticalTemplateVersion>(
       enabled: { type: Boolean, default: false },
       studentNumberPattern: { type: String, default: '^0+$', maxlength: 100 },
     },
+    form: { type: Schema.Types.Mixed, default: null },
     note: { type: String, maxlength: 300 },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     createdAt: { type: Date, required: true },
@@ -135,6 +158,7 @@ const templateVersionSchema = new Schema<IOpticalTemplateVersion>(
 
 const opticalTemplateSchema = new Schema<IOpticalTemplate>(
   {
+    faculty: { type: Schema.Types.ObjectId, ref: 'Faculty', default: null },
     name: { type: String, required: [true, 'Şablon adı zorunludur.'], trim: true, maxlength: 100, unique: true },
     description: { type: String, trim: true, maxlength: 500 },
     isDefault: { type: Boolean, default: false },
@@ -162,8 +186,33 @@ export interface IPolicyComponent {
  *  DERS:  plan of one course offering (department head or responsible instructor).
  * A new version never changes a finalized TermEvaluation, which stores its own snapshot.
  */
+/**
+ * Nested weights: the term score is built from groups (e.g. Dönem içi %40 + Dönem sonu %60) and
+ * each group from its own components (e.g. Ara sınav %70 + Proje %20 + Kısa sınav %10).
+ * `components` always holds the equivalent flat weights, so older readers stay correct.
+ */
+export interface IPolicyGroup {
+  code: string;
+  label: string;
+  weight: number;
+  components: IPolicyComponent[];
+}
+
+/** Bonus added to the term score after the weighted calculation; never changes the weights. */
+export interface ITermBonusRule {
+  enabled: boolean;
+  /** Highest bonus a student may receive in total (points of the 0–100 term score). */
+  maxPoints: number;
+  description?: string;
+}
+
 export interface IAssessmentPolicy {
   scope: 'KURUM' | 'DERS';
+  /** KURUM only: faculty the rule belongs to (null = created before faculty scoping, valid for all). */
+  faculty: Types.ObjectId | null;
+  /** Empty = flat weights (all plans saved before nested weights). */
+  groups: IPolicyGroup[];
+  bonusRule: ITermBonusRule | null;
   offering: Types.ObjectId | null;
   /** KURUM only. Null = valid from the beginning. */
   effectiveTerm: Types.ObjectId | null;
@@ -198,6 +247,9 @@ const assessmentPolicySchema = new Schema<IAssessmentPolicy>(
       ],
       default: [],
     },
+    faculty: { type: Schema.Types.ObjectId, ref: 'Faculty', default: null },
+    groups: { type: Schema.Types.Mixed, default: [] },
+    bonusRule: { type: Schema.Types.Mixed, default: null },
     makeupReplacesFinal: { type: Boolean, default: true },
     passingScore: { type: Number, default: null, min: 0, max: 100 },
     minFinalScore: { type: Number, default: null, min: 0, max: 100 },
@@ -223,12 +275,28 @@ export interface ITermComponentResult {
   score: number | null;
   examIds: Types.ObjectId[];
   note?: string;
+  group?: string;
+  /** Points this component adds to the 0–100 term score. */
+  contribution?: number;
+}
+
+export interface ITermGroupResult {
+  code: string;
+  label: string;
+  weight: number;
+  /** Weighted average of the group's components (0..100). */
+  score: number;
+  contribution: number;
 }
 
 export interface ITermStudentResult {
   studentNumber: string;
   fullName: string;
   components: ITermComponentResult[];
+  groups?: ITermGroupResult[];
+  /** Weighted score before the bonus. */
+  weightedScore?: number | null;
+  bonus?: number;
   termScore: number | null;
   letter: string | null;
   coefficient: number | null;
@@ -242,6 +310,8 @@ export interface IPolicySnapshot {
   dersPolicy: Types.ObjectId | null;
   dersVersion: number | null;
   components: IPolicyComponent[];
+  groups?: IPolicyGroup[];
+  bonusRule?: ITermBonusRule | null;
   makeupReplacesFinal: boolean;
   passingScore: number;
   minFinalScore: number | null;
@@ -274,6 +344,33 @@ const termEvaluationSchema = new Schema<ITermEvaluation>(
   { timestamps: true, toJSON: { versionKey: false } },
 );
 export const TermEvaluation: Model<ITermEvaluation> = model<ITermEvaluation>('TermEvaluation', termEvaluationSchema);
+
+// ------------------------------------------------------------------ term bonus
+
+/** Bonus points added to a student's term score (separate from exam-level bonus). Replaced, never summed. */
+export interface ITermBonus {
+  offering: Types.ObjectId;
+  studentNumber: string;
+  points: number;
+  reason: string;
+  updatedBy: Types.ObjectId;
+  updatedByName: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+const termBonusSchema = new Schema<ITermBonus>(
+  {
+    offering: { type: Schema.Types.ObjectId, ref: 'Course', required: true },
+    studentNumber: { type: String, required: true, maxlength: 30 },
+    points: { type: Number, required: true, min: 0, max: 100 },
+    reason: { type: String, required: true, maxlength: 300 },
+    updatedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    updatedByName: { type: String, required: true },
+  },
+  { timestamps: true, toJSON: { versionKey: false } },
+);
+termBonusSchema.index({ offering: 1, studentNumber: 1 }, { unique: true });
+export const TermBonus: Model<ITermBonus> = model<ITermBonus>('TermBonus', termBonusSchema);
 
 // ------------------------------------------------------------------ migrations
 

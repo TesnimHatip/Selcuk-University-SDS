@@ -10,11 +10,14 @@ import * as evaluation from '../services/ai/evaluationService';
 import * as extraction from '../services/ai/questionExtractionService';
 import * as scores from '../services/ai/scoreSuggestionService';
 import * as outcomes from '../services/analysis/outcomeService';
+import { METHODS } from '../services/analysis/analysisService';
+import * as papers from '../services/analysis/paperService';
+import * as submissions from '../services/reports/submissionService';
 import * as history from '../services/academicHistoryService';
 import * as bank from '../services/questionBankService';
 import * as examService from '../services/exams/examService';
 import * as omr from '../services/omr/omrService';
-import { buildReport, REPORT_TYPES, type ReportModel, type ReportScope, type ReportType } from '../services/reports/reportModel';
+import { buildReport, REPORT_TYPES, withPaperImages, type ReportModel, type ReportScope, type ReportType } from '../services/reports/reportModel';
 import { FORMAT_MIME, renderReport, reportFileName, type ReportFormat } from '../services/reports/reportRender';
 import { AppError } from '../utils/AppError';
 import { sendSuccess } from '../utils/apiResponse';
@@ -49,11 +52,37 @@ export const statistics = asyncHandler(async (req, res) => {
   sendSuccess(res, { analysis: a });
 });
 
+// ------------------------------------------------------------------ representative papers
+
+const papersOf = (req: Request) => {
+  const q = req.query as Record<string, string | undefined>;
+  const count = (v: string | undefined) => (v === undefined ? undefined : Number(v));
+  return papers.papersFor(examOf(req), courseOf(req), { high: count(q.high), middle: count(q.middle), low: count(q.low), students: q.students, anonymize: q.anonymize });
+};
+export const listPapers = asyncHandler(async (req, res) => {
+  const r = papersOf(req);
+  const withSvg = await Promise.all(r.papers.map(async (m) => {
+    const d = await papers.drawPaper(examOf(req), m);
+    return { ...m, source: d.source, svg: papers.shapesToSvg(d.shapes, d.background) };
+  }));
+  sendSuccess(res, { papers: withSvg, median: r.median, method: METHODS.representative });
+});
+export const downloadPapers = asyncHandler(async (req, res) => {
+  const r = papersOf(req);
+  const title = `${courseOf(req).courseCode} ${examService.examLabel(examOf(req))} sınav kâğıtları`;
+  const pdf = await papers.papersPdf(examOf(req), r.papers, { title });
+  await examService.auditExam(userOf(req), courseOf(req), examOf(req), 'REPORT_DOWNLOADED', `${r.papers.length} sınav kâğıdı PDF olarak indirildi`);
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="sinav-kagitlari.pdf"; filename*=UTF-8''${encodeURIComponent(`${title}.pdf`)}`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.send(pdf);
+});
+
 // ------------------------------------------------------------------ question extraction
 
 export const extract = asyncHandler(async (req, res) => {
-  const ex = await extraction.extractQuestions(examOf(req), courseOf(req), userOf(req), !!req.body.useAi);
-  sendSuccess(res, { extraction: extraction.publicExtraction(ex) }, `${ex.items.length} soru okundu. Lütfen "AI Cevap Anahtarı Kontrolü" ekranında inceleyin.`, 201);
+  const ex = await extraction.extractQuestions(examOf(req), courseOf(req), userOf(req), !!req.body.useAi, !!req.body.useAi && !!req.body.allowInference);
+  sendSuccess(res, { extraction: extraction.publicExtraction(ex) }, `${ex.items.length} soru okundu. Cevapları inceleyip onaylayın.`, 201);
 });
 export const listExtractions = asyncHandler(async (req, res) => sendSuccess(res, { extractions: await extraction.listExtractions(examOf(req)) }));
 export const approveExtraction = asyncHandler(async (req, res) => {
@@ -176,6 +205,7 @@ const scopeOf = (q: Record<string, unknown>): ReportScope => ({
   facultyId: q.facultyId as string | undefined,
   termId: q.termId as string | undefined,
   anonymize: q.anonymize === true || q.anonymize === 'true',
+  ...((q.high !== undefined || q.middle !== undefined || q.low !== undefined) && { papers: { high: Number(q.high ?? 1), middle: Number(q.middle ?? 1), low: Number(q.low ?? 1) } }),
 });
 
 async function sendReport(res: Response, model: ReportModel, format: ReportFormat) {
@@ -190,12 +220,52 @@ async function sendReport(res: Response, model: ReportModel, format: ReportForma
 
 export const reportTypes = asyncHandler(async (_req, res) => sendSuccess(res, { types: REPORT_TYPES }));
 export const reportModel = asyncHandler(async (req, res) => {
-  sendSuccess(res, { report: await buildReport(userOf(req), req.query.type as ReportType, scopeOf(req.query)) });
+  const model = await buildReport(userOf(req), req.query.type as ReportType, scopeOf(req.query));
+  sendSuccess(res, { report: withPaperImages(model) });
 });
 export const reportDownload = asyncHandler(async (req, res) => {
-  const model = await buildReport(userOf(req), req.query.type as ReportType, scopeOf(req.query));
-  await sendReport(res, model, (req.query.format as ReportFormat) ?? 'pdf');
+  const scope = scopeOf(req.query);
+  const model = await buildReport(userOf(req), req.query.type as ReportType, scope);
+  const format = (req.query.format as ReportFormat) ?? 'pdf';
+  await logReport(req, scope, `${model.title} ${format.toUpperCase()} olarak indirildi${model.anonymized ? ' (anonim)' : ''}`);
+  await sendReport(res, model, format);
 });
+
+async function logReport(req: Request, scope: ReportScope, what: string) {
+  const { Exam } = await import('../models/Exam');
+  const { Course } = await import('../models/Course');
+  const courseId = scope.courseId ?? (scope.examId ? (await Exam.findById(scope.examId).select('course').lean())?.course?.toString() : undefined);
+  const course = courseId ? await Course.findById(courseId).select('courseCode department').lean() : null;
+  await audit(userOf(req), {
+    action: 'REPORT_DOWNLOADED',
+    entityType: 'Report',
+    course: course?._id ?? null,
+    department: course?.department ?? (scope.departmentId ? new Types.ObjectId(scope.departmentId) : null),
+    summary: `${course ? `${course.courseCode}: ` : ''}${what}.`,
+  });
+}
+
+// ------------------------------------------------------------------ reports sent to the department head
+
+const submissionInput = (b: Record<string, unknown>) => b as unknown as submissions.SubmissionInput;
+export const listSubmissions = asyncHandler(async (req, res) => {
+  const q = req.query as { courseId?: string; departmentId?: string; termId?: string; status?: 'TASLAK' | 'GONDERILDI' | 'REVIZYON_ISTENDI' };
+  const items = q.courseId ? await submissions.listForCourse(userOf(req), q.courseId) : await submissions.listForHead(userOf(req), q);
+  sendSuccess(res, { items });
+});
+export const getSubmission = asyncHandler(async (req, res) => sendSuccess(res, { submission: await submissions.getSubmission(userOf(req), req.params.id) }));
+export const submissionReport = asyncHandler(async (req, res) => {
+  const model = await submissions.submissionModel(userOf(req), req.params.id, req.query.version ? Number(req.query.version) : undefined);
+  const format = req.query.format as ReportFormat | 'json' | undefined;
+  if (!format || format === 'json') return sendSuccess(res, { report: model });
+  await sendReport(res, model, format);
+});
+export const saveSubmissionDraft = asyncHandler(async (req, res) => sendSuccess(res, { submission: await submissions.saveDraft(userOf(req), submissionInput(req.body)) }, 'Rapor taslağı kaydedildi. Taslağı yalnızca ders ekibi görür.'));
+export const sendSubmission = asyncHandler(async (req, res) => {
+  const s = await submissions.sendReport(userOf(req), submissionInput(req.body));
+  sendSuccess(res, { submission: s }, `Rapor Bölüm Başkanlığına gönderildi (sürüm ${s.currentVersion}).`, 201);
+});
+export const requestRevision = asyncHandler(async (req, res) => sendSuccess(res, { submission: await submissions.requestRevision(userOf(req), req.params.id, req.body.reason) }, 'Revizyon isteği öğretim elemanına iletildi.'));
 
 /** "Raporu Arşive Kaydet": the approved model is stored; later downloads reproduce exactly these values. */
 export const archiveReport = asyncHandler(async (req, res) => {
@@ -231,11 +301,15 @@ async function assertArchiveAccess(req: Request, a: { scope: Record<string, unkn
     const { Course } = await import('../models/Course');
     const course = await Course.findById(a.scope.course);
     if (!course) throw AppError.notFound('Ders bulunamadı.');
-    const level = await history.assertAcademicAccess(user, course);
-    if (level !== 'STAFF' && !a.anonymized) throw AppError.forbidden('Öğrenci kimlikleri içeren arşiv raporu yalnızca dersin öğretim elemanlarına açıktır.', 'STUDENT_DATA_DENIED');
+    await history.assertAcademicAccess(user, course);
     return;
   }
-  if (effectiveRole(user.role) === ROLES.DEKANLIK) return;
+  const scope = await import('../services/scopeService');
+  if (effectiveRole(user.role) === ROLES.DEKANLIK) {
+    const own = await scope.facultyIdOf(user);
+    const faculty = a.scope.faculty ? String(a.scope.faculty) : String((await scope.facultyOfDepartment(a.scope.department as Types.ObjectId)) ?? '');
+    if (own && faculty === String(own)) return;
+  }
   if (a.scope.department && (await (await import('../services/scopeService')).isHeadOf(user._id, String(a.scope.department)))) return;
   throw AppError.forbidden('Bu arşiv kaydına erişim yetkiniz bulunmuyor.');
 }
@@ -244,7 +318,14 @@ export const listArchivedReports = asyncHandler(async (req, res) => {
   const filter: Record<string, unknown> = {};
   if (req.query.courseId) filter['scope.course'] = new Types.ObjectId(String(req.query.courseId));
   else if (req.query.departmentId) filter['scope.department'] = new Types.ObjectId(String(req.query.departmentId));
-  else if (effectiveRole(userOf(req).role) !== ROLES.DEKANLIK) throw AppError.badRequest('Ders veya bölüm seçilmelidir.');
+  else if (effectiveRole(userOf(req).role) === ROLES.DEKANLIK) {
+    // Faculty and department level reports of the own faculty; course reports stay with the course team.
+    const { facultyDepartmentIds, requireFaculty } = await import('../services/scopeService');
+    const own = await requireFaculty(userOf(req));
+    filter['scope.course'] = { $exists: false };
+    filter.$or = [{ 'scope.faculty': own }, { 'scope.department': { $in: await facultyDepartmentIds(own) } }];
+  } else throw AppError.badRequest('Ders veya bölüm seçilmelidir.');
+  if (req.query.departmentId) filter['scope.course'] = { $exists: false };
   const items = await ReportArchive.find(filter).select('-model').sort({ createdAt: -1 }).limit(200).lean();
   if (items[0]) await assertArchiveAccess(req, { scope: items[0].scope as Record<string, unknown>, anonymized: true });
   sendSuccess(res, { items });
@@ -254,13 +335,13 @@ export const downloadArchivedReport = asyncHandler(async (req, res) => {
   const a = await ReportArchive.findById(req.params.id).lean();
   if (!a) throw AppError.notFound('Arşiv kaydı bulunamadı.');
   await assertArchiveAccess(req, { scope: a.scope as Record<string, unknown>, anonymized: a.anonymized });
-  if (req.query.format === 'json') return sendSuccess(res, { report: a.model });
+  if (req.query.format === 'json') return sendSuccess(res, { report: withPaperImages(a.model as unknown as ReportModel) });
   await sendReport(res, a.model as unknown as ReportModel, (req.query.format as ReportFormat) ?? 'pdf');
 });
 
 // ------------------------------------------------------------------ archive, comparison, improvement
 
-export const archiveTerms = asyncHandler(async (_req, res) => sendSuccess(res, { terms: await history.archiveTerms() }));
+export const archiveTerms = asyncHandler(async (req, res) => sendSuccess(res, { terms: await history.archiveTerms(userOf(req)) }));
 export const offeringArchive = asyncHandler(async (req, res) => sendSuccess(res, { archive: await history.offeringArchive(userOf(req), req.params.courseId) }));
 export const termComparison = asyncHandler(async (req, res) => sendSuccess(res, await history.termComparison(userOf(req), req.params.courseId)));
 

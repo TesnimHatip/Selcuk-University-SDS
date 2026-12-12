@@ -3,14 +3,17 @@ import mammoth from 'mammoth';
 import sharp from 'sharp';
 import type { IExtractedQuestion } from '../../models/Phase4';
 import { AppError } from '../../utils/AppError';
+import { applyMarkedAnswers, marksToText, optionMarks, readMarks, stripMarks, takeTick, wrapMarks, type MarkKind, type OptionMarks } from './answerMarks';
+import { numberedDocx } from './docxNumbering';
 import { convertOmml } from './omml';
 import { pageImages } from './pdfImages';
+import { pdfMarkReader } from './pdfMarks';
 
 /**
  * Deterministic reading of a question document (PDF with a text layer, DOCX).
  * Only what is literally in the document is returned: question numbers,
  * text, options, explicitly written answers ("Cevap: B", an answer-key
- * section) and points ("(5 puan)"). Nothing is guessed; gaps are reported as
+ * section), answers marked by formatting (see answerMarks.ts) and points ("(5 puan)"). Nothing is guessed; gaps are reported as
  * warnings. Scanned PDFs (no text layer) return no items and are left to the
  * optional AI step or to manual entry.
  *
@@ -44,6 +47,8 @@ export interface ParsedDocument {
   textLayer: boolean;
   pageCount: number | null;
   text: string;
+  /** Text with visible formatting marks (==vurgu==, **kalın**) for the optional AI step. */
+  markedText: string;
   items: IExtractedQuestion[];
   warnings: string[];
   hasTables: boolean;
@@ -105,7 +110,7 @@ const OPTION_START = /^\s*[A-Ea-e]\s*[).\-:]\s*\S/;
 /** Text with indentation, monospace code blocks, table rows and image positions. */
 async function pdfStructured(buffer: Buffer) {
   const pdfjs = await loadPdfjs();
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(buffer), isEvalSupported: false, useSystemFonts: false, disableFontFace: true, isOffscreenCanvasSupported: false }).promise;
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(buffer), isEvalSupported: false, useSystemFonts: false, disableFontFace: true, isOffscreenCanvasSupported: false, fontExtraProperties: true }).promise;
   const pagesText: string[] = [];
   const assets: DocAsset[] = [];
   let tableRows = 0;
@@ -114,6 +119,7 @@ async function pdfStructured(buffer: Buffer) {
     const page = await doc.getPage(p);
     const content = await page.getTextContent();
     type Item = { x: number; w: number; s: string; mono: boolean };
+    const marksOf = await pdfMarkReader(pdfjs, page);
     const lines = new Map<number, Item[]>();
     for (const item of content.items as Any[]) {
       if (item.str === undefined || !item.transform) continue;
@@ -121,11 +127,11 @@ async function pdfStructured(buffer: Buffer) {
       const y = Math.round(item.transform[5]);
       const key = [...lines.keys()].find((k) => Math.abs(k - y) <= 2) ?? y;
       const mono = content.styles?.[item.fontName]?.fontFamily === 'monospace';
-      lines.set(key, [...(lines.get(key) ?? []), { x: item.transform[4], w: item.width ?? 0, s: item.str, mono }]);
+      lines.set(key, [...(lines.get(key) ?? []), { x: item.transform[4], w: item.width ?? 0, s: mono ? item.str : wrapMarks(item.str, marksOf(item)), mono }]);
     }
     const all = [...lines.values()].flat().filter((i) => i.s.trim());
     const minX = all.length ? Math.min(...all.map((i) => i.x)) : 0;
-    const cws = all.filter((i) => i.w > 0 && i.s.length > 0).map((i) => i.w / i.s.length).sort((a, b) => a - b);
+    const cws = all.filter((i) => i.w > 0 && i.s.length > 0).map((i) => i.w / stripMarks(i.s).length).sort((a, b) => a - b);
     const cw = cws.length ? cws[Math.floor(cws.length / 2)] : 5;
     type Row = { y: number; text: string; code: boolean };
     const rows: Row[] = [];
@@ -157,12 +163,13 @@ async function pdfStructured(buffer: Buffer) {
         if (gap > cw * 2.5) {
           cells.push(it.s);
           wide++;
-        } else cells[cells.length - 1] += (gap > cw * 0.15 && !/\s$/.test(cells[cells.length - 1]) && !/^\s/.test(it.s) ? ' ' : '') + it.s;
+        } else cells[cells.length - 1] += (gap > cw * 0.15 && !/\s$/.test(stripMarks(cells[cells.length - 1])) && !/^\s/.test(stripMarks(it.s)) ? ' ' : '') + it.s;
         end = it.x + it.w;
       }
       const clean = cells.map((c) => c.replace(/\s+/g, ' ').trim());
-      if (wide >= 1 && !OPTION_START.test(clean[0]) && !clean.slice(1).some((c) => OPTION_START.test(c))) {
-        rows.push({ y, text: `| ${clean.map((c) => c.replace(/\|/g, '¦')).join(' | ')} |`, code: false });
+      const plain = clean.map(stripMarks);
+      if (wide >= 1 && !OPTION_START.test(plain[0]) && !plain.slice(1).some((c) => OPTION_START.test(c))) {
+        rows.push({ y, text: `| ${plain.map((c) => c.replace(/\|/g, '¦')).join(' | ')} |`, code: false });
         tableRows++;
       } else rows.push({ y, text: clean.join(' '), code: false });
     }
@@ -205,7 +212,8 @@ async function prepareDocx(buffer: Buffer) {
   const zip = await JSZip.loadAsync(buffer);
   const file = zip.file('word/document.xml');
   if (!file) return { buffer, equations: [] as DocEquation[], codeParagraphs: 0 };
-  let xml = await file.async('string');
+  // Automatic list numbers ("1.", "A)") live in numbering.xml and are invisible to the text reader.
+  let xml = numberedDocx(await file.async('string'), (await zip.file('word/numbering.xml')?.async('string')) ?? null);
   const equations: DocEquation[] = [];
   xml = xml.replace(/<m:oMathPara\b[\s\S]*?<\/m:oMathPara>|<m:oMath\b[\s\S]*?<\/m:oMath>/g, (block) => {
     const id = `e${equations.length + 1}`;
@@ -227,8 +235,36 @@ async function prepareDocx(buffer: Buffer) {
     codeParagraphs++;
     return p.replace(/(<w:p\b[^>]*>(?:\s*<w:pPr>[\s\S]*?<\/w:pPr>)?)/, `$1<w:r><w:t xml:space="preserve">${CODE_MARK}</w:t></w:r>`);
   });
+  // Formatting that can mark an answer is kept as invisible marks around the run's text.
+  xml = xml.replace(/<w:r\b[^>]*>[\s\S]*?<\/w:r>/g, (run) => {
+    if (run.includes(CODE_MARK) || run.includes('⟦Denklem')) return run;
+    const props = /<w:rPr>([\s\S]*?)<\/w:rPr>/.exec(run)?.[1] ?? '';
+    const kinds = runMarks(props);
+    if (!kinds.length) return run;
+    return run.replace(/(<w:t\b[^>]*>)([^<]*)(<\/w:t>)/g, (_m, open: string, text: string, close: string) => `${open.includes('xml:space') ? open : open.replace('<w:t', '<w:t xml:space="preserve"')}${wrapMarks(text, kinds)}${close}`);
+  });
   zip.file('word/document.xml', xml);
   return { buffer: await zip.generateAsync({ type: 'nodebuffer' }), equations, codeParagraphs };
+}
+
+/** Colours that plainly stand out from body text (automatic, black and greys do not). */
+const standsOut = (hex: string) => {
+  if (!/^[0-9a-f]{6}$/i.test(hex)) return false;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return Math.max(r, g, b) - Math.min(r, g, b) > 60;
+};
+const isOn = (props: string, tag: string) => {
+  const m = new RegExp(`<w:${tag}(?:\\s+w:val="([^"]*)")?\\s*/>`).exec(props);
+  return !!m && !['0', 'false', 'off', 'none'].includes(m[1] ?? 'true');
+};
+function runMarks(props: string): Exclude<MarkKind, 'ISARET'>[] {
+  const kinds: Exclude<MarkKind, 'ISARET'>[] = [];
+  const shade = /<w:shd\b[^>]*w:fill="([^"]+)"/.exec(props)?.[1] ?? '';
+  if (isOn(props, 'highlight') || standsOut(shade)) kinds.push('VURGU');
+  if (standsOut(/<w:color\b[^>]*w:val="([^"]+)"/.exec(props)?.[1] ?? '')) kinds.push('RENK');
+  if (isOn(props, 'b')) kinds.push('KALIN');
+  if (isOn(props, 'u')) kinds.push('ALTI_CIZILI');
+  return kinds;
 }
 
 const decodeEntities = (t: string) =>
@@ -307,18 +343,23 @@ export function parseQuestionText(text: string): { items: IExtractedQuestion[]; 
   const warnings: string[] = [];
   const items: IExtractedQuestion[] = [];
   const keyAnswers = new Map<number, string[]>();
+  const marks = new Map<IExtractedQuestion, OptionMarks[]>();
+  let carry: MarkKind[] = [];
   let current: IExtractedQuestion | null = null;
   let inKey = false;
   let inFence = false;
 
-  const splitInlineOptions = (line: string) => line.split(/\s+(?=[A-E]\s*\)\s)/).map((p) => p.trim()).filter(Boolean);
+  const splitInlineOptions = (line: string) => line.split(/\s+(?=(?:[✓✔☑→➔*]\s*)?[A-E]\s*\)\s)/).map((p) => p.trim()).filter(Boolean);
   const appendRaw = (raw: string) => {
     if (!current) return;
     if (current.options.length > 0) current.options[current.options.length - 1].text += `\n${raw}`;
     else current.text += (current.text ? '\n' : '') + raw;
   };
 
-  for (const raw of lines) {
+  for (const rawLine of lines) {
+    const marked = readMarks(rawLine, carry);
+    carry = marked.carry;
+    const raw = marked.text;
     const line = raw.trim();
     // Code blocks are copied verbatim (indentation kept) and never parsed as questions/options.
     if (line === '```') {
@@ -348,7 +389,7 @@ export function parseQuestionText(text: string): { items: IExtractedQuestion[]; 
       continue;
     }
     const q = QUESTION_START.exec(line);
-    const looksLikeOption = OPTION.test(line);
+    const looksLikeOption = OPTION.test(takeTick(line).text);
     if (q && !looksLikeOption && !line.startsWith('|')) {
       current = {
         question: Number(q[1]),
@@ -373,9 +414,21 @@ export function parseQuestionText(text: string): { items: IExtractedQuestion[]; 
       continue;
     }
     const parts = splitInlineOptions(line);
-    const optionParts = parts.map((p) => OPTION.exec(p));
+    const ticks = parts.map(takeTick);
+    const optionParts = ticks.map((t) => OPTION.exec(t.text));
     if (optionParts.every(Boolean)) {
-      for (const m of optionParts) current.options.push({ label: m![1].toUpperCase(), text: m![2].trim() });
+      let cursor = 0;
+      optionParts.forEach((m, i) => {
+        const label = m![1].toUpperCase();
+        const start = raw.indexOf(parts[i], cursor);
+        const end = start + parts[i].length;
+        cursor = end;
+        const contentStart = start + Math.max(0, parts[i].indexOf(m![2]));
+        const found = optionMarks(marked, label, start, contentStart, end);
+        if (ticks[i].ticked) found.content.push('ISARET');
+        marks.set(current!, [...(marks.get(current!) ?? []), found]);
+        current!.options.push({ label, text: m![2].trim() });
+      });
     } else if (current.options.length > 0) {
       // continuation of the last option
       current.options[current.options.length - 1].text += ` ${line}`;
@@ -412,6 +465,7 @@ export function parseQuestionText(text: string): { items: IExtractedQuestion[]; 
       item.notes.push('Aynı soru numarası birden fazla kez okundu.');
     }
   }
+  warnings.push(...applyMarkedAnswers(items, marks));
   const sortedNumbers = [...new Set(numbers)].sort((a, b) => a - b);
   for (let i = 1; i < sortedNumbers.length; i++) {
     for (let gap = sortedNumbers[i - 1] + 1; gap < sortedNumbers[i]; gap++) warnings.push(`Soru ${gap} belgede bulunamadı; eksik soru uydurulmadı.`);
@@ -430,14 +484,14 @@ export async function parseQuestionDocument(buffer: Buffer, fileName: string): P
     } catch {
       throw AppError.badRequest('PDF dosyası okunamadı (bozuk veya şifreli olabilir).');
     }
-    const textLayer = res.text.replace(/⟦Görsel g\d+⟧|```/g, '').replace(/\s/g, '').length > 20;
+    const textLayer = stripMarks(res.text).replace(/⟦Görsel g\d+⟧|```/g, '').replace(/\s/g, '').length > 20;
     const parsed = textLayer ? parseQuestionText(res.text) : { items: [], warnings: [] };
     const assets = textLayer ? res.assets : [];
     if (!textLayer) parsed.warnings.push('Belgede okunabilir metin katmanı yok (taranmış belge olabilir). Sorular elle girilmeli veya yapay zekâ belge analizi kullanılmalıdır.');
     if (assets.length) parsed.warnings.push(`PDF’ten ${assets.length} görsel çıkarıldı ve soru metnindeki yerinde gösteriliyor; vektörel çizimler (şekil olarak çizilmiş grafikler) görsel olarak çıkarılamaz, özgün belgeyle kontrol edin.`);
     if (res.tableRows) parsed.warnings.push('PDF’te tablo benzeri satırlar sütun aralıklarına göre hücrelere ayrıldı; birleşik hücreler ve çok satırlı hücreler algılanamaz, kontrol edin.');
     if (res.codeLines) parsed.warnings.push('Eş aralıklı yazı tipindeki satırlar kod olarak girintisiyle korundu.');
-    return { textLayer, pageCount: res.pages, text: res.text, items: parsed.items, warnings: parsed.warnings, hasTables: res.tableRows > 0, hasImages: assets.length > 0, assets, equations: [] };
+    return { textLayer, pageCount: res.pages, text: stripMarks(res.text), markedText: marksToText(res.text), items: parsed.items, warnings: parsed.warnings, hasTables: res.tableRows > 0, hasImages: assets.length > 0, assets, equations: [] };
   }
   if (ext === 'docx') {
     if (buffer.subarray(0, 2).toString('latin1') !== 'PK') throw AppError.badRequest('Dosya geçerli bir DOCX değil.');
@@ -475,7 +529,7 @@ export async function parseQuestionDocument(buffer: Buffer, fileName: string): P
     }
     if (prepared.equations.length) parsed.warnings.push(`${prepared.equations.length} Word denklemi okunabilir doğrusal biçime ve LaTeX’e çevrildi; özgün OMML kaynağı saklandı. Karmaşık yerleşimleri özgün belgeyle kontrol edin.`);
     if (prepared.codeParagraphs) parsed.warnings.push(`${prepared.codeParagraphs} kod satırı (eş aralıklı yazı tipi) girintisiyle korundu.`);
-    return { textLayer: true, pageCount: null, text, items: parsed.items, warnings: parsed.warnings, hasTables, hasImages, assets, equations: prepared.equations };
+    return { textLayer: true, pageCount: null, text: stripMarks(text), markedText: marksToText(text), items: parsed.items, warnings: parsed.warnings, hasTables, hasImages, assets, equations: prepared.equations };
   }
   throw AppError.badRequest('Soru belgesi otomatik okuma için PDF veya DOCX olmalıdır (.doc desteklenmez).');
 }

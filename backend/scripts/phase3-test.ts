@@ -166,11 +166,19 @@ async function main() {
   console.log('# 3. Dekanlık permissions');
   r = await call('POST', '/admin/faculties', mehmet.token, { code: 'MF', name: 'Mühendislik Fakültesi' });
   check('department head cannot create a faculty -> 403', r.status === 403);
+  // Since 12.12.2026 a dean works inside one faculty; faculties are opened by Bilgi İşlem.
   r = await call('POST', '/admin/faculties', dean.token, { code: 'MF', name: 'Mühendislik Fakültesi' });
-  check('Dekanlık creates a second faculty (multi-faculty structure)', r.status === 201);
+  check('Dekanlık cannot create another faculty -> 403', r.status === 403);
+  const it = await login('bilgiislem@selcuk.edu.tr', 'Bilgi2026!');
+  r = await call('POST', '/admin/faculties', it.token, { code: 'MF', name: 'Mühendislik Fakültesi' });
+  check('Bilgi İşlem creates a second faculty (multi-faculty structure)', r.status === 201);
   const mf = r.json.data.faculty;
   r = await call('POST', '/admin/departments', dean.token, { faculty: mf._id, code: 'MAK', name: 'Makine Mühendisliği' });
-  check('Dekanlık creates a department', r.status === 201);
+  check('Dekanlık cannot create a department in another faculty -> 403', r.status === 403 && r.json.code === 'FACULTY_ACCESS_DENIED');
+  const tf = (await call('GET', '/org/faculties', dean.token)).json.data.faculties;
+  check('Dekanlık sees only its own faculty', tf.length === 1 && tf[0].code === 'TF');
+  r = await call('POST', '/admin/departments', dean.token, { faculty: tf[0]._id, code: 'MAK', name: 'Makine Mühendisliği' });
+  check('Dekanlık creates a department in its own faculty', r.status === 201);
   const mak = r.json.data.department;
   r = await call('POST', `/admin/departments/${mak._id}/head`, dean.token, { userId: can.user._id });
   check('Dekanlık assigns a department head', r.status === 200);

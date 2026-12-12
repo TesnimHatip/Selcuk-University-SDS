@@ -11,6 +11,8 @@ export interface IUser {
   role: StoredRole;
   /** Home department (scope for Bölüm Başkanlığı user management). Null for faculty-level users. */
   department: Types.ObjectId | null;
+  /** Faculty of a faculty-level user (Dekanlık). For others it follows from the department. */
+  faculty: Types.ObjectId | null;
   isActive: boolean;
   mustChangePassword: boolean;
   /** Incremented on password change/reset so previously issued tokens stop working. */
@@ -44,6 +46,7 @@ const userSchema = new Schema<IUser>(
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: STORED_ROLES, default: ROLES.OGRETIM_ELEMANI, required: true },
     department: { type: Schema.Types.ObjectId, ref: 'Department', default: null },
+    faculty: { type: Schema.Types.ObjectId, ref: 'Faculty', default: null },
     isActive: { type: Boolean, default: true },
     mustChangePassword: { type: Boolean, default: true },
     tokenVersion: { type: Number, default: 0, select: false },
@@ -69,5 +72,6 @@ const userSchema = new Schema<IUser>(
 
 userSchema.index({ role: 1, isActive: 1 });
 userSchema.index({ department: 1 });
+userSchema.index({ faculty: 1 });
 
 export const User: Model<IUser> = model<IUser>('User', userSchema);

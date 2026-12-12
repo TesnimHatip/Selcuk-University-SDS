@@ -3,17 +3,17 @@ import { AppError } from '../utils/AppError';
 import { ROLES, ROLE_LABELS, effectiveRole, isDean, storedRolesFor, type Role } from '../utils/constants';
 import { generateTemporaryPassword, hashPassword } from '../utils/password';
 import { audit, displayName } from './auditService';
+import { facultyIdOf } from './scopeService';
 
-/** Prevents the system from being left without an active Dekanlık account. */
+/** Prevents a faculty from being left without an active Dekanlık account. */
 async function ensureAnotherActiveDean(target: UserDocument) {
-  const others = await User.countDocuments({
-    _id: { $ne: target._id },
-    role: { $in: storedRolesFor([ROLES.DEKANLIK]) },
-    isActive: true,
-  });
-  if (others === 0) {
-    throw AppError.badRequest('Sistemde en az bir aktif Dekanlık Yönetimi hesabı bulunmalıdır.');
+  const faculty = await facultyIdOf(target);
+  const others = await User.find({ _id: { $ne: target._id }, role: { $in: storedRolesFor([ROLES.DEKANLIK]) }, isActive: true }).select('faculty department');
+  for (const o of others) {
+    const f = await facultyIdOf(o);
+    if (!faculty || !f || f.equals(faculty)) return;
   }
+  throw AppError.badRequest('Fakültede en az bir aktif Dekanlık Yönetimi hesabı bulunmalıdır.');
 }
 
 export async function findUserOrFail(id: string) {
@@ -37,6 +37,7 @@ export async function setUserActive(actor: UserDocument, target: UserDocument, i
     entityType: 'User',
     entityId: target._id,
     department: target.department,
+    faculty: target.faculty,
     summary: `${displayName(target)} hesabı ${isActive ? 'aktif' : 'pasif'} yapıldı.`,
     before: { isActive: before },
     after: { isActive },
@@ -69,6 +70,7 @@ export async function setUserRole(actor: UserDocument, target: UserDocument, rol
     entityType: 'User',
     entityId: target._id,
     department: target.department,
+    faculty: target.faculty,
     summary: `${displayName(target)}: ${ROLE_LABELS[before]} → ${ROLE_LABELS[role]}.`,
     before: { role: before },
     after: { role },
@@ -98,6 +100,7 @@ export async function assignTemporaryPassword(userId: string, actor?: UserDocume
       entityType: 'User',
       entityId: user._id,
       department: user.department,
+      faculty: user.faculty,
       summary: `${displayName(user)} için geçici şifre oluşturuldu (şifre kayda yazılmaz).`,
     });
   }

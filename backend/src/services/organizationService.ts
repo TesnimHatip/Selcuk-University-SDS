@@ -1,3 +1,4 @@
+import { CourseDefinition } from '../models/Bologna';
 import { Course } from '../models/Course';
 import { CourseInstructor } from '../models/CourseInstructor';
 import { Exam } from '../models/Exam';
@@ -21,6 +22,7 @@ import {
   type TermStatus,
 } from '../utils/constants';
 import { audit, displayName } from './auditService';
+import { assertDepartmentHead, facultyOfDepartment, headDepartmentIds, userScopeFilter } from './scopeService';
 import { snapshotTermEvaluations } from './termEvaluationService';
 
 // ------------------------------------------------------------------ faculties
@@ -38,6 +40,7 @@ export async function saveFaculty(actor: UserDocument, input: { code: string; na
     action: 'FACULTY_SAVED',
     entityType: 'Faculty',
     entityId: faculty._id,
+    faculty: faculty._id,
     summary: `${faculty.code} - ${faculty.name} ${id ? 'güncellendi' : 'oluşturuldu'}.`,
     before,
     after: { code: faculty.code, name: faculty.name, isActive: faculty.isActive },
@@ -104,7 +107,13 @@ export async function assignDepartmentHead(actor: UserDocument, departmentId: st
   if (!department) throw AppError.notFound('Bölüm bulunamadı.');
   const user = await User.findById(userId);
   if (!user || !user.isActive) throw AppError.badRequest('Seçilen kullanıcı bulunamadı veya pasif durumda.');
+  if (!(await User.exists({ $and: [{ _id: user._id }, await userScopeFilter(actor)] }))) {
+    throw AppError.forbidden('Yalnızca kendi fakültenizdeki kullanıcıları bölüm başkanı atayabilirsiniz.', 'USER_SCOPE_DENIED');
+  }
+  const homeFaculty = await facultyOfDepartment(user.department);
+  if (homeFaculty && !homeFaculty.equals(department.faculty)) throw AppError.badRequest('Seçilen kullanıcı başka bir fakültede görevli.');
   const role = effectiveRole(user.role);
+  if (role === ROLES.BILGI_ISLEM) throw AppError.badRequest('Bilgi İşlem Yöneticisi bölüm başkanı olarak atanamaz.');
   if (role === ROLES.YARDIMCI_OGRETIM_ELEMANI) {
     throw AppError.badRequest('Yardımcı öğretim elemanı bölüm başkanı olarak atanamaz.');
   }
@@ -221,19 +230,40 @@ export async function changeTermStatus(actor: UserDocument, termId: string, to: 
 
 // ------------------------------------------------------------------ legacy mapping
 
-/** Phase 1/2 courses without term/department, grouped for the Dekanlık mapping screen. */
-export async function listLegacyCourses() {
-  return Course.find({ term: null }).sort({ academicYear: -1, courseCode: 1 }).populate('instructors', 'name surname').lean();
+/**
+ * Phase 1/2 courses without a term, limited to those that belong to the head's department: the
+ * code is in its Bologna catalogue, or one of the instructors works there. A record with neither
+ * link is shown to every head, because nobody else could place it.
+ */
+export async function listLegacyCourses(actor: UserDocument) {
+  const departments = await headDepartmentIds(actor._id);
+  if (!departments.length) return [];
+  const mine = (id: unknown) => departments.some((d) => d.equals(id as string));
+  const [courses, codes] = await Promise.all([
+    Course.find({ term: null }).sort({ academicYear: -1, courseCode: 1 }).populate<{ instructors: { _id: unknown; name: string; surname: string; department: unknown }[] }>('instructors', 'name surname department').lean(),
+    CourseDefinition.find().select('code department').lean(),
+  ]);
+  return courses.filter((c) => {
+    if (c.department) return mine(c.department);
+    const owners = codes.filter((d) => d.code === c.courseCode).map((d) => d.department);
+    if (owners.length) return owners.some(mine);
+    const homes = c.instructors.map((i) => i.department).filter(Boolean);
+    return homes.length ? homes.some(mine) : true;
+  });
 }
 
 /**
- * Explicitly maps a legacy course to a term and department chosen by
- * Dekanlık. The term must belong to the course's academic year; nothing is
+ * Explicitly maps a legacy course to a term and department chosen by the
+ * department head (only the own department). The term must belong to the course's academic year; nothing is
  * inferred automatically.
  */
 export async function mapLegacyCourse(actor: UserDocument, courseId: string, termId: string, departmentId: string) {
+  await assertDepartmentHead(actor, departmentId);
   const course = await Course.findById(courseId);
   if (!course) throw AppError.notFound('Ders bulunamadı.');
+  if (!course.term && !(await listLegacyCourses(actor)).some((c) => c._id.equals(course._id))) {
+    throw AppError.forbidden('Bu ders kaydı sizin bölümünüze ait görünmüyor.', 'DEPARTMENT_ACCESS_DENIED');
+  }
   if (course.term) throw AppError.badRequest('Bu ders zaten bir döneme bağlı.');
   const term = await AcademicTerm.findById(termId);
   if (!term) throw AppError.badRequest('Seçilen dönem bulunamadı.');

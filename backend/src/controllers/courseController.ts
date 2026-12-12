@@ -124,6 +124,11 @@ export const getTermEvaluation = asyncHandler(async (req, res) => {
   sendSuccess(res, await termEvaluationService.getTermEvaluation(req.course!));
 });
 
+export const setTermBonus = asyncHandler(async (req, res) => {
+  await termEvaluationService.setTermBonus(req.user!, req.course!, req.body);
+  sendSuccess(res, await termEvaluationService.getTermEvaluation(req.course!), 'Bonus puan kaydedildi.');
+});
+
 export const finalizeTermEvaluation = asyncHandler(async (req, res) => {
   await termEvaluationService.finalizeTermEvaluation(req.user!, req.course!, req.body?.reason);
   sendSuccess(res, await termEvaluationService.getTermEvaluation(req.course!), 'Dönem sonu notları kesinleştirildi.');

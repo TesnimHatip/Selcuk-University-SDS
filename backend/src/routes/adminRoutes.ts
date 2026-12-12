@@ -19,6 +19,8 @@ import {
   listUsersQuerySchema,
   noteSchema,
   opticalTemplateSchema,
+  templateFormQuerySchema,
+  templateIllustrationSchema,
   rejectResetRequestSchema,
   termCreateSchema,
   termStatusSchema,
@@ -32,9 +34,13 @@ import { adminListCoursesQuerySchema } from '../validators/courseValidators';
 
 const router = Router();
 
-// Management panel: Dekanlık (faculty-wide) and Bölüm Başkanlığı (own departments only).
-router.use(authenticate, requirePasswordChanged, authorize(ROLES.DEKANLIK, ROLES.BOLUM_BASKANI));
+// Management panel: Dekanlık (own faculty), Bölüm Başkanlığı (own departments) and the technical
+// Bilgi İşlem account. Every handler additionally applies the organisational scope.
+router.use(authenticate, requirePasswordChanged, authorize(ROLES.DEKANLIK, ROLES.BOLUM_BASKANI, ROLES.BILGI_ISLEM));
 const dean = authorize(ROLES.DEKANLIK);
+const head = authorize(ROLES.BOLUM_BASKANI);
+const technical = authorize(ROLES.BILGI_ISLEM);
+const deanOrTechnical = authorize(ROLES.DEKANLIK, ROLES.BILGI_ISLEM);
 
 router.get('/overview', admin.getOverview);
 
@@ -55,22 +61,26 @@ router.post(
 );
 
 router.get('/audit-logs', validate({ query: auditQuerySchema }), admin.listAuditLogs);
+router.get('/audit-logs/export', validate({ query: auditQuerySchema }), admin.downloadAuditLogs);
 
 // ---- Dekanlık only ----
 router.get('/courses', dean, validate({ query: adminListCoursesQuerySchema }), admin.listAllCourses);
-router.get('/settings', dean, admin.getSystemSettings);
-router.put('/settings', dean, validate({ body: updateSettingsSchema }), admin.updateSystemSettings);
+router.get('/settings', deanOrTechnical, admin.getSystemSettings);
+router.put('/settings', deanOrTechnical, validate({ body: updateSettingsSchema }), admin.updateSystemSettings);
 
 router.get('/optical-templates', dean, admin.listOpticalTemplates);
 router.post('/optical-templates', dean, validate({ body: opticalTemplateSchema }), admin.saveOpticalTemplate);
+router.post('/optical-templates/illustration', dean, validate({ body: templateIllustrationSchema }), admin.illustrateOpticalTemplate);
+router.get('/optical-templates/:id/form', dean, validate({ params: idParamSchema, query: templateFormQuerySchema }), admin.opticalTemplateForm);
 router.post('/optical-templates/preview', dean, uploadOptical.single('file'), admin.previewOpticalTemplate);
 router.put('/optical-templates/:id', dean, validate({ params: idParamSchema, body: opticalTemplateSchema }), admin.saveOpticalTemplate);
 
 router.get('/assessment-policies', dean, admin.listPolicies);
 router.post('/assessment-policies', dean, validate({ body: institutionPolicySchema }), admin.savePolicy);
 
-router.post('/faculties', dean, validate({ body: facultySchema }), org.createFaculty);
-router.put('/faculties/:id', dean, validate({ params: idParamSchema, body: facultySchema }), org.updateFaculty);
+// Faculties are opened by the technical administrator; a dean works inside one faculty.
+router.post('/faculties', technical, validate({ body: facultySchema }), org.createFaculty);
+router.put('/faculties/:id', technical, validate({ params: idParamSchema, body: facultySchema }), org.updateFaculty);
 router.post('/departments', dean, validate({ body: departmentSchema }), org.createDepartment);
 router.put('/departments/:id', dean, validate({ params: idParamSchema, body: departmentSchema }), org.updateDepartment);
 router.post('/departments/:id/head', dean, validate({ params: idParamSchema, body: departmentHeadSchema }), org.assignHead);
@@ -81,10 +91,11 @@ router.post('/academic-years', dean, validate({ body: academicYearCreateSchema }
 router.post('/terms', dean, validate({ body: termCreateSchema }), org.createTerm);
 router.post('/terms/:id/status', dean, validate({ params: idParamSchema, body: termStatusSchema }), org.changeTermStatus);
 
-router.get('/error-logs', dean, validate({ query: errorLogQuerySchema }), admin.listErrorLogs);
-router.post('/error-logs/:id/resolve', dean, validate({ params: idParamSchema, body: noteSchema }), admin.resolveErrorLog);
+router.get('/error-logs', deanOrTechnical, validate({ query: errorLogQuerySchema }), admin.listErrorLogs);
+router.post('/error-logs/:id/resolve', deanOrTechnical, validate({ params: idParamSchema, body: noteSchema }), admin.resolveErrorLog);
 
-router.get('/legacy-courses', dean, org.listLegacyCourses);
-router.post('/legacy-courses/:id/map', dean, validate({ params: idParamSchema, body: legacyMapSchema }), org.mapLegacyCourse);
+// Old course records are placed by the department that owns them.
+router.get('/legacy-courses', head, org.listLegacyCourses);
+router.post('/legacy-courses/:id/map', head, validate({ params: idParamSchema, body: legacyMapSchema }), org.mapLegacyCourse);
 
 export default router;

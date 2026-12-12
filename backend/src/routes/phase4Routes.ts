@@ -26,6 +26,10 @@ import {
   improvementSchema,
   improvementStatusSchema,
   reportQuerySchema,
+  revisionSchema,
+  submissionListSchema,
+  submissionReportQuerySchema,
+  submissionSchema,
 } from '../validators/phase4Validators';
 
 /** Phase 4 routes that are not scoped to one exam (exam-scoped ones live in examRoutes). */
@@ -33,13 +37,20 @@ import {
 export const aiRoutes = Router();
 aiRoutes.use(authenticate, requirePasswordChanged);
 aiRoutes.get('/status', p4.aiStatus);
-aiRoutes.get('/requests', authorize(ROLES.DEKANLIK), p4.aiRequests);
+aiRoutes.get('/requests', authorize(ROLES.DEKANLIK, ROLES.BILGI_ISLEM), p4.aiRequests);
 
 export const reportRoutes = Router();
 reportRoutes.use(authenticate, requirePasswordChanged);
 reportRoutes.get('/types', p4.reportTypes);
 reportRoutes.get('/model', validate({ query: reportQuerySchema }), p4.reportModel);
 reportRoutes.get('/download', validate({ query: reportQuerySchema.extend({ format: z.enum(['pdf', 'xlsx', 'docx']) }) }), p4.reportDownload);
+// "Bölüm Başkanlığına Gönder": the instructor sends, the department head reads and may ask for a revision.
+reportRoutes.get('/submissions', validate({ query: submissionListSchema }), p4.listSubmissions);
+reportRoutes.post('/submissions/draft', validate({ body: submissionSchema }), p4.saveSubmissionDraft);
+reportRoutes.post('/submissions', validate({ body: submissionSchema }), p4.sendSubmission);
+reportRoutes.get('/submissions/:id', validate({ params: idParamSchema }), p4.getSubmission);
+reportRoutes.get('/submissions/:id/report', validate({ params: idParamSchema, query: submissionReportQuerySchema }), p4.submissionReport);
+reportRoutes.post('/submissions/:id/revision', validate({ params: idParamSchema, body: revisionSchema }), p4.requestRevision);
 reportRoutes.post('/archive', validate({ body: archiveReportSchema }), p4.archiveReport);
 reportRoutes.get('/archive', validate({ query: archiveListSchema }), p4.listArchivedReports);
 reportRoutes.get('/archive/:id/download', validate({ params: idParamSchema, query: z.object({ format: z.enum(['pdf', 'xlsx', 'docx', 'json']) }) }), p4.downloadArchivedReport);

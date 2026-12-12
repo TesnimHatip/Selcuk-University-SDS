@@ -2,16 +2,18 @@ import type { Types } from 'mongoose';
 import { Course, type CourseDocument } from '../models/Course';
 import { Exam } from '../models/Exam';
 import {
+  TermBonus,
   TermEvaluation,
   type IPolicySnapshot,
   type ITermComponentResult,
+  type ITermGroupResult,
   type ITermStudentResult,
 } from '../models/Governance';
 import type { UserDocument } from '../models/User';
 import { AppError } from '../utils/AppError';
 import { EXAM_TYPE_LABELS, REPEATABLE_EXAM_TYPES, type ExamType } from '../utils/constants';
 import { round2 } from '../utils/text';
-import { audit } from './auditService';
+import { audit, displayName } from './auditService';
 import { resolvePolicy, type ResolvedPolicy } from './policyService';
 
 /**
@@ -21,7 +23,11 @@ import { resolvePolicy, type ResolvedPolicy } from './policyService';
  *    repeatable components (Ödev 1, Ödev 2 …) are averaged, a missing one counts 0;
  *  - with "Bütünleme finalin yerine geçer" a student's Bütünleme result replaces
  *    the Final component;
- *  - the weighted sum gives the term score, the letter comes from the policy;
+ *  - nested plans: group score = Σ component × inner weight, term score = Σ group × group weight;
+ *    flat plans: term score = Σ component × weight (both give the same value for equal effective weights);
+ *  - the term bonus (if the plan allows it) is added afterwards, limited by its cap and by 100; it
+ *    never changes weights and does not count towards the Final/Bütünleme minimum;
+ *  - the letter comes from the policy;
  *  - a Final/Bütünleme below the minimum gives the lowest letter.
  * Finalized results are stored as a snapshot and are never recalculated silently.
  */
@@ -78,6 +84,11 @@ export async function computeTermEvaluation(course: CourseDocument): Promise<Ter
   const students = new Map<string, string>();
   for (const e of exams) for (const s of e.studentResults) if (!students.has(s.studentNumber)) students.set(s.studentNumber, s.fullName);
 
+  const bonusRows = await TermBonus.find({ offering: course._id }).lean();
+  const bonusOf = new Map(bonusRows.map((b) => [b.studentNumber, b]));
+  const bonusRule = policy.bonusRule?.enabled ? policy.bonusRule : null;
+  if (!bonusRule && bonusRows.some((b) => b.points > 0)) issues.push('Kayıtlı bonus puanlar var, ancak değerlendirme planında bonus kapalı; hesaba katılmadı.');
+
   const finalLowest = [...policy.letterGrades].sort((a, b) => a.minScore - b.minScore)[0];
   const results: ITermStudentResult[] = [];
 
@@ -111,7 +122,33 @@ export async function computeTermEvaluation(course: CourseDocument): Promise<Ter
     });
 
     for (const c of components) if (c.note) notes.push(`${EXAM_TYPE_LABELS[c.examType]}: ${c.note}`);
-    const termScore = round2(components.reduce((s, c) => s + ((c.score ?? 0) * c.weight) / 100, 0));
+    const raw = (type: ExamType) => components.find((c) => c.examType === type)?.score ?? 0;
+    let groups: ITermGroupResult[] | undefined;
+    let weighted: number;
+    if (policy.groups.length) {
+      let total = 0;
+      groups = policy.groups.map((g) => {
+        const score = g.components.reduce((s, c) => s + (raw(c.examType) * c.weight) / 100, 0);
+        total += (score * g.weight) / 100;
+        for (const c of g.components) {
+          const row = components.find((x) => x.examType === c.examType);
+          if (row) {
+            row.group = g.code;
+            row.contribution = round2((raw(c.examType) * c.weight * g.weight) / 10000);
+          }
+        }
+        return { code: g.code, label: g.label, weight: g.weight, score: round2(score), contribution: round2((score * g.weight) / 100) };
+      });
+      weighted = total;
+    } else {
+      weighted = components.reduce((s, c) => s + ((c.score ?? 0) * c.weight) / 100, 0);
+      for (const c of components) c.contribution = round2(((c.score ?? 0) * c.weight) / 100);
+    }
+    const weightedScore = round2(weighted);
+    const b = bonusOf.get(studentNumber);
+    const bonus = bonusRule && b ? Math.min(b.points, bonusRule.maxPoints) : 0;
+    if (bonus > 0) notes.push(`Bonus +${bonus} puan (${b!.reason})${b!.points > bonus ? `; üst sınır ${bonusRule!.maxPoints}` : ''}`);
+    const termScore = round2(Math.min(100, weighted + bonus));
     const finalComponent = components.find((c) => c.examType === 'FINAL');
     const failsFinalMinimum =
       policy.minFinalScore !== null && !!finalComponent && (finalComponent.score ?? 0) < policy.minFinalScore;
@@ -122,6 +159,9 @@ export async function computeTermEvaluation(course: CourseDocument): Promise<Ter
       studentNumber,
       fullName,
       components,
+      ...(groups && { groups }),
+      weightedScore,
+      bonus,
       termScore,
       letter: grade.letter,
       coefficient: grade.coefficient,
@@ -153,6 +193,8 @@ function snapshotOf(policy: ResolvedPolicy): IPolicySnapshot {
     dersPolicy: policy.ders?.id ?? null,
     dersVersion: policy.ders?.version ?? null,
     components: policy.components,
+    groups: policy.groups,
+    bonusRule: policy.bonusRule,
     makeupReplacesFinal: policy.makeupReplacesFinal,
     passingScore: policy.passingScore,
     minFinalScore: policy.minFinalScore,
@@ -171,7 +213,8 @@ export async function getTermEvaluation(course: CourseDocument) {
     const before = new Map((finalized.examVersions as { exam: Types.ObjectId; updatedAt: Date }[]).map((v) => [v.exam.toString(), new Date(v.updatedAt).getTime()]));
     stale =
       before.size !== preview.examVersions.length ||
-      preview.examVersions.some((v) => before.get(v.exam.toString()) !== new Date(v.updatedAt).getTime());
+      preview.examVersions.some((v) => before.get(v.exam.toString()) !== new Date(v.updatedAt).getTime()) ||
+      !!(await TermBonus.exists({ offering: course._id, updatedAt: { $gt: finalized.finalizedAt } }));
   }
   return { finalized, preview, stale };
 }
@@ -212,6 +255,35 @@ export async function finalizeTermEvaluation(actor: UserDocument, course: Course
     reason,
   });
   return saved;
+}
+
+/**
+ * Sets a student's term bonus (0 removes it). Values are replaced, never summed, so pressing the
+ * button twice cannot add points twice. Finalized results keep their snapshot and become "stale".
+ */
+export async function setTermBonus(actor: UserDocument, course: CourseDocument, input: { studentNumber: string; points: number; reason: string }) {
+  const policy = await resolvePolicy(course);
+  if (!policy.bonusRule?.enabled) throw AppError.badRequest('Dersin değerlendirme planında bonus puan kapalı. Önce planda bonus kuralını tanımlayın.');
+  if (input.points > policy.bonusRule.maxPoints) throw AppError.badRequest(`Bonus en fazla ${policy.bonusRule.maxPoints} puan olabilir.`, [{ field: 'points', message: `En fazla ${policy.bonusRule.maxPoints}` }]);
+  if (!(await Exam.exists({ course: course._id, 'studentResults.studentNumber': input.studentNumber }))) throw AppError.notFound('Öğrenci bu dersin kayıtlarında bulunamadı.');
+  const existing = await TermBonus.findOne({ offering: course._id, studentNumber: input.studentNumber });
+  const before = existing?.points ?? 0;
+  if (before === input.points) throw AppError.badRequest('Bonus puan zaten bu değerde.');
+  await TermBonus.updateOne(
+    { offering: course._id, studentNumber: input.studentNumber },
+    { $set: { points: input.points, reason: input.reason, updatedBy: actor._id, updatedByName: displayName(actor) } },
+    { upsert: true },
+  );
+  await audit(actor, {
+    action: 'TERM_BONUS_SAVED',
+    entityType: 'TermBonus',
+    course: course._id,
+    department: course.department,
+    summary: `${course.courseCode}: ${input.studentNumber} dönem bonusu ${before} → ${input.points}.`,
+    before: { points: before },
+    after: { points: input.points },
+    reason: input.reason,
+  });
 }
 
 /** Called when a term is archived: offerings without a snapshot get one, so the archive no longer depends on current rules. */

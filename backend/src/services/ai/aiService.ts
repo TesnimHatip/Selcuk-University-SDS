@@ -6,6 +6,7 @@ import { env } from '../../config/env';
 import { AiRequest, type AiTask } from '../../models/Phase4';
 import type { UserDocument } from '../../models/User';
 import { AppError } from '../../utils/AppError';
+import { audit } from '../auditService';
 import { getSettings } from '../settingsService';
 import { geminiStructured, safeGeminiError, verifyGeminiModel, type ProviderResult } from './geminiProvider';
 
@@ -157,6 +158,8 @@ export async function runStructured<S extends z.ZodType>(opts: AiCallOptions<S>)
     course: opts.course ?? null,
     exam: opts.exam ?? null,
   });
+  const taskLabel = { CEVAP_ANAHTARI: 'soru belgesi okuma', OC_ESLESTIRME: 'öğrenme çıktısı eşleştirme önerisi', DEGERLENDIRME: 'değerlendirme taslağı', PUAN_ONERISI: 'açık uçlu puan önerisi' }[opts.task];
+  await audit(opts.actor, { action: 'AI_REQUEST', entityType: 'AiRequest', entityId: record._id, course: (opts.course as Types.ObjectId | undefined) ?? null, summary: `Yapay zekâ isteği: ${taskLabel} (${env.ai.provider}, ${env.ai.model}).` });
 
   try {
     const response = env.ai.provider === 'gemini' ? await callGemini(opts) : await callAnthropic(opts);

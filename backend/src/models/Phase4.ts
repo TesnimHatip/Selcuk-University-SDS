@@ -70,7 +70,11 @@ export interface IDecision {
 
 // ------------------------------------------------------------------ question document extraction
 
-export type ItemSource = 'BELGE' | 'AI_ONERI' | 'OGRETIM_ELEMANI' | 'YOK';
+/**
+ * BELGE: written in words ("Cevap: B", answer-key section); BELGE_ISARET: marked option (bold, highlight…);
+ * AI_BELGE: the AI says it is written/marked in the document; AI_ONERI: the AI solved the question (opt-in only).
+ */
+export type ItemSource = 'BELGE' | 'BELGE_ISARET' | 'AI_BELGE' | 'AI_ONERI' | 'OGRETIM_ELEMANI' | 'YOK';
 export type ItemStatus = 'OKUNDU' | 'BELIRSIZ' | 'OKUNAMADI';
 
 export interface IExtractedQuestion {
@@ -80,6 +84,8 @@ export interface IExtractedQuestion {
   options: { label: string; text: string }[];
   answer: string[];
   answerSource: ItemSource;
+  /** Formatting the marked answer was read from (BELGE_ISARET). */
+  answerMark?: string;
   points: number | null;
   pointsSource: ItemSource;
   status: ItemStatus;

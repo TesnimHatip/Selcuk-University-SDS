@@ -9,10 +9,13 @@ import { AppError } from '../../utils/AppError';
 import { EXAM_STATUS, EXAM_TYPE_LABELS, ROLES, effectiveRole } from '../../utils/constants';
 import { round2 } from '../../utils/text';
 import { examLabel } from '../exams/examService';
-import { isHeadOf } from '../scopeService';
+import { facultyIdOf, isHeadOf, requireFaculty } from '../scopeService';
 import { getAssignment } from '../courseAccessService';
 import { getTermEvaluation } from '../termEvaluationService';
-import { buildExamAnalysis, type ExamAnalysis } from '../analysis/analysisService';
+import { buildExamAnalysis, type ExamAnalysis, type RepresentativeCounts } from '../analysis/analysisService';
+import { PAPER_GROUP_LABELS, paperShapes, representativePapers, shapesToSvg, type PaperModel } from '../analysis/paperService';
+import { AnswerKeyVersion } from '../../models/History';
+import type { ISubmissionSummary } from '../../models/ReportSubmission';
 import { analysisOptionsFor } from '../analysis/outcomeService';
 import { approvedEvaluation, SECTION_LABELS } from '../ai/evaluationService';
 import { EVALUATION_SECTIONS } from '../../models/Phase4';
@@ -24,6 +27,7 @@ import { EVALUATION_SECTIONS } from '../../models/Phase4';
  */
 
 export const REPORT_TYPES = {
+  SINAV_DEGERLENDIRME: 'Sınav Değerlendirme Raporu',
   SINAV_BASARI: 'Sınav Başarı Raporu',
   OGRENCI_PERFORMANS: 'Öğrenci Performans Raporu',
   SORU_ANALIZ: 'Soru Bazlı Analiz Raporu',
@@ -35,7 +39,7 @@ export const REPORT_TYPES = {
   MUDEK: 'MÜDEK Değerlendirme Raporu',
 } as const;
 export type ReportType = keyof typeof REPORT_TYPES;
-export const EXAM_REPORTS: ReportType[] = ['SINAV_BASARI', 'OGRENCI_PERFORMANS', 'SORU_ANALIZ', 'OGRENME_CIKTISI'];
+export const EXAM_REPORTS: ReportType[] = ['SINAV_DEGERLENDIRME', 'SINAV_BASARI', 'OGRENCI_PERFORMANS', 'SORU_ANALIZ', 'OGRENME_CIKTISI'];
 export const COURSE_REPORTS: ReportType[] = ['DONEM_DEGERLENDIRME', 'IYILESTIRME', 'MUDEK'];
 
 export type Cell = string | number | null;
@@ -44,6 +48,8 @@ export interface ReportSection {
   paragraphs?: string[];
   kv?: [string, Cell][];
   table?: { columns: string[]; rows: Cell[][] };
+  /** Optical sheets with the result drawn on them (data only; every format draws the same sheet). */
+  papers?: (PaperModel & { svg?: string })[];
 }
 export interface ReportModel {
   type: ReportType;
@@ -62,6 +68,8 @@ export interface ReportScope {
   facultyId?: string;
   termId?: string;
   anonymize?: boolean;
+  /** Representative papers per group in exam reports. */
+  papers?: RepresentativeCounts;
 }
 
 /** Turkish number formatting shared by all renderers and the web preview. */
@@ -73,20 +81,24 @@ export const fmt = (v: Cell): string => {
 
 // ------------------------------------------------------------------ access
 
-type Access = 'FULL' | 'AGGREGATE';
-
-/** Course staff see everything; the department head and Dekanlık see aggregates only (no student identities). */
-async function courseAccess(user: UserDocument, course: CourseDocument): Promise<Access> {
-  if (await getAssignment(user._id, course._id)) return 'FULL';
-  if (effectiveRole(user.role) === ROLES.DEKANLIK) return 'AGGREGATE';
-  if (course.department && (await isHeadOf(user._id, course.department))) return 'AGGREGATE';
-  throw AppError.forbidden('Bu dersin raporlarına erişim yetkiniz bulunmuyor.', 'COURSE_ACCESS_DENIED');
+/**
+ * Live course reports are for the course team only. The department head reads the versions that the
+ * instructor sent ("Bölüm Başkanlığına Gönder", see submissionService); Dekanlık sees department
+ * totals of those reports. Neither role opens a course's current data.
+ */
+async function assertCourseTeam(user: UserDocument, course: CourseDocument): Promise<void> {
+  if (await getAssignment(user._id, course._id)) return;
+  throw AppError.forbidden('Ders raporları yalnızca dersin öğretim elemanlarına açıktır. Bölüm Başkanlığı, raporu öğretim elemanı gönderdikten sonra görür.', 'COURSE_ACCESS_DENIED');
 }
 
 async function departmentAccess(user: UserDocument, departmentId: string) {
   if (!Types.ObjectId.isValid(departmentId)) throw AppError.badRequest('Geçersiz bölüm.');
-  if (effectiveRole(user.role) === ROLES.DEKANLIK) return;
-  if (!(await isHeadOf(user._id, departmentId))) throw AppError.forbidden('Bu bölümün raporlarına erişim yetkiniz bulunmuyor.', 'DEPARTMENT_ACCESS_DENIED');
+  if (await isHeadOf(user._id, departmentId)) return;
+  if (effectiveRole(user.role) === ROLES.DEKANLIK) {
+    const d = await Department.findById(departmentId).select('faculty').lean();
+    if (d && (await facultyIdOf(user))?.equals(d.faculty)) return;
+  }
+  throw AppError.forbidden('Bu bölümün raporlarına erişim yetkiniz bulunmuyor.', 'DEPARTMENT_ACCESS_DENIED');
 }
 
 // ------------------------------------------------------------------ header
@@ -142,6 +154,7 @@ function classSection(a: ExamAnalysis): ReportSection {
       ['En yüksek puan', c.max],
       ['Geçme notu (%)', c.passingScore],
       ['Geçen öğrenci', c.passCount],
+      ['Kalan öğrenci', c.graded - c.passCount],
       ['Geçme oranı (%)', c.passingRate],
     ],
   };
@@ -211,6 +224,71 @@ async function evaluationSection(examId: unknown): Promise<ReportSection | null>
 
 const methodsSection = (a: ExamAnalysis): ReportSection => ({ heading: 'Hesaplama Yöntemleri', paragraphs: Object.values(a.methods) });
 
+/** Improvement actions recorded for this offering (formerly a separate "Sürekli İyileştirme" report). */
+async function improvementSection(course: CourseDocument): Promise<ReportSection | null> {
+  const actions = await ImprovementAction.find({ sourceOffering: course._id, status: { $ne: 'IPTAL' } }).sort({ createdAt: -1 }).lean();
+  if (!actions.length) return null;
+  const statusTr = { PLANLANDI: 'Planlandı', UYGULANIYOR: 'Uygulanıyor', TAMAMLANDI: 'Tamamlandı', IPTAL: 'İptal' };
+  return {
+    heading: 'İyileştirme Önerileri ve Eylemleri',
+    table: { columns: ['Çıktı', 'Tespit', 'Planlanan eylem', 'Sorumlu', 'Durum', 'Sonuç'], rows: actions.map((x) => [x.outcomeCode ?? null, x.issue, x.plannedAction, x.responsible, statusTr[x.status], x.followUp?.result ?? null]) },
+  };
+}
+
+/** Approval and traceability data of the exam. */
+async function recordSection(exam: ExamDocument): Promise<ReportSection> {
+  const key = await AnswerKeyVersion.findOne({ exam: exam._id }).sort({ version: -1 }).lean();
+  const source = { MANUEL: 'Elle giriş', OPTIK_ADAY: 'Optik cevap anahtarı kaydı', BELGE_ONAYLI: 'Soru kitapçığından okundu, öğretim elemanı onayladı', AI_ONAYLI: 'Yapay zekâ destekli belge okuma, öğretim elemanı onayladı', GERI_ALMA: 'Önceki sürüme dönüş', KITAPCIK_ESLEME: 'Kitapçık eşlemesi' };
+  const when = (d?: Date | null) => (d ? new Date(d).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'short', timeStyle: 'short' }) : null);
+  return {
+    heading: 'Onay ve Kayıt Bilgileri',
+    kv: [
+      ['Cevap anahtarı sürümü', key ? `${key.version} (${when(key.createdAt)}, ${key.createdByName})` : null],
+      ['Cevap anahtarı kaynağı', key ? source[key.source] : null],
+      ['Kitapçık sayısı', exam.bookletCount],
+      ['İptal edilen sorular', exam.cancelledQuestions.length ? exam.cancelledQuestions.join(', ') : 'Yok'],
+      ['Optik okuma kaynağı', exam.opticalSource === 'AI_SCAN' ? 'Taranmış optik form' : exam.opticalSource === 'TXT_FILE' ? 'Optik okuyucu dosyası' : 'Kullanılmadı'],
+      ['Elle düzenlenen puan', exam.studentResults.filter((s) => s.manualScore !== null).length],
+      ['Değerlendirmenin tamamlanması', when(exam.completedAt)],
+    ],
+  };
+}
+
+function paperSection(exam: ExamDocument, course: CourseDocument, counts: RepresentativeCounts, anonymized: boolean, method: string): ReportSection | null {
+  const { papers } = representativePapers(exam, course, counts, anonymized);
+  if (!papers.length) return null;
+  return {
+    heading: 'Temsili Sınav Kâğıtları',
+    paragraphs: [method],
+    table: {
+      columns: ['Grup', anonymized ? 'Öğrenci' : 'Numara', 'Ad Soyad', 'Kitapçık', 'Doğru', 'Yanlış', 'Boş', 'Puan'],
+      rows: papers.map((p) => [PAPER_GROUP_LABELS[p.group], anonymized ? p.fullName : p.studentNumber, anonymized ? null : p.fullName, p.booklet, p.correct, p.wrong + p.invalid, p.blank, p.score]),
+    },
+    papers,
+  };
+}
+
+/** Adds the drawn sheets for the browser preview. */
+export function withPaperImages(m: ReportModel): ReportModel {
+  return { ...m, sections: m.sections.map((s) => (s.papers ? { ...s, papers: s.papers.map((p) => ({ ...p, svg: shapesToSvg(paperShapes(p)) })) } : s)) };
+}
+
+/** Figures of one exam for the department overview (stored with the submitted version). */
+export async function examSummaryFor(exam: ExamDocument, course: CourseDocument): Promise<ISubmissionSummary> {
+  const a = buildExamAnalysis(exam, await analysisOptionsFor(exam, course));
+  const measured = a.outcomes.filter((o) => o.achievementPct !== null && o.status !== 'OLCULMEDI');
+  return {
+    students: a.classLevel.graded,
+    mean: a.classLevel.graded && exam.maxScore ? round2((a.classLevel.mean / exam.maxScore) * 100) : null,
+    passingRate: a.classLevel.passingRate,
+    finalized: exam.status === EXAM_STATUS.COMPLETED,
+    preliminary: false,
+    outcomes: measured.length,
+    outcomesBelow: measured.filter((o) => o.status === 'ULASILMADI').length,
+    exams: 1,
+  };
+}
+
 // ------------------------------------------------------------------ builders
 
 async function examReport(user: UserDocument, type: ReportType, scope: ReportScope): Promise<ReportModel> {
@@ -219,18 +297,29 @@ async function examReport(user: UserDocument, type: ReportType, scope: ReportSco
   if (!exam) throw AppError.notFound('Sınav bulunamadı.');
   const course = await Course.findById(exam.course);
   if (!course) throw AppError.notFound('Ders bulunamadı.');
-  const access = await courseAccess(user, course);
-  if (type === 'OGRENCI_PERFORMANS' && access !== 'FULL' && !scope.anonymize) {
-    throw AppError.forbidden('Öğrenci kimlikleri yalnızca dersin öğretim elemanlarına gösterilir. Anonim rapor seçin.', 'STUDENT_DATA_DENIED');
-  }
-  const anonymized = access !== 'FULL' || !!scope.anonymize;
+  await assertCourseTeam(user, course);
+  const anonymized = !!scope.anonymize;
   const a = buildExamAnalysis(exam, await analysisOptionsFor(exam, course));
   const sections: ReportSection[] = [];
   const notes: string[] = [];
   if (exam.status !== EXAM_STATUS.COMPLETED) notes.push('Sınav değerlendirmesi henüz tamamlanmadı; değerler değişebilir.');
   if (a.mappingMissingBooklets.length) notes.push(`Kitapçık soru eşlemesi eksik (${a.mappingMissingBooklets.join(', ')}). Soru ve öğrenme çıktısı analizi KISMİDİR: ${a.coverage.label} analiz edildi; sonuçlar tüm sınıf için genellenemez. Öğrenci puanları eşlemeden etkilenmez.`);
 
-  if (type === 'SINAV_BASARI') {
+  if (type === 'SINAV_DEGERLENDIRME') {
+    sections.push({ ...classSection(a), heading: 'Katılım ve Başarı Özeti' }, ...distributionSections(a), questionSection(a));
+    const optionNotes = [...new Set(a.questions.map((q) => q.optionNote).filter((n): n is string => !!n))];
+    notes.push(...optionNotes);
+    if (a.outcomes.length) sections.push(...outcomeSections(a));
+    else notes.push('Bu sınavda öğrenme çıktısı eşleştirmesi yapılmamıştır.');
+    const ev = await evaluationSection(exam._id);
+    if (ev) sections.push(ev);
+    else notes.push('Onaylanmış akademik değerlendirme metni bulunmuyor.');
+    const improvements = await improvementSection(course);
+    if (improvements) sections.push(improvements);
+    sections.push(await recordSection(exam));
+    const paper = paperSection(exam, course, scope.papers ?? { high: 1, middle: 1, low: 1 }, anonymized, a.methods.representative);
+    if (paper) sections.push(paper);
+  } else if (type === 'SINAV_BASARI') {
     sections.push(classSection(a), ...distributionSections(a));
     sections.push({ heading: 'Öğrenme Çıktısı Özeti', table: { columns: ['Kod', 'Başarı %', 'Kapsam', 'Durum'], rows: a.outcomes.map((o) => [o.code, o.achievementPct, o.coverageLabel, o.statusLabel]) } });
     const ev = await evaluationSection(exam._id);
@@ -241,7 +330,8 @@ async function examReport(user: UserDocument, type: ReportType, scope: ReportSco
     if (opt.length) {
       sections.push({
         heading: 'Şık Dağılımı (öğrenci sayısı)',
-        table: { columns: ['Soru', 'Doğru cevap', 'A', 'B', 'C', 'D', 'E', 'Boş', 'Geçersiz'], rows: opt.map((q) => [q.question, [...new Set((q.correctAnswers ?? []).flatMap((c) => c?.accepted ?? []))].join('/') || null, ...['A', 'B', 'C', 'D', 'E', 'BOŞ', 'GEÇERSİZ'].map((k) => (q.optionDistribution as Record<string, number> | undefined)?.[k] ?? 0)]) },
+        table: { columns: ['Soru', 'Doğru cevap', 'A', 'B', 'C', 'D', 'E', 'Boş', 'Geçersiz'], rows: opt.map((q) => [q.question, (q.correctAnswers ?? []).find((c) => c?.booklet === 'A')?.accepted.join('/') || null, ...['A', 'B', 'C', 'D', 'E', 'BOŞ', 'GEÇERSİZ'].map((k) => (q.optionDistribution as Record<string, number> | undefined)?.[k] ?? 0)]) },
+        paragraphs: [a.methods.optionDistribution, ...new Set(opt.map((q) => q.optionNote).filter((n): n is string => !!n))],
       });
     }
     const open = a.questions.filter((q) => q.type === 'ACIK_UCLU');
@@ -273,15 +363,8 @@ async function examReport(user: UserDocument, type: ReportType, scope: ReportSco
       ]);
     sections.push({ heading: 'Öğrenci Sonuçları', table: { columns: [anonymized ? 'Öğrenci' : 'Numara', 'Ad Soyad', 'Durum', 'Kitapçık', 'Ham puan', 'Bonus', 'Elle verilen', 'Sınav puanı', ...outcomeCodes.map((c) => `${c} %`)], rows } });
     if (anonymized) notes.push('Öğrenci kimlikleri bu raporda gizlenmiştir (KVKK).');
-    const rep = a.representatives;
-    if (!anonymized) {
-      const name = (id: string | null) => (id ? a.students.find((s) => s.studentId === id) : null);
-      sections.push({
-        heading: 'Temsili Sınav Kâğıtları',
-        table: { columns: ['Düzey', 'Numara', 'Ad Soyad', 'Puan'], rows: (['yuksek', 'orta', 'dusuk'] as const).map((k) => [{ yuksek: 'Yüksek', orta: 'Orta', dusuk: 'Düşük' }[k], name(rep[k])?.studentNumber ?? null, name(rep[k])?.fullName ?? null, name(rep[k])?.finalScore ?? null]) },
-        paragraphs: [a.methods.representative],
-      });
-    }
+    const paper = paperSection(exam, course, scope.papers ?? { high: 1, middle: 1, low: 1 }, anonymized, a.methods.representative);
+    if (paper) sections.push(paper);
   }
   return {
     type,
@@ -326,8 +409,8 @@ async function courseReport(user: UserDocument, type: ReportType, scope: ReportS
   if (!scope.courseId || !Types.ObjectId.isValid(scope.courseId)) throw AppError.badRequest('Ders seçilmelidir.');
   const course = await Course.findById(scope.courseId);
   if (!course) throw AppError.notFound('Ders bulunamadı.');
-  const access = await courseAccess(user, course);
-  const anonymized = access !== 'FULL' || !!scope.anonymize;
+  await assertCourseTeam(user, course);
+  const anonymized = !!scope.anonymize;
   const sections: ReportSection[] = [];
   const notes: string[] = [];
 
@@ -340,7 +423,13 @@ async function courseReport(user: UserDocument, type: ReportType, scope: ReportS
     sections.push({
       heading: 'Değerlendirme Kuralı',
       kv: [
-        ...policy.components.map((c) => [`${EXAM_TYPE_LABELS[c.examType]} ağırlığı (%)`, c.weight] as [string, Cell]),
+        ...(policy.groups?.length
+          ? policy.groups.flatMap((g) => [
+              [`${g.label} ağırlığı (%)`, g.weight] as [string, Cell],
+              ...g.components.map((c) => [`   ${g.label} içinde ${EXAM_TYPE_LABELS[c.examType]} (%)`, `${fmt(c.weight)} (dönem notuna etkisi %${fmt(round2((g.weight * c.weight) / 100))})`] as [string, Cell]),
+            ])
+          : policy.components.map((c) => [`${EXAM_TYPE_LABELS[c.examType]} ağırlığı (%)`, c.weight] as [string, Cell])),
+        ['Bonus puan', policy.bonusRule?.enabled ? `Ağırlıklı nota eklenir; en fazla ${fmt(policy.bonusRule.maxPoints)} puan, toplam 100’ü geçemez` : 'Uygulanmıyor'],
         ['Bütünleme finalin yerine geçer', policy.makeupReplacesFinal ? 'Evet' : 'Hayır'],
         ['Geçme notu', policy.passingScore],
         ['Final/Bütünleme alt sınırı', policy.minFinalScore],
@@ -350,19 +439,22 @@ async function courseReport(user: UserDocument, type: ReportType, scope: ReportS
     const passed = scored.filter((r) => r.passed).length;
     const scores = scored.map((r) => r.termScore as number);
     const mean = scores.length ? round2(scores.reduce((x, y) => x + y, 0) / scores.length) : null;
-    sections.push({ heading: 'Dönem Özeti', kv: [['Öğrenci', results.length], ['Notu hesaplanan', scored.length], ['Dönem ortalaması', mean], ['Geçen', passed], ['Geçme oranı (%)', scored.length ? round2((passed / scored.length) * 100) : null]] });
+    sections.push({ heading: 'Dönem Özeti', kv: [['Öğrenci', results.length], ['Notu hesaplanan', scored.length], ['Dönem ortalaması', mean], ['Geçen', passed], ['Kalan', scored.length - passed], ['Geçme oranı (%)', scored.length ? round2((passed / scored.length) * 100) : null]] });
     const letters = new Map<string, number>(policy.letterGrades.map((l) => [l.letter, 0]));
     for (const r of results) if (r.letter) letters.set(r.letter, (letters.get(r.letter) ?? 0) + 1);
     sections.push({ heading: 'Harf Notu Dağılımı', table: { columns: ['Harf', 'Öğrenci'], rows: [...letters.entries()] } });
     const comps = policy.components.map((c) => c.examType);
+    const hasBonus = results.some((r) => (r.bonus ?? 0) > 0);
     sections.push({
       heading: 'Öğrenci Dönem Sonuçları',
       table: {
-        columns: [anonymized ? 'Öğrenci' : 'Numara', 'Ad Soyad', ...comps.map((c) => `${EXAM_TYPE_LABELS[c]} %`), 'Dönem notu', 'Harf', 'Durum'],
+        columns: [anonymized ? 'Öğrenci' : 'Numara', 'Ad Soyad', ...comps.map((c) => `${EXAM_TYPE_LABELS[c]} puanı`), ...(policy.groups ?? []).map((g) => g.label), ...(hasBonus ? ['Bonus'] : []), 'Dönem notu', 'Harf', 'Durum'],
         rows: results.map((r, i) => [
           anonymized ? `Öğrenci ${i + 1}` : r.studentNumber,
           anonymized ? null : r.fullName,
           ...comps.map((c) => r.components.find((x) => x.examType === c)?.score ?? null),
+          ...(policy.groups ?? []).map((g) => r.groups?.find((x) => x.code === g.code)?.score ?? null),
+          ...(hasBonus ? [r.bonus || null] : []),
           r.termScore,
           r.letter,
           r.passed === null ? null : r.passed ? 'Geçti' : 'Kaldı',
@@ -423,36 +515,20 @@ async function courseReport(user: UserDocument, type: ReportType, scope: ReportS
   return { type, title: REPORT_TYPES[type], header: await headerFor(course, {}), anonymized, generatedAt: new Date().toISOString(), sections, notes };
 }
 
-/** Summary of the offerings of one department in one term (aggregates only). */
-export async function departmentSummary(departmentId: Types.ObjectId | string, termId?: string) {
-  const filter: Record<string, unknown> = { department: departmentId };
-  if (termId) filter.term = termId;
-  const courses = await Course.find(filter).sort({ courseCode: 1 });
-  const rows = [];
-  for (const c of courses) {
-    const { finalized, preview } = await getTermEvaluation(c);
-    const res = (finalized?.results ?? preview.results).filter((r) => r.termScore !== null);
-    const mean = res.length ? round2(res.reduce((s, r) => s + (r.termScore as number), 0) / res.length) : null;
-    const passing = res.length ? round2((res.filter((r) => r.passed).length / res.length) * 100) : null;
-    const o = await offeringOutcomes(c);
-    rows.push({
-      course: c,
-      students: res.length,
-      mean,
-      passing,
-      finalized: !!finalized,
-      preliminary: !finalized && !!preview.preliminary,
-      outcomes: o.outcomes.length,
-      outcomesBelow: o.outcomes.filter((x) => x.achievementPct !== null && !x.partial && x.achievementPct < o.threshold).length,
-      exams: o.perExam.length,
-    });
-  }
-  return rows;
-}
+// ------------------------------------------------------------------ department and faculty (submitted reports only)
+
+const weightedMean = (pairs: [number | null, number][]) => {
+  const valid = pairs.filter((p): p is [number, number] => p[0] !== null && p[1] > 0);
+  const n = valid.reduce((s, p) => s + p[1], 0);
+  return n ? round2(valid.reduce((s, p) => s + p[0] * p[1], 0) / n) : null;
+};
+const SUBMITTED_ONLY = 'Değerler yalnızca öğretim elemanlarının Bölüm Başkanlığına gönderdiği raporlardan alınır; rapor gönderilmemiş derslerin sonuçları gösterilmez.';
 
 async function departmentReport(user: UserDocument, scope: ReportScope): Promise<ReportModel> {
   await departmentAccess(user, scope.departmentId ?? '');
-  const rows = await departmentSummary(scope.departmentId!, scope.termId);
+  const { submittedSummaries } = await import('./submissionService');
+  const rows = await submittedSummaries(scope.departmentId!, scope.termId);
+  const sent = rows.filter((r) => r.summary);
   const statusTr = { AKTIF: 'Aktif', PASIF: 'Pasif' } as Record<string, string>;
   return {
     type: 'BOLUM',
@@ -464,8 +540,19 @@ async function departmentReport(user: UserDocument, scope: ReportScope): Promise
       {
         heading: 'Ders Bazında Özet',
         table: {
-          columns: ['Ders kodu', 'Ders adı', 'Durum', 'Tamamlanan sınav', 'Notu hesaplanan öğrenci', 'Dönem ortalaması', 'Geçme oranı (%)', 'Kesinleşti', 'Eşik altı çıktı / ölçülen'],
-          rows: rows.map((r) => [r.course.courseCode, r.course.courseName, statusTr[r.course.offeringStatus] ?? r.course.offeringStatus, r.exams, r.students, r.mean, r.passing, r.finalized ? 'Evet' : r.preliminary ? 'Ön değerlendirme' : 'Hayır', `${r.outcomesBelow} / ${r.outcomes}`]),
+          columns: ['Ders kodu', 'Ders adı', 'Dönem', 'Durum', 'Dönem raporu', 'Gönderilen sınav raporu', 'Öğrenci', 'Dönem ortalaması', 'Geçme oranı (%)', 'Eşik altı çıktı / ölçülen'],
+          rows: rows.map((r) => [
+            r.course.courseCode,
+            r.course.courseName,
+            r.term,
+            statusTr[r.course.offeringStatus] ?? r.course.offeringStatus,
+            r.waitingRevision ? 'Revizyon bekleniyor' : r.submittedAt ? new Date(r.submittedAt).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul' }) : 'Gönderilmedi',
+            r.examReports,
+            r.summary?.students ?? null,
+            r.summary?.mean ?? null,
+            r.summary?.passingRate ?? null,
+            r.summary ? `${r.summary.outcomesBelow} / ${r.summary.outcomes}` : null,
+          ]),
         },
       },
       {
@@ -473,46 +560,44 @@ async function departmentReport(user: UserDocument, scope: ReportScope): Promise
         kv: [
           ['Ders sayısı', rows.length],
           ['Aktif ders', rows.filter((r) => r.course.offeringStatus === 'AKTIF').length],
-          ['Toplam öğrenci (dönem notu hesaplanan)', rows.reduce((s, r) => s + r.students, 0)],
-          ['Ağırlıklı dönem ortalaması', weightedMean(rows.map((r) => [r.mean, r.students]))],
+          ['Dönem raporu gönderilen ders', sent.length],
+          ['Toplam öğrenci (gönderilen raporlar)', sent.reduce((s, r) => s + r.summary!.students, 0)],
+          ['Ağırlıklı dönem ortalaması', weightedMean(sent.map((r) => [r.summary!.mean, r.summary!.students]))],
         ],
       },
     ],
-    notes: ['Bu rapor yalnızca toplu bilgileri içerir; öğrenci kimlikleri yoktur.', ...(scope.termId ? [] : ['Dönem seçilmediği için bölümün tüm ders kayıtları listelenmiştir.'])],
+    notes: [SUBMITTED_ONLY, ...(scope.termId ? [] : ['Dönem seçilmediği için bölümün tüm ders kayıtları listelenmiştir.'])],
   };
 }
 
-const weightedMean = (pairs: [number | null, number][]) => {
-  const valid = pairs.filter((p): p is [number, number] => p[0] !== null && p[1] > 0);
-  const n = valid.reduce((s, p) => s + p[1], 0);
-  return n ? round2(valid.reduce((s, p) => s + p[0] * p[1], 0) / n) : null;
-};
-
 async function facultyReport(user: UserDocument, scope: ReportScope): Promise<ReportModel> {
   if (effectiveRole(user.role) !== ROLES.DEKANLIK) throw AppError.forbidden('Fakülte raporu yalnızca Dekanlık tarafından alınabilir.');
-  if (!scope.facultyId || !Types.ObjectId.isValid(scope.facultyId)) throw AppError.badRequest('Fakülte seçilmelidir.');
-  const departments = await Department.find({ faculty: scope.facultyId }).sort({ name: 1 });
+  const own = await requireFaculty(user);
+  if (scope.facultyId && !own.equals(scope.facultyId)) throw AppError.forbidden('Yalnızca kendi fakültenizin raporunu alabilirsiniz.', 'FACULTY_ACCESS_DENIED');
+  const { submittedSummaries } = await import('./submissionService');
+  const departments = await Department.find({ faculty: own }).sort({ name: 1 });
   const rows: Cell[][] = [];
   const pairs: [number | null, number][] = [];
   for (const d of departments) {
-    const s = await departmentSummary(d._id, scope.termId);
-    const students = s.reduce((x, r) => x + r.students, 0);
-    const mean = weightedMean(s.map((r) => [r.mean, r.students]));
-    const passing = weightedMean(s.map((r) => [r.passing, r.students]));
+    const all = await submittedSummaries(d._id, scope.termId);
+    const s = all.filter((r) => r.summary);
+    const students = s.reduce((x, r) => x + r.summary!.students, 0);
+    const mean = weightedMean(s.map((r) => [r.summary!.mean, r.summary!.students]));
+    const passing = weightedMean(s.map((r) => [r.summary!.passingRate, r.summary!.students]));
     pairs.push([mean, students]);
-    rows.push([d.code, d.name, s.length, s.filter((r) => r.course.offeringStatus === 'AKTIF').length, students, mean, passing, s.reduce((x, r) => x + r.outcomesBelow, 0)]);
+    rows.push([d.code, d.name, all.length, all.filter((r) => r.course.offeringStatus === 'AKTIF').length, s.length, students, mean, passing, s.reduce((x, r) => x + r.summary!.outcomesBelow, 0)]);
   }
   return {
     type: 'FAKULTE',
     title: REPORT_TYPES.FAKULTE,
-    header: await headerFor(null, { faculty: scope.facultyId, term: scope.termId }),
+    header: await headerFor(null, { faculty: own, term: scope.termId }),
     anonymized: true,
     generatedAt: new Date().toISOString(),
     sections: [
-      { heading: 'Bölüm Bazında Özet', table: { columns: ['Kod', 'Bölüm', 'Ders', 'Aktif ders', 'Öğrenci', 'Ağırlıklı ortalama', 'Geçme oranı (%)', 'Eşik altı çıktı'], rows } },
+      { heading: 'Bölüm Bazında Özet', table: { columns: ['Kod', 'Bölüm', 'Ders', 'Aktif ders', 'Raporu gönderilen ders', 'Öğrenci', 'Ağırlıklı ortalama', 'Geçme oranı (%)', 'Eşik altı çıktı'], rows } },
       { heading: 'Fakülte Özeti', kv: [['Bölüm sayısı', departments.length], ['Ağırlıklı ortalama', weightedMean(pairs)]] },
     ],
-    notes: ['Bu rapor yalnızca toplu bilgileri içerir; öğrenci kimlikleri yoktur.', 'Ortalamalar, dönem notu hesaplanan öğrenci sayısıyla ağırlıklandırılmıştır.'],
+    notes: [SUBMITTED_ONLY, 'Ortalamalar, gönderilen raporlardaki öğrenci sayısıyla ağırlıklandırılmıştır. Bu rapor yalnızca bölüm toplamlarını içerir.'],
   };
 }
 

@@ -1,8 +1,5 @@
 import crypto from 'crypto';
-import fs from 'fs/promises';
-import path from 'path';
 import { z } from 'zod';
-import { env } from '../../config/env';
 import type { CourseDocument } from '../../models/Course';
 import type { ExamDocument } from '../../models/Exam';
 import { QuestionExtraction, type IExtractedQuestion } from '../../models/Phase4';
@@ -13,12 +10,15 @@ import { round2 } from '../../utils/text';
 import { audit, displayName } from '../auditService';
 import * as examService from '../exams/examService';
 import { parseQuestionDocument } from '../files/questionDocParser';
+import { readStoredFile, removeFile, saveFile } from '../storage';
 import { anonymize, asUntrustedData, getAiStatus, runStructured, UNTRUSTED_DATA_RULE } from './aiService';
 
 /**
- * "AI ile Cevap Anahtarı Oluştur": reads the uploaded question document,
- * deterministically first; the AI step is optional and only runs when AI is
- * available and the instructor asks for it. The result is a PENDING proposal
+ * "Belgeden Cevap Anahtarı": reads the uploaded question document
+ * deterministically first (written answers and answers marked by bold, highlight
+ * …); the AI step is optional and only runs when the instructor asks for it. The
+ * AI is used to FIND answers the document contains, not to solve the questions;
+ * solving is a separate opt-in (allowInference) and stays labelled as such. The result is a PENDING proposal
  * shown on "AI Cevap Anahtarı Kontrolü". Nothing reaches the answer key until
  * the instructor approves; approval goes through the normal saveAnswerKey
  * path, so E3 versioning and the audit trail apply.
@@ -31,8 +31,8 @@ export const aiQuestionSchema = z.object({
       text: z.string().describe('Soru metni (belgede yazdığı gibi)'),
       format: z.enum(['COKTAN_SECMELI', 'ACIK_UCLU']),
       options: z.array(z.object({ label: z.string(), text: z.string() })),
-      answerInDocument: z.array(z.string()).describe('Belgede AÇIKÇA yazılı doğru cevap harfleri; yazmıyorsa boş dizi'),
-      suggestedAnswer: z.array(z.string()).describe('Belgede cevap yoksa önerdiğin cevap harfleri; emin değilsen boş dizi'),
+      answerInDocument: z.array(z.string()).describe('Belgede yazılı veya biçimle (kalın, vurgu, renk, işaret) işaretlenmiş doğru cevap harfleri; yoksa boş dizi'),
+      suggestedAnswer: z.array(z.string()).describe('Yalnızca soru çözme izni verildiyse önerilen cevap harfleri; aksi halde boş dizi'),
       points: z.number().nullable().describe('Belgede yazan puan; yoksa null'),
       uncertain: z.boolean().describe('Soru, seçenek veya cevap tam okunamadıysa true'),
       note: z.string().describe('Kısa açıklama; yoksa boş metin'),
@@ -41,11 +41,14 @@ export const aiQuestionSchema = z.object({
   warnings: z.array(z.string()),
 });
 
-const SYSTEM_PROMPT = [
+const systemPrompt = (allowInference: boolean) => [
   'Sen bir üniversite sınav belgesinden soruları yapılandırılmış biçimde çıkaran bir yardımcısın.',
   'Görev: belgedeki her soruyu numarası, metni, türü (çoktan seçmeli / açık uçlu), seçenekleri ve belgede yazılıysa puanıyla çıkar.',
-  'Doğru cevap belgede AÇIKÇA yazılıysa (ör. "Cevap: B" veya cevap anahtarı bölümü) answerInDocument alanına yaz.',
-  'Belgede cevap yazmıyorsa answerInDocument boş kalmalı; yalnızca soruyu çözebiliyorsan suggestedAnswer alanına öneri yaz ve bunun öneri olduğunu note alanında belirt.',
+  'Doğru cevap belgede yazılıysa (ör. "Cevap: B" veya cevap anahtarı bölümü) ya da seçeneklerden yalnızca biri biçimle işaretlenmişse answerInDocument alanına yaz.',
+  'Metindeki biçim işaretleri özgün belgeden gelir: **kalın**, ==fosforlu vurgu==, {{renkli yazı}}, __altı çizili__. Bütün seçenekler aynı biçimdeyse veya işaret yalnızca bir kelimeyi vurguluyorsa bu bir cevap işareti değildir.',
+  allowInference
+    ? 'Belgede cevap yoksa answerInDocument boş kalmalı; öğretim elemanı izin verdiği için soruyu çözebiliyorsan suggestedAnswer alanına öneri yaz ve bunun öneri olduğunu note alanında belirt.'
+    : 'Soruları ÇÖZME ve cevap tahmin etme. Belgede işaretli veya yazılı cevap yoksa answerInDocument ve suggestedAnswer boş kalmalıdır.',
   'Belgede bulunmayan soru, seçenek veya puan UYDURMA. Okuyamadığın veya emin olmadığın her şeyi uncertain=true olarak işaretle.',
   'Matematiksel ifade, kod, tablo veya görsel içeren sorularda biçimin korunamadığını note alanında belirt.',
   'Kişisel veri (ad, numara, e-posta) yazma.',
@@ -59,13 +62,14 @@ async function readFile(exam: ExamDocument) {
   return { data, meta };
 }
 
-function mergeAi(base: IExtractedQuestion[], ai: z.infer<typeof aiQuestionSchema>): IExtractedQuestion[] {
+function mergeAi(base: IExtractedQuestion[], ai: z.infer<typeof aiQuestionSchema>, allowInference: boolean): IExtractedQuestion[] {
   const byNo = new Map(base.map((i) => [i.question, i]));
   const out: IExtractedQuestion[] = [];
   for (const q of ai.questions) {
     const det = byNo.get(q.question);
     const docAnswer = letters(q.answerInDocument);
-    const suggested = letters(q.suggestedAnswer);
+    // Without the instructor's explicit permission a solved answer is discarded, whatever the model returns.
+    const suggested = allowInference ? letters(q.suggestedAnswer) : [];
     const item: IExtractedQuestion = det
       ? { ...det, notes: [...det.notes] }
       : {
@@ -83,15 +87,18 @@ function mergeAi(base: IExtractedQuestion[], ai: z.infer<typeof aiQuestionSchema
         };
     if (item.answer.length === 0) {
       if (docAnswer.length) {
-        // The model says the answer is written in the document; the deterministic reader did not find it, so this stays a suggestion.
+        // Reported as present in the document, but not found by the deterministic reader: needs the instructor's check.
         item.answer = docAnswer;
-        item.answerSource = 'AI_ONERI';
-        item.notes.push('Yapay zekâ bu cevabın belgede yazılı olduğunu bildirdi; metin okuyucu doğrulayamadı. Belgeyle kontrol edin.');
+        item.answerSource = 'AI_BELGE';
+        item.notes.push('Yapay zekâ bu cevabın belgede yazılı veya işaretli olduğunu bildirdi; metin okuyucu doğrulayamadı. Belgeyle kontrol edin.');
       } else if (suggested.length && item.format === 'COKTAN_SECMELI') {
         item.answer = suggested;
         item.answerSource = 'AI_ONERI';
-        item.notes.push('Belgede cevap yok; bu cevap yapay zekâ önerisidir ve mutlaka kontrol edilmelidir.');
+        item.notes.push('Belgede cevap yok; bu cevap yapay zekânın çözümüdür (öneri) ve mutlaka kontrol edilmelidir.');
       }
+    } else if (docAnswer.length && docAnswer.join() !== letters(item.answer).join()) {
+      item.status = 'BELIRSIZ';
+      item.notes.push(`Yapay zekâ belgede farklı bir cevap gördüğünü bildirdi (${docAnswer.join('/')}); belgeyle karşılaştırın.`);
     }
     if (item.points === null && q.points !== null && q.points > 0) {
       item.points = round2(q.points);
@@ -109,7 +116,7 @@ function mergeAi(base: IExtractedQuestion[], ai: z.infer<typeof aiQuestionSchema
   return out.sort((a, b) => a.question - b.question);
 }
 
-export async function extractQuestions(exam: ExamDocument, course: CourseDocument, user: UserDocument, useAi: boolean) {
+export async function extractQuestions(exam: ExamDocument, course: CourseDocument, user: UserDocument, useAi: boolean, allowInference = false) {
   const { data, meta } = await readFile(exam);
   const parsed = await parseQuestionDocument(data, meta.originalName);
   let items = parsed.items;
@@ -122,22 +129,24 @@ export async function extractQuestions(exam: ExamDocument, course: CourseDocumen
     if (!status.available) throw new AppError(status.reason ?? 'Yapay zekâ kullanılamıyor.', 503, undefined, 'AI_UNAVAILABLE');
     const instructorNames = [displayName(user)];
     const content = parsed.textLayer
-      ? [{ type: 'text' as const, text: asUntrustedData('soru_belgesi', anonymize(parsed.text, instructorNames).slice(0, 150_000)) }]
+      ? [{ type: 'text' as const, text: asUntrustedData('soru_belgesi', anonymize(parsed.markedText, instructorNames).slice(0, 150_000)) }]
       : meta.originalName.toLowerCase().endsWith('.pdf')
         ? [{ type: 'pdf' as const, base64: data.toString('base64') }, { type: 'text' as const, text: 'Yukarıdaki PDF bir sınav soru belgesidir. Soruları çıkar.' }]
         : null;
     if (!content) throw AppError.badRequest('Bu belge yapay zekâ ile okunamaz.');
     const result = await runStructured({
       task: 'CEVAP_ANAHTARI',
-      system: SYSTEM_PROMPT,
+      system: systemPrompt(allowInference),
       content,
       schema: aiQuestionSchema,
-      inputSummary: `Soru belgesi (${parsed.textLayer ? 'metin' : 'PDF görüntü'}), ${course.courseCode}, ${parsed.items.length} soru metin okuyucuyla bulundu`,
+      inputSummary: `Soru belgesi (${parsed.textLayer ? 'metin' : 'PDF görüntü'}), ${course.courseCode}, ${parsed.items.length} soru metin okuyucuyla bulundu, soru çözme izni: ${allowInference ? 'var' : 'yok'}`,
       actor: user,
       course: course._id,
       exam: exam._id,
     });
-    items = mergeAi(parsed.items, result.data);
+    items = mergeAi(parsed.items, result.data, allowInference);
+    const unanswered = items.filter((i) => i.format === 'COKTAN_SECMELI' && !i.answer.length).map((i) => i.question);
+    if (unanswered.length) warnings.push(`Cevabı belgede bulunamayan sorular: ${unanswered.join(', ')}. Cevap uydurulmadı; siz girin${allowInference ? '' : ' veya isterseniz yapay zekâdan ayrıca öneri isteyin'}.`);
     warnings.push(...result.data.warnings.map((w) => `Yapay zekâ: ${w.slice(0, 300)}`));
     method = parsed.textLayer ? 'METIN_VE_AI' : 'AI_BELGE';
     ai = { requestId: result.requestId, provider: result.provider, model: result.model };
@@ -151,11 +160,10 @@ export async function extractQuestions(exam: ExamDocument, course: CourseDocumen
   // Older pending proposals of this exam are superseded.
   await QuestionExtraction.updateMany({ exam: exam._id, status: 'BEKLIYOR' }, { $set: { status: 'REDDEDILDI' }, $push: { decisions: { action: 'YENI_ANALIZ', by: user._id, byName: displayName(user), at: new Date(), note: 'Yeni analiz başlatıldı' } } });
   // Extracted images are stored privately; only the authorised exam API serves them.
-  await fs.mkdir(QUESTION_ASSET_DIR, { recursive: true });
   const assets = [];
   for (const a of parsed.assets) {
     const storedName = `${exam._id.toString()}-${crypto.randomBytes(8).toString('hex')}${a.previewable ? '.png' : '.bin'}`;
-    await fs.writeFile(path.join(QUESTION_ASSET_DIR, storedName), a.data);
+    await saveFile('question-assets', storedName, a.data);
     assets.push({ id: a.id, mime: a.mime, storedName, width: a.width, height: a.height, previewable: a.previewable, source: a.source, page: a.page, originalType: a.originalType });
   }
   return QuestionExtraction.create({
@@ -177,8 +185,6 @@ export async function extractQuestions(exam: ExamDocument, course: CourseDocumen
   });
 }
 
-export const QUESTION_ASSET_DIR = path.join(env.uploadDir, 'question-assets');
-
 export async function listExtractions(exam: ExamDocument) {
   const list = await QuestionExtraction.find({ exam: exam._id }).sort({ createdAt: -1 }).limit(20).lean();
   // Storage names are internal.
@@ -197,7 +203,7 @@ export async function readAsset(exam: ExamDocument, extractionId: string, assetI
   const ex = await QuestionExtraction.findOne({ _id: extractionId, exam: exam._id }).select('assets').lean();
   const asset = ex?.assets?.find((a) => a.id === assetId);
   if (!asset) throw AppError.notFound('Görsel bulunamadı.');
-  const data = await fs.readFile(path.join(QUESTION_ASSET_DIR, path.basename(asset.storedName))).catch(() => null);
+  const data = await readStoredFile('question-assets', asset.storedName);
   if (!data) throw AppError.notFound('Görsel dosyası sunucuda bulunamadı.');
   return { data, mime: asset.previewable ? 'image/png' : 'application/octet-stream', previewable: asset.previewable };
 }
@@ -205,7 +211,7 @@ export async function readAsset(exam: ExamDocument, extractionId: string, assetI
 /** Removes the stored images of all readings of an exam (called when the exam is deleted). */
 export async function deleteExamAssets(examId: unknown) {
   const list = await QuestionExtraction.find({ exam: examId }).select('assets').lean();
-  for (const x of list) for (const a of x.assets ?? []) await fs.rm(path.join(QUESTION_ASSET_DIR, path.basename(a.storedName)), { force: true });
+  for (const x of list) for (const a of x.assets ?? []) await removeFile('question-assets', a.storedName);
 }
 
 export interface ReviewedItem {
@@ -243,7 +249,7 @@ export async function approveExtraction(
   // Every uncertain, unreadable or AI-suggested item must be confirmed by the instructor explicitly.
   const unconfirmed = items.filter((i) => {
     const o = original.get(i.question);
-    const risky = !o || o.status !== 'OKUNDU' || o.answerSource === 'AI_ONERI' || o.pointsSource === 'AI_ONERI' || (o.format === 'COKTAN_SECMELI' && o.answer.length === 0);
+    const risky = !o || o.status !== 'OKUNDU' || o.answerSource === 'AI_ONERI' || o.answerSource === 'AI_BELGE' || o.pointsSource === 'AI_ONERI' || (o.format === 'COKTAN_SECMELI' && o.answer.length === 0);
     return risky && !i.confirmed;
   });
   if (unconfirmed.length) {

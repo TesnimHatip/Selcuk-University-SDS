@@ -4,6 +4,7 @@ import {
   BorderStyle,
   Document,
   Footer,
+  ImageRun,
   HeadingLevel,
   Packer,
   PageNumber,
@@ -18,6 +19,7 @@ import {
 } from 'docx';
 import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
+import { PAPER_GROUP_LABELS, paperPng, paperShapes, shapesToPdf, type PaperModel } from '../analysis/paperService';
 import { fmt, type Cell, type ReportModel } from './reportModel';
 
 /**
@@ -39,12 +41,12 @@ const FONT_BOLD = path.join(fontDir, 'ttf', 'DejaVuSans-Bold.ttf');
 
 /** One palette for every format. */
 const C = {
-  navy: '1F2A44',
-  gold: 'C9A227',
-  headFill: '1F2A44',
+  navy: '23262E',
+  gold: 'D6AA00',
+  headFill: '23262E',
   headText: 'FFFFFF',
-  zebra: 'F4F6FA',
-  border: 'C8CED9',
+  zebra: 'F6F6F4',
+  border: 'D1D5DB',
   noteFill: 'FFF7E0',
   noteText: '7A5200',
   muted: '5B6472',
@@ -146,6 +148,13 @@ export function renderPdf(m: ReportModel): Promise<Buffer> {
         ensure(doc.heightOfString(p, { width }));
         doc.text(p, x0, doc.y, { width, align: 'justify' });
       }
+      // One optical sheet per portrait page; following sections start on a new page.
+      for (const p of s.papers ?? []) {
+        doc.addPage({ size: 'A4', layout: 'portrait', margins });
+        const w = doc.page.width - 72;
+        shapesToPdf(doc, paperShapes(p), { x: 36, y: 22, w });
+      }
+      if (s.papers?.length && s !== m.sections[m.sections.length - 1]) doc.addPage({ size: 'A4', layout, margins });
     }
 
     // Footer with page numbers on every page.
@@ -155,6 +164,7 @@ export function renderPdf(m: ReportModel): Promise<Buffer> {
       const saved = doc.page.margins.bottom;
       doc.page.margins.bottom = 0;
       const fy = doc.page.height - 34;
+      const width = doc.page.width - margins.left - margins.right;
       doc.moveTo(x0, fy - 4).lineTo(x0 + width, fy - 4).lineWidth(0.5).strokeColor(hex(C.border)).stroke();
       doc.font('R').fontSize(7.5).fillColor(hex(C.muted));
       doc.text(`${INSTITUTION} · ${m.title}`, x0, fy, { width: width - 80, lineBreak: false });
@@ -310,6 +320,8 @@ export async function renderXlsx(m: ReportModel): Promise<Buffer> {
       r.height = Math.min(120, 15 * Math.ceil(p.length / 120));
     }
   }
+  const papers = m.sections.flatMap((s) => s.papers ?? []);
+  if (papers.length) paperSheet(wb, papers);
   ws.columns.forEach((c, i) => (c.width = i < span ? widths[i] : 10));
   ws.eachRow((row) =>
     row.eachCell((cell) => {
@@ -317,6 +329,30 @@ export async function renderXlsx(m: ReportModel): Promise<Buffer> {
     }),
   );
   return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+/** Answers of the representative papers as a coloured grid (green correct, red wrong). */
+function paperSheet(wb: ExcelJS.Workbook, papers: PaperModel[]) {
+  const ws = wb.addWorksheet('Sınav Kâğıtları', { views: [{ state: 'frozen', xSplit: 5, ySplit: 2, showGridLines: false }], pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+  ws.addRow(['Yeşil: doğru, kırmızı: yanlış, renksiz: boş. Harf öğrencinin işaretlediği şıktır; yanlışta parantez içinde doğru şık yazılıdır. Soru numaraları öğrencinin kendi kitapçığına aittir.']).font = { italic: true };
+  const n = Math.max(0, ...papers.flatMap((p) => p.answers.map((a) => a.question)));
+  const head = ws.addRow(['Grup', 'Numara', 'Ad Soyad', 'Kitapçık', 'Puan', ...Array.from({ length: n }, (_, i) => `S${i + 1}`)]);
+  head.eachCell((c) => {
+    c.font = { bold: true, color: { argb: `FF${C.headText}` } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: `FF${C.headFill}` } };
+  });
+  const solid = (argb: string) => ({ type: 'pattern' as const, pattern: 'solid' as const, fgColor: { argb } });
+  for (const p of papers) {
+    const row = ws.addRow([PAPER_GROUP_LABELS[p.group], p.studentNumber || '—', p.fullName, p.booklet ?? '—', p.score ?? '—']);
+    for (const a of p.answers) {
+      const c = row.getCell(5 + a.question);
+      c.alignment = { horizontal: 'center' };
+      c.value = a.status === 'CANCELLED' ? 'İPTAL' : a.status === 'INVALID' ? `* (${a.accepted.join('/')})` : a.status === 'WRONG' ? `${a.answer} (${a.accepted.join('/')})` : a.answer || `– (${a.accepted.join('/')})`;
+      if (a.status === 'CORRECT') c.fill = solid('FFBBF7D0');
+      else if (a.status === 'WRONG' || a.status === 'INVALID') c.fill = solid('FFFECACA');
+    }
+  }
+  [24, 14, 26, 9, 8, ...Array.from({ length: n }, () => 7)].forEach((w, i) => (ws.getColumn(i + 1).width = w));
 }
 
 // ------------------------------------------------------------------ DOCX
@@ -399,6 +435,10 @@ export async function renderDocx(m: ReportModel): Promise<Buffer> {
       if (rows.length === 0) children.push(new Paragraph({ children: [new TextRun({ text: 'Kayıt yok.', italics: true, color: C.muted })] }));
     }
     for (const p of s.paragraphs ?? []) children.push(new Paragraph({ spacing: { before: 60 }, alignment: AlignmentType.JUSTIFIED, text: p }));
+    for (const p of s.papers ?? []) {
+      const height = wide ? 560 : 860;
+      children.push(new Paragraph({ pageBreakBefore: true, alignment: AlignmentType.CENTER, children: [new ImageRun({ type: 'png', data: await paperPng(p), transformation: { width: Math.round((height * 1240) / 1754), height } })] }));
+    }
   }
   const footer = new Footer({
     children: [

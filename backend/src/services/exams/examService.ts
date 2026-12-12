@@ -1,8 +1,6 @@
 import crypto from 'crypto';
-import fs from 'fs/promises';
 import path from 'path';
 import { Types } from 'mongoose';
-import { env } from '../../config/env';
 import { CourseDefinitionVersion } from '../../models/Bologna';
 import { AnswerKeyVersion, type AnswerKeySource } from '../../models/History';
 import { OmrScan, OpenAnswer, QuestionExtraction, ScoreSuggestion } from '../../models/Phase4';
@@ -25,10 +23,11 @@ import {
 } from '../../utils/constants';
 import { round2 } from '../../utils/text';
 import type { AnswerKeyInput } from '../../validators/examValidators';
-import { audit, displayName } from '../auditService';
+import { audit, displayName, type AuditAction } from '../auditService';
 import { assertCourseAccess, type CourseAccess } from '../courseAccessService';
 import { resolveTemplate } from '../opticalTemplateService';
 import { resolvePolicy } from '../policyService';
+import { readStoredFile, removeFile, saveFile } from '../storage';
 import { parseOpticalText } from '../files/opticalTextParser';
 import { parseClassList, parseProjectScores } from '../files/spreadsheetParser';
 import {
@@ -37,6 +36,7 @@ import {
   missingMappings,
   positionsFor,
   regrade,
+  toBookletLetter,
   totalQuestionCount,
   validateCanonicalMap,
 } from './grading';
@@ -182,7 +182,7 @@ export async function createExam(
   }
   const sequence = existing.reduce((m, e) => Math.max(m, e.sequence ?? 1), 0) + 1;
   const policy = await resolvePolicy(course);
-  return Exam.create({
+  const created = await Exam.create({
     course: course._id,
     academicYear: course.academicYear,
     term: course.term,
@@ -194,16 +194,23 @@ export async function createExam(
     createdBy: user._id,
     updatedBy: user._id,
   });
+  await auditExam(user, course, created, 'EXAM_CREATED', 'sınav oluşturuldu');
+  return created;
+}
+
+/** Short audit entry for an exam event without student data. */
+export function auditExam(user: UserDocument, course: CourseDocument, exam: ExamDocument, action: AuditAction, what: string) {
+  return audit(user, { action, entityType: 'Exam', entityId: exam._id, course: course._id, department: course.department, summary: `${course.courseCode} ${examLabel(exam)}: ${what}.` });
 }
 
 export async function deleteExam(exam: ExamDocument, course: CourseDocument, user: UserDocument) {
-  if (exam.files?.question?.storedName) await fs.rm(questionFilePath(exam.files.question.storedName), { force: true });
+  if (exam.files?.question?.storedName) await removeFile('questions', exam.files.question.storedName);
   // Phase 4: scanned forms and typed answers are personal data; they go with the exam.
   const scans = await OmrScan.find({ exam: exam._id }).select('storedName').lean();
-  await Promise.all(scans.map((sc) => fs.rm(path.join(env.uploadDir, 'omr', path.basename(sc.storedName)), { force: true })));
+  await Promise.all(scans.map((sc) => removeFile('omr', sc.storedName)));
   // Images extracted from the question document go too.
   for (const x of await QuestionExtraction.find({ exam: exam._id }).select('assets').lean()) {
-    for (const a of (x.assets ?? []) as { storedName: string }[]) await fs.rm(path.join(env.uploadDir, 'question-assets', path.basename(a.storedName)), { force: true });
+    for (const a of (x.assets ?? []) as { storedName: string }[]) await removeFile('question-assets', a.storedName);
   }
   await Promise.all([OmrScan.deleteMany({ exam: exam._id }), OpenAnswer.deleteMany({ exam: exam._id }), ScoreSuggestion.deleteMany({ exam: exam._id }), QuestionExtraction.deleteMany({ exam: exam._id })]);
   await exam.deleteOne();
@@ -260,12 +267,13 @@ export async function uploadOpticalFile(
   upload: ProcessedUpload,
   user: UserDocument,
   replace: boolean,
-  templateId?: string,
+  templateId: string | undefined,
+  course: CourseDocument,
 ) {
   requireType(exam, 'MULTIPLE_CHOICE', 'MIXED');
   guardReplace(exam, exam.files?.optical, replace);
 
-  const template = await resolveTemplate(templateId);
+  const template = await resolveTemplate(templateId, course.department);
   const parsed = parseOpticalText(upload.buffer, template.layout, template.answerKeyRule);
 
   exam.opticalSource = 'TXT_FILE';
@@ -343,8 +351,6 @@ export async function uploadClassListFile(exam: ExamDocument, upload: ProcessedU
   return parsed;
 }
 
-export const QUESTION_FILE_DIR = path.join(env.uploadDir, 'questions');
-const questionFilePath = (storedName: string) => path.join(QUESTION_FILE_DIR, path.basename(storedName));
 
 const QUESTION_FILE_TYPES: { ext: string; mime: string; magic: (b: Buffer) => boolean }[] = [
   { ext: '.pdf', mime: 'application/pdf', magic: (b) => b.subarray(0, 4).toString('latin1') === '%PDF' },
@@ -359,9 +365,8 @@ export async function uploadQuestionFile(exam: ExamDocument, upload: ProcessedUp
   if (!type || !type.magic(upload.buffer)) {
     throw AppError.badRequest('Soru dosyası geçerli bir PDF veya Word (.docx/.doc) dosyası olmalıdır.');
   }
-  await fs.mkdir(QUESTION_FILE_DIR, { recursive: true });
   const storedName = `${exam._id.toString()}-${crypto.randomBytes(6).toString('hex')}${ext}`;
-  await fs.writeFile(questionFilePath(storedName), upload.buffer);
+  await saveFile('questions', storedName, upload.buffer);
   const old = exam.files?.question?.storedName;
   exam.set('files.question', {
     originalName: upload.originalName,
@@ -373,14 +378,14 @@ export async function uploadQuestionFile(exam: ExamDocument, upload: ProcessedUp
     uploadedBy: user._id,
   });
   await save(exam, user);
-  if (old) await fs.rm(questionFilePath(old), { force: true });
+  if (old) await removeFile('questions', old);
   return exam;
 }
 
 export async function readQuestionFile(exam: ExamDocument) {
   const meta = exam.files?.question;
   if (!meta?.storedName) throw AppError.notFound('Bu sınav için soru dosyası yüklenmemiş.');
-  const data = await fs.readFile(questionFilePath(meta.storedName)).catch(() => null);
+  const data = await readStoredFile('questions', meta.storedName);
   if (!data) throw AppError.notFound('Soru dosyası sunucuda bulunamadı.');
   return { data, meta };
 }
@@ -412,6 +417,8 @@ export async function completeClassListStep(exam: ExamDocument, user: UserDocume
 
 // ------------------------------------------------------------------ step 2: answer key
 
+const plainMapping = (m: ICanonicalMapping): ICanonicalMapping => ({ booklet: m.booklet, positions: [...m.positions], options: m.options?.length ? [...m.options] : null });
+
 /** E3: immutable snapshot of the key after every definitive change. */
 async function recordAnswerKeyVersion(
   exam: ExamDocument,
@@ -435,7 +442,7 @@ async function recordAnswerKeyVersion(
     booklets: exam.booklets.map((b) => ({ code: b.code, answerKey: b.answerKey.map((a) => ({ question: a.question, accepted: [...a.accepted], points: a.points })) })),
     cancelledQuestions: [...exam.cancelledQuestions],
     cancelPolicy: exam.cancelPolicy,
-    canonicalMap: exam.canonicalMap.map((m) => ({ booklet: m.booklet, positions: [...m.positions] })),
+    canonicalMap: exam.canonicalMap.map(plainMapping),
     source,
     sourceDetail,
     reason,
@@ -561,6 +568,9 @@ export async function saveAnswerKey(exam: ExamDocument, input: AnswerKeyInput, u
     if (cancelled.length && bookletCount > 1 && missingMappings({ bookletCount, questionCount, canonicalMap: nextMap }).length) {
       errors.push('Çok kitapçıklı sınavda soru iptal etmek için önce "Kitapçık Soru Eşlemesi" tamamlanmalıdır; aksi halde diğer kitapçıklarda hangi sorunun iptal edileceği bilinemez.');
     }
+    // A saved option mapping must still agree with the new keys.
+    const mapped = nextMap.filter((m) => m.options?.length);
+    if (mapped.length) errors.push(...validateCanonicalMap({ bookletCount, questionCount, booklets, cancelledQuestions: cancelled }, mapped).map((i) => i.message));
     if (exam.evaluationType === 'MIXED' && exam.openQuestions.length === 0) {
       errors.push('Karma sınavda en az bir açık uçlu soru tanımlanmalıdır.');
     }
@@ -612,29 +622,75 @@ export async function saveAnswerKey(exam: ExamDocument, input: AnswerKeyInput, u
   return { exam, mappingReset: mappingReset && exam.canonicalMap.length === 0 && bookletCount > 1 };
 }
 
+/** Key of a booklet computed from booklet A and the mapping. Points follow the question unless they are shared evenly. */
+function derivedKey(exam: ExamDocument, m: ICanonicalMapping) {
+  const a = exam.booklets.find((b) => b.code === 'A')!.answerKey;
+  const own = exam.booklets.find((b) => b.code === m.booklet)?.answerKey ?? [];
+  return m.positions
+    .map((pos, i) => {
+      const item = a.find((x) => x.question === i + 1)!;
+      return {
+        question: pos,
+        accepted: item.accepted.map((l) => toBookletLetter(m.options![i], l)).filter((l): l is string => !!l).sort(),
+        points: exam.distributeEvenly ? own.find((x) => x.question === pos)?.points ?? item.points : item.points,
+      };
+    })
+    .sort((x, y) => x.question - y.question);
+}
+
 /** Teacher-defined identity of questions across booklets ("Kitapçık Soru Eşlemesi"). */
-export async function saveCanonicalMap(exam: ExamDocument, map: ICanonicalMapping[], user: UserDocument, course: CourseDocument, reason?: string) {
+export async function saveCanonicalMap(
+  exam: ExamDocument,
+  input: ICanonicalMapping[],
+  user: UserDocument,
+  course: CourseDocument,
+  reason?: string,
+  /** Write the keys of the mapped booklets from booklet A's approved key and the mapping. */
+  deriveKeys = false,
+) {
+  const map = input.map(plainMapping);
   requireType(exam, 'MULTIPLE_CHOICE', 'MIXED');
   if (!exam.questionCount || exam.booklets.length === 0) throw AppError.badRequest('Önce cevap anahtarında soru ve kitapçık sayısını kaydedin.');
   if (exam.bookletCount === 1) throw AppError.badRequest('Tek kitapçıklı sınavda soru eşlemesi gerekmez.');
-  const issues = validateCanonicalMap(exam, map);
+  if (deriveKeys) {
+    const missingOptions = map.filter((m) => !m.options?.length).map((m) => m.booklet);
+    if (missingOptions.length) throw AppError.badRequest(`Anahtarın türetilebilmesi için ${missingOptions.join(', ')} kitapçığının şık sırası tanımlanmalıdır.`);
+    const a = exam.booklets.find((b) => b.code === 'A');
+    if (!a || a.answerKey.some((k) => !k.accepted.length && !exam.cancelledQuestions.includes(k.question))) throw AppError.badRequest('Önce A kitapçığının cevap anahtarını tamamlayın; diğer anahtarlar ondan türetilir.');
+  }
+  const issues = validateCanonicalMap(exam, map, deriveKeys);
   if (issues.length) throw AppError.badRequest(issues[0].message, issues.map((i) => ({ field: i.booklet, message: i.message })));
   if (exam.cancelledQuestions.length && missingMappings({ ...exam.toObject(), canonicalMap: map }).length) {
     throw AppError.badRequest('İptal edilmiş soru varken tüm kitapçıkların eşlemesi tamamlanmalıdır.');
   }
-  const before = exam.canonicalMap.map((m) => ({ booklet: m.booklet, positions: [...m.positions] }));
+  const before = exam.canonicalMap.map(plainMapping);
   // Correcting an already saved mapping changes analysis results: it needs a recorded reason.
   const changesSaved = before.some((old) => {
     const next = map.find((m) => m.booklet === old.booklet);
-    return !next || next.positions.join(',') !== old.positions.join(',');
+    // Adding the option order to a mapping that had none is completion, not a correction.
+    return !next || next.positions.join(',') !== old.positions.join(',') || (!!old.options?.length && (next.options ?? []).join(',') !== old.options.join(','));
   });
+  const derived = deriveKeys ? map.map((m) => ({ code: m.booklet, answerKey: derivedKey(exam, m) })) : [];
+  const overwrites = derived.filter((d) => {
+    const old = exam.booklets.find((b) => b.code === d.code)?.answerKey ?? [];
+    return old.some((o) => o.accepted.length && [...o.accepted].sort().join() !== (d.answerKey.find((x) => x.question === o.question)?.accepted ?? []).join());
+  });
+  if (overwrites.length && !reason) {
+    throw AppError.badRequest(`${overwrites.map((o) => o.code).join(', ')} kitapçığının mevcut cevap anahtarı değişecek. Onaylamak için gerekçe girin.`, [{ field: 'reason', message: 'Gerekçe zorunludur.' }]);
+  }
   if (changesSaved && !reason) throw AppError.badRequest('Kaydedilmiş eşlemeyi değiştirmek için gerekçe girin.', [{ field: 'reason', message: 'Gerekçe zorunludur.' }]);
-  exam.canonicalMap = map.map((m) => ({ booklet: m.booklet, positions: [...m.positions] }));
+  exam.canonicalMap = map;
+  for (const d of derived) {
+    const target = exam.booklets.find((b) => b.code === d.code);
+    if (target) target.answerKey = d.answerKey;
+  }
+  if (derived.length) exam.markModified('booklets');
   regrade(exam);
+  syncMatchingProgress(exam);
   await save(exam, user);
   // The mapping decides which booklet questions a cancellation hits, so it is part of the key history.
   if (await AnswerKeyVersion.exists({ exam: exam._id })) {
-    await recordAnswerKeyVersion(exam, course, user, 'KITAPCIK_ESLEME', reason, 'Kitapçık soru eşlemesi güncellendi');
+    await recordAnswerKeyVersion(exam, course, user, 'KITAPCIK_ESLEME', reason, derived.length ? `Eşleme kaydedildi; ${derived.map((d) => d.code).join(', ')} anahtarı A kitapçığından türetildi` : 'Kitapçık soru ve şık eşlemesi güncellendi');
   }
   await audit(user, {
     action: 'CANONICAL_MAP_SAVED',
@@ -643,7 +699,7 @@ export async function saveCanonicalMap(exam: ExamDocument, map: ICanonicalMappin
     entityId: exam._id,
     course: course._id,
     department: course.department,
-    summary: `${course.courseCode} ${examLabel(exam)}: kitapçık soru eşlemesi kaydedildi (${map.map((m) => m.booklet).join(', ')}).`,
+    summary: `${course.courseCode} ${examLabel(exam)}: kitapçık eşlemesi kaydedildi (${map.map((m) => `${m.booklet}: soru${m.options?.length ? ' ve şık' : ''} sırası`).join(', ')}${derived.length ? '; anahtarlar A kitapçığından türetildi' : ''}).`,
     before,
     after: exam.canonicalMap,
   });

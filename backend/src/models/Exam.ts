@@ -79,6 +79,12 @@ export interface IExamOpticalTemplate {
 export interface ICanonicalMapping {
   booklet: string;
   positions: number[];
+  /**
+   * Option order: `options[k-1]` lists, for canonical question k, the letter printed in THIS booklet
+   * for the canonical options A, B, C… ("CABDE": canonical A is printed as C). Null/absent when the
+   * option order of the booklet has not been defined yet.
+   */
+  options?: string[] | null;
 }
 
 /** Question file (PDF/Word) kept privately for the instructor and for Phase 4 AI parsing. */
@@ -375,7 +381,7 @@ const examSchema = new Schema<IExam>(
     cancelledQuestions: { type: [Number], default: [] },
     cancelPolicy: { type: String, enum: Object.values(CANCEL_POLICIES), default: CANCEL_POLICIES.TAM_PUAN },
     canonicalMap: {
-      type: [new Schema<ICanonicalMapping>({ booklet: { type: String, match: /^[A-Z]$/ }, positions: [Number] }, { _id: false })],
+      type: [new Schema<ICanonicalMapping>({ booklet: { type: String, match: /^[A-Z]$/ }, positions: [Number], options: { type: [String], default: null } }, { _id: false })],
       default: [],
     },
     opticalTemplate: {

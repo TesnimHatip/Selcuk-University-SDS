@@ -9,6 +9,8 @@ export const ROLES = {
   BOLUM_BASKANI: 'BOLUM_BASKANI',
   OGRETIM_ELEMANI: 'OGRETIM_ELEMANI',
   YARDIMCI_OGRETIM_ELEMANI: 'YARDIMCI_OGRETIM_ELEMANI',
+  /** Optional technical administrator: accounts of deans, faculties, error logs. No academic rights. */
+  BILGI_ISLEM: 'BILGI_ISLEM',
 } as const;
 
 export type Role = (typeof ROLES)[keyof typeof ROLES];
@@ -19,6 +21,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   BOLUM_BASKANI: 'Bölüm Başkanlığı',
   OGRETIM_ELEMANI: 'Öğretim Elemanı',
   YARDIMCI_OGRETIM_ELEMANI: 'Yardımcı Öğretim Elemanı',
+  BILGI_ISLEM: 'Bilgi İşlem Yöneticisi',
 };
 
 /**
@@ -50,6 +53,7 @@ export function effectiveRole(role: StoredRole): Role {
 }
 
 export const isDean = (role: StoredRole) => effectiveRole(role) === ROLES.DEKANLIK;
+export const isTechnicalAdmin = (role: StoredRole) => effectiveRole(role) === ROLES.BILGI_ISLEM;
 
 /** Roles that may be assigned to a course as the responsible instructor (SORUMLU). */
 export const RESPONSIBLE_ELIGIBLE_ROLES: Role[] = [ROLES.DEKANLIK, ROLES.BOLUM_BASKANI, ROLES.OGRETIM_ELEMANI];
