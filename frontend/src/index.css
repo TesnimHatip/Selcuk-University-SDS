@@ -1,0 +1,61 @@
+@import 'tailwindcss';
+
+/* Selçuk Üniversitesi SDS design tokens */
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --color-gold-50: #fffbe6;
+  --color-gold-100: #fff3bf;
+  --color-gold-200: #ffe680;
+  --color-gold-400: #f9d22e;
+  --color-gold-500: #f5c400;
+  --color-gold-600: #d6aa00;
+  --color-gold-700: #a88600;
+
+  --color-ink: #17191f;
+  --color-ink-800: #23262e;
+  --color-ink-700: #3a3d46;
+  --color-muted: #6b7280;
+  --color-subtle: #9ca3af;
+
+  --color-page: #f6f6f4;
+  --color-line: #e5e7eb;
+  --color-line-strong: #d1d5db;
+
+  --color-success: #15803d;
+  --color-success-soft: #ecfdf3;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fef2f2;
+
+  --shadow-card: 0 1px 2px rgb(23 25 31 / 0.04), 0 1px 3px rgb(23 25 31 / 0.06);
+  --shadow-raised: 0 4px 12px rgb(23 25 31 / 0.08), 0 1px 3px rgb(23 25 31 / 0.06);
+  --shadow-dialog: 0 20px 48px rgb(23 25 31 / 0.18);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-page text-ink font-sans antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-gold-500);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes sds-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes sds-slide-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in { animation: sds-fade-in 150ms ease-out; }
+.animate-slide-up { animation: sds-slide-up 180ms ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in, .animate-slide-up { animation: none; }
+}

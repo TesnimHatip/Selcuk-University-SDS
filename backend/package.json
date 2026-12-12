@@ -1,0 +1,72 @@
+{
+  "name": "sds-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sınav Değerlendirme Sistemi (SDS) - REST API",
+  "main": "dist/server.js",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "seed": "tsx src/scripts/seed.ts",
+    "test:smoke": "node scripts/smoke-test.mjs",
+    "samples": "tsx src/scripts/generateSamples.ts",
+    "test:exams": "tsx scripts/exam-workflow-test.ts",
+    "migrate": "tsx src/migrations/run.ts",
+    "db:backup": "tsx src/scripts/dbBackup.ts backup",
+    "db:restore": "tsx src/scripts/dbBackup.ts restore",
+    "test:phase3": "tsx scripts/phase3-test.ts",
+    "test:phase4": "tsx scripts/phase4-test.ts",
+    "test:phase4:gemini": "tsx scripts/phase4-test.ts --gemini",
+    "test:gemini": "tsx scripts/gemini-provider-test.ts",
+    "test:e2e": "tsx scripts/e2e-test.ts",
+    "test:omr-robustness": "tsx scripts/omr-robustness.ts",
+    "test:seed-guard": "tsx scripts/seed-guard-test.ts",
+    "test:completion": "tsx scripts/completion-test.ts",
+    "test:final-qa": "tsx scripts/final-qa-test.ts",
+    "ai:gemini-check": "tsx scripts/gemini-connection-test.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.8.0",
+    "@google/genai": "2.32.0",
+    "bcrypt": "^6.0.0",
+    "cors": "^2.8.5",
+    "dejavu-fonts-ttf": "2.37.3",
+    "docx": "9.15.3",
+    "dotenv": "^16.4.5",
+    "exceljs": "^4.4.0",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.4.1",
+    "helmet": "^8.0.0",
+    "iconv-lite": "^0.6.3",
+    "jsonwebtoken": "^9.0.2",
+    "jszip": "3.10.2",
+    "mammoth": "1.13.0",
+    "mongoose": "^8.24.12",
+    "morgan": "^1.10.0",
+    "multer": "^2.5.0",
+    "pdfjs-dist": "6.5.438",
+    "pdfkit": "0.20.2",
+    "sharp": "0.35.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bcrypt": "^5.0.2",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/jsonwebtoken": "^9.0.7",
+    "@types/morgan": "^1.9.9",
+    "@types/multer": "^1.4.12",
+    "@types/node": "^22.10.1",
+    "@types/pdfkit": "0.17.7",
+    "tsx": "^4.19.2",
+    "typescript": "~5.6.3"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "overrides": {
+    "uuid": "^11.1.1"
+  }
+}

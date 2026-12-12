@@ -1,0 +1,1157 @@
+SDS — Test sonuçları (08.12.2026, Gemini entegrasyonu sonrası, en son kod)
+Tüm paketler yalnızca sentetik/geçici veritabanlarında çalıştı; sds, sds_dev ve sds_demo'ya yazılmadı.
+Bu testlerde YZ çağrıları yerel sahte sunucuya gider (gerçek model değil); Google'a istek gönderilmez.
+
+ÖZET
+smoke exit=0 59 passed, 0 failed 
+exams exit=0 94 passed, 0 failed 
+phase3 exit=0 123 passed, 0 failed, 1 skipped 
+phase4 exit=0   PASS failed calls created no evaluation records 187 passed, 0 failed 
+e2e exit=0 75 passed, 0 failed 
+completion exit=0 71 passed, 0 failed 
+seedguard exit=0 23 passed, 0 failed 
+omr exit=0 
+finalqa exit=0 # 2. backend validation (direct API calls, frontend bypassed) # final QA: 66 passed, 0 failed 
+phase4gemini exit=0   PASS failed calls created no evaluation records 187 passed, 0 failed 
+gemini exit=0   PASS failed calls created no evaluation records 49 passed, 0 failed 
+DONE
+
+CANLI GEMINI BAĞLANTI TESTİ (gerçek Google API'si, yalnızca sentetik metin, veritabanı yok)
+Komut: npx tsx scripts/gemini-connection-test.ts --schemas  (AI_MODEL=gemini-3.5-flash-lite)
+  1) Model erişimi (models.get): başarılı
+  2) Düz metin üretimi: başarılı (yanıt "5")
+  3) Yapılandırılmış JSON: başarılı, doğrulandı {"durum":"TAMAM","toplam":5}
+  4) SDS şemaları: cevap anahtarı çıkarma ✓, ÖÇ eşleştirme ✓, akademik değerlendirme ✓, açık uçlu puan önerisi ✓
+     (son şemada bir 503 hatası 2,1 sn sonra yeniden denemeyle aşıldı)
+  gemini-3.8-flash: model erişimi başarılı; üretim 3 denemede de 503 UNAVAILABLE (Google yoğunluğu).
+
+==============================================================================
+Faz 1 smoke  (smoke.log)
+==============================================================================
+# health / db
+  PASS health ok + database connected
+# authentication
+  PASS wrong password -> 401 generic Turkish message
+  PASS unknown e-mail -> same 401 message
+  PASS invalid input -> 400 validation
+  PASS teacher login returns token, no passwordHash
+  PASS /auth/me
+  PASS no token -> 401
+  PASS tampered token -> 401
+  PASS token signed with wrong secret -> 401
+  PASS valid token claiming DEKANLIK for a teacher -> 403 (role read from DB)
+# course authorization
+  PASS teacher sees only own courses (BIL203, BIL301)
+  PASS periods listed with the open term
+  PASS teacher opening another teacher's course by ID -> 403
+  PASS teacher creating an exam in another teacher's course -> 403
+  PASS malformed course ID -> 400
+  PASS unknown course ID -> 404
+  PASS co-instructor can open shared course; term evaluation enabled (2 completed exams)
+  PASS course without a completed exam: term evaluation disabled
+  PASS department head cannot open course content without an assignment -> 403
+  PASS teacher cannot bypass course activation by creating a course -> 403
+  PASS inactive offering (BIL461) is not in the active course list
+# role authorization
+  PASS Dekanlık without assignments sees no courses
+  PASS Dekanlık cannot open course content without an assignment -> 403
+  PASS Dekanlık lists all users
+  PASS Bölüm Başkanı opens the management panel
+  PASS Öğretim Elemanı blocked from management panel -> 403
+  PASS admin cannot deactivate self
+  PASS admin cannot change own role
+# user management
+  PASS admin creates teacher with temporary password
+  PASS duplicate e-mail -> 409 Turkish
+  PASS grant Dekanlık role
+  PASS revoke Dekanlık role
+# first login password change
+  PASS new user logs in with mustChangePassword=true
+  PASS blocked until password changed -> 403 PASSWORD_CHANGE_REQUIRED
+  PASS weak new password rejected
+  PASS password changed, new token issued
+  PASS old token invalid after password change -> 401
+  PASS new token works
+# deactivation
+  PASS admin deactivates user
+  PASS deactivated user token rejected -> 401 ACCOUNT_DISABLED
+  PASS deactivated user cannot log in -> 403
+# password reset requests
+  PASS forgot-password unknown e-mail -> 202
+  PASS forgot-password known e-mail -> same response
+  PASS admin sees 2 pending requests
+  PASS approve -> temporary password
+  PASS approving twice -> 400
+  PASS user logs in with temp password and must change it
+  PASS reject request
+  PASS filter by REDDEDILEN
+# settings
+  PASS settings readable
+  PASS weights must sum to 100 -> 400
+  PASS valid grading update
+  PASS teacher cannot change settings -> 403
+# course assignment (department head)
+  PASS department head assigns ayse to BIL401
+  PASS ayse can now open BIL401
+  PASS after unassignment ayse is blocked again -> 403
+  PASS a Yardımcı Öğretim Elemanı cannot be the responsible instructor -> 400
+  PASS Dekanlık without a head assignment cannot assign instructors -> 403
+# misc
+  PASS unknown route -> 404 JSON
+
+59 passed, 0 failed
+
+==============================================================================
+Faz 2 sınav iş akışı  (exams.log)
+==============================================================================
+# exam creation and authorization
+  PASS course detail returns exam summaries (seeded Vize in progress)
+  PASS create Final (çoktan seçmeli)
+  PASS duplicate exam type for course -> 409 EXAM_EXISTS
+  PASS invalid exam/evaluation type -> 400
+  PASS teacher not assigned to the course cannot open the exam -> 403
+  PASS ...nor modify it -> 403
+  PASS ...nor upload files to it -> 403
+  PASS no token -> 401
+# step 1: file validation
+  PASS wrong extension for optical file -> 400 Turkish
+  PASS empty optical file -> 400
+  PASS binary/malformed optical file -> 400
+  PASS optical file without valid records -> 400
+  PASS malformed .xlsx -> 400
+  PASS class list with duplicate student numbers -> 400 listing them
+  PASS optical file over 2 MB -> 400
+  PASS cannot complete step 1 without files
+  PASS cannot skip to step 2 before step 1 -> 400
+# one booklet
+  PASS class list uploaded (40 students, Turkish names intact)
+  PASS optical file uploaded (Windows-1254 decoded)
+  PASS upload stores file metadata only (sha256, size, uploader)
+  PASS detected question count = 20 (or less if trailing blanks)
+  PASS step 1 completed
+  PASS temporary upload files deleted after processing
+  PASS per-question points must add up to max score
+  PASS missing correct answer -> 400
+  PASS incomplete key can be saved as draft (resume later)
+  PASS two accepted answers without the option -> 400
+  PASS custom per-question points (6 x 10 + 4 x 10 = 100) accepted
+  PASS dynamic distribution: 20 x 5 points
+  PASS all 40 students matched automatically by student number
+  PASS matching completed and graded
+  PASS 1 booklet: 40 students graded against their own booklet
+  PASS raw score = correct x 5
+# interrupted workflow and resume
+  PASS new session: exam resumes at step 4 with key, matches and results
+# two booklets
+  PASS 2 independent booklet keys saved
+  PASS 2 booklets: 40 students graded against their own booklet
+  PASS students spread over booklets A and B
+# multiple accepted answers
+  PASS question 7 accepts two options; stored as array
+  PASS student with the second option now gets question 7 right
+  PASS multiple accepted: 40 students graded against their own booklet
+# four booklets
+  PASS 4 booklet keys (A-D), 25 questions, max 50
+  PASS 4 booklets: 40 students graded against their own booklet
+  PASS scores never exceed max (50)
+# matching problems (unmatched, conflict, review)
+  PASS re-upload over existing data needs confirmation -> 409
+  PASS problem file accepted with line warnings
+  PASS absent students listed as Eşleşmeyen
+  PASS two sheets with the same number -> Çakışan (not auto-assigned)
+  PASS extra leading zero -> Manuel Kontrol (suggestion only)
+  PASS one-digit typo -> Manuel Kontrol (suggestion only)
+  PASS missing booklet letter -> Manuel Kontrol (booklet)
+  PASS record not in class list shown as unassigned
+  PASS summary 34 / 40
+  PASS cannot continue with unresolved conflicts -> 400
+  PASS teacher confirms suggested match
+  PASS teacher rejects suggestion -> student becomes Eşleşmeyen
+  PASS ...then assigns the record manually
+  PASS booklet outside the exam rejected
+  PASS teacher sets missing booklet
+  PASS conflict resolved by choosing one sheet
+  PASS same optical record cannot be assigned to two students -> 409
+  PASS after resolution: 38 / 40 matched, can continue
+  PASS matching step completed
+  PASS absent student has no score
+# step 4: manual adjustment, bonus, project scores
+  PASS manual change without reason -> 400
+  PASS manual score above max -> 400
+  PASS manual score saved; raw score untouched
+  PASS audit entry: reason, oldValue, newValue, changedBy, changedAt
+  PASS bonus added to all attending students
+  PASS manual score still wins over bonus
+  PASS restore automatic score (raw + bonus), audited
+  PASS project scores: 30 matched, unknown number and invalid score reported
+  PASS project file without "Proje Notu" column -> 400
+  PASS step 4 completed
+# step 5: learning outcomes
+  PASS cannot finish without learning outcomes
+  PASS question outside the exam rejected
+  PASS draft outcomes saved (incomplete allowed before finishing)
+  PASS every outcome needs at least one question to finish
+  PASS exam completed
+  PASS "Öğrenme Çıktılarını Getir": outcomes of the approved Bologna version
+  PASS basic analysis available
+  PASS course: 1 completed exam -> term evaluation available
+  PASS BIL203: 2 completed seeded exams -> term evaluation enabled
+# changing the key after completion re-grades and keeps adjustments
+  PASS regraded, bonus and history kept, still completed
+# open-ended exam
+  PASS open-ended exam created with 4-step workflow
+  PASS teacher of another course cannot open it -> 403
+  PASS optical upload not available for open-ended -> 400
+  PASS class list step completed
+  PASS 4 questions, max score = 100
+  PASS score above question max rejected
+  PASS cannot finish while scores are missing
+  PASS totals calculated (10+15+20+30 = 75 for first student), absent student has no score
+  PASS open-ended exam completed
+# delete
+  PASS other teacher cannot delete -> 403
+  PASS assigned teacher deletes exam
+
+94 passed, 0 failed
+
+==============================================================================
+Faz 3  (phase3.log)
+==============================================================================
+# 1. four functional roles
+  PASS roles: Dekanlık, Bölüm Başkanlığı, Öğretim Elemanı, Yardımcı
+  PASS assistant cannot open the management panel -> 403
+  PASS department head cannot manage optical templates (Dekanlık only) -> 403
+  PASS instructor cannot change institution grading rules -> 403
+# 2. department-level access restrictions
+  PASS BM head reads BM catalogue
+  PASS EEM head cannot read BM catalogue -> 403 DEPARTMENT_ACCESS_DENIED
+  PASS EEM head cannot open BM courses -> 403
+  PASS EEM head sees only EEM users
+  PASS EEM head cannot reset a BM user password -> 403
+  PASS BM head cannot create a user in EEM -> 403
+  PASS BM head cannot create a Dekanlık account -> 403
+  PASS BM head creates an assistant account in BM
+  PASS BM instructor cannot open an EEM course -> 403
+# 3. Dekanlık permissions
+  PASS department head cannot create a faculty -> 403
+  PASS Dekanlık creates a second faculty (multi-faculty structure)
+  PASS Dekanlık creates a department
+  PASS Dekanlık assigns a department head
+  PASS assigned user becomes Bölüm Başkanı
+  PASS new head reaches only the new department
+  PASS ending the headship removes the role and the access
+  PASS Bölüm Başkanı role cannot be given without a department assignment -> 400
+  PASS Dekanlık without a head assignment cannot open/close courses -> 403
+  PASS audit log records department head assignment with actor name
+  PASS EEM head sees only EEM audit entries
+# 4. assistant assignment and immediate revocation
+  PASS seeded assistant opens BIL301 as YARDIMCI
+  PASS assistant cannot assign other assistants -> 403 RESPONSIBLE_ONLY
+  PASS assistant can create an exam in the assigned course
+  PASS assistant cannot delete exams -> 403
+  PASS assistant has no access to a course it is not assigned to -> 403
+  PASS responsible instructor revokes the assistant
+  PASS revoked assistant loses access immediately (same token) -> 403
+  PASS ...including the exam it created -> 403
+  PASS responsible instructor re-assigns the assistant
+  PASS a Bölüm Başkanı is not eligible as assistant -> 400
+  PASS assignment and revocation are in the audit log
+# 5-6. Bologna import, change review and version history
+  PASS Bologna outcomes offered to the exam (definition version 1)
+  PASS exam stores the Bologna version of its outcomes (v1)
+  PASS XLSX import creates a pending comparison
+  PASS Yeni Dersler: BIL499
+  PASS Güncellenen Dersler: BIL203, BIL301
+  PASS Değişmeyen Dersler: BIL305 (column "language" absent in source is not treated as a change)
+  PASS Kaynakta Bulunamayan Dersler: the other 5 BM courses
+  PASS field-level comparison (AKTS, credits, outcomes, extra source column)
+  PASS old/new values shown (AKTS 6 -> 7)
+  PASS nothing changes before approval
+  PASS another department head cannot approve -> 403
+  PASS department head approves selected changes
+  PASS BIL301 updated to version 2 (AKTS 7, extra kept, absent "language" field kept)
+  PASS BIL499 created; missing courses were NOT deleted
+  PASS version history v2 + v1 with approver and field changes
+  PASS finalized exam keeps the exact outcome version it used (v1 text)
+  PASS the approved new version (v2) is offered for new mappings
+  PASS CSV import works (semicolon, outcomes column)
+  PASS JSON import works
+  PASS applying one pending import
+  PASS a comparison made against an older version is refused -> 409
+  PASS pending import can be rejected
+  PASS official Bologna API not configured -> clear Turkish message, no fake endpoint
+  PASS unsupported file type rejected
+# 7. active / inactive course offerings (10 electives, 6 opened)
+  PASS synthetic development data is clearly labelled
+  PASS 10 elective Bologna courses in EEM
+  PASS 6 electives active, 4 not opened
+  PASS opened elective appears in the instructor workflow
+  PASS closing an offering does not delete it
+  PASS inactive offering disappears from the active list but stays in history
+  PASS no exam can be created in an inactive offering -> 403 COURSE_READ_ONLY
+  PASS inactive offering stays readable for assigned staff
+  PASS department completion monitoring lists offerings
+# 8. academic term lifecycle
+  PASS Dekanlık creates a term as TASLAK
+  PASS invalid transition TASLAK -> ARSIV -> 400
+  PASS department head cannot open terms -> 403
+  PASS TASLAK -> ACIK -> KAPALI
+  PASS closed term is read-only -> 403 COURSE_READ_ONLY
+# 9-10. mixed exams, repeatable components
+  PASS mixed exam: total = automatic MC part + manual open part (no double counting)
+  PASS mixed exam: open questions numbered after MC questions (17, 18)
+  PASS one question linked to several learning outcomes (question 1 -> ÖÇ1 and ÖÇ2, incl. open questions)
+  PASS second quiz gets sequence 2
+  PASS homework with title
+  PASS non-repeatable component (Ara Sınav) still unique -> 409
+# 11. cancelled questions
+  PASS TAM_PUAN: cancelled question gives everybody its points
+  PASS PUANI_DAGIT: score rescaled over the remaining 19 questions
+  PASS cancelling a non-existent question -> 400
+  PASS answer-key changes are audited
+# 12-14, 16. professor sample files, uncertain numbers, answer-key candidates, booklet mapping
+  PASS Sinif_Listesi.xlsx: 17 students, empty SINAVNOTU column ignored
+  PASS optical sample: 15 student records with 25 answers
+  PASS two 000000000 lines are answer-key candidates (A and B), not students
+  PASS Turkish characters preserved in optical names (Windows-1254 decoded, ≥2 names with Ğ/Ü/Ş/İ/Ö/Ç, no "?" replacements)
+  PASS exam stores the template version it was parsed with
+  PASS code at column 19 is read as-is, not interpreted
+  PASS teacher approves the candidate keys by saving them
+  PASS matching: 13 exact, 2 uncertain (needs review), 2 without optical
+  PASS uncertain numbers are suggestions only (NUMBER_TYPO), never auto-assigned
+  PASS cannot complete matching before the teacher decides -> 400
+  PASS after explicit confirmation: 15 matched, 2 absent
+  PASS booklet mapping: duplicate reference -> 400
+  PASS booklet mapping: missing questions -> 400
+  PASS booklet mapping: unknown booklet -> 400
+  PASS cancelling in a 2-booklet exam requires the mapping first -> 400
+  PASS valid booklet mapping saved
+  PASS cancelled canonical question 1 = A-1 and B-25 (via mapping)
+# 15. multiple optical templates and versions
+  PASS overlapping fields rejected -> 400
+  PASS Dekanlık creates a named template (v1)
+  PASS editing creates version 2, v1 kept
+  PASS parsing preview: 15 records, 2 key candidates, nothing stored
+  PASS changing a template does not alter an exam parsed with the old version
+# 17-18, 20. weighted term grade, Bütünleme replacing Final, historical preservation
+  PASS weighted term score = 40% Ara Sınav + 60% Final (configured, not hard-coded)
+  PASS absent student: Final marked "Sınava girmedi"
+  PASS letter grade from the configured table (incl. Final minimum 50)
+  PASS Bütünleme replaces Final for students who took it
+  PASS letter distribution reported
+  PASS assistant cannot finalize term grades -> 403
+  PASS responsible instructor finalizes term grades
+  PASS Dekanlık saves institution policy version 2 (effective 2026-2027 Güz)
+  PASS new rule applies to the live preview
+  PASS finalized results are NOT recalculated by the new rule
+  PASS re-finalizing requires a reason -> 400
+  PASS grade change after finalization is flagged (stale), snapshot unchanged
+  PASS grade history shows old/new value, reason, user id and name
+  PASS grade correction is reflected in statistics
+# archive: archived terms are not affected by new settings
+  PASS archiving freezes term-end results of offerings
+  PASS archive is final -> 400
+  PASS archived term is read-only -> 403
+  PASS archived offering has a DONEM_ARSIVI snapshot
+# 19. safe migration on a copy of a backup
+  SKIP migration on backup copy — SDS_MIGRATION_BACKUP not set
+
+123 passed, 0 failed, 1 skipped
+
+==============================================================================
+Faz 4 (Anthropic sağlayıcısı, sahte sunucu)  (phase4.log)
+==============================================================================
+# setup: synthetic DB sds_p4_test, AI test fixture (anthropic), backend :5003
+# AI architecture: configuration, permission, graceful failure
+  PASS AI status: provider configured but Dekanlık permission missing -> unavailable
+  PASS AI status never contains the API key
+  PASS AI status marks the configured endpoint as a TEST FIXTURE
+  PASS instructor cannot change the AI data policy -> 403
+  PASS Dekanlık allows external processing (student answers still not allowed)
+  PASS Dekanlık saves analysis thresholds
+  PASS invalid threshold rejected -> 400
+  PASS AI now available (through the fixture)
+# question document upload, OMR ("AI ile Optik Tara") and shared grading engine
+  PASS class list uploaded
+  PASS question document (DOCX) uploaded
+  PASS OMR rejects a file whose content does not match its extension -> 400
+  PASS course assistant may upload forms (assigned to BIL301)
+  PASS unassigned instructor cannot upload forms -> 403
+  PASS 30 forms read (JPEG, PNG and a 2-page scanned PDF)
+  PASS every clean form: student number and all answers read exactly (blank and multiple marks included)
+  PASS multiple marks reported as COKLU and read as invalid (*)
+  PASS half-dark mark reported as BELIRSIZ (not silently confirmed)
+  PASS unreadable student number left unresolved for review
+  PASS import blocked while uncertain forms are unreviewed -> 400
+  PASS form image served only through the authorized API
+  PASS instructor reviews the uncertain mark
+  PASS instructor enters the unreadable student number (correction recorded)
+  PASS reviewed forms imported into the exam
+  PASS upload step completes with image-read records (same pipeline as TXT)
+# "AI Cevap Anahtarı Kontrolü" (criterion 5)
+  PASS document read deterministically (no AI): 10 questions
+  PASS explicit answers marked as BELGE; missing answers marked YOK (not invented)
+  PASS points read from the document (10 puan)
+  PASS math content flagged for manual check
+  PASS injection text kept as plain question text (no effect on answers)
+  PASS "Tekrar Analiz Et" with AI (test fixture) supersedes the earlier proposal
+  PASS fixture result is labelled as a test response, not real AI
+  PASS document sent as untrusted data with the anti-injection rule
+  PASS provider-side model fallback NOT requested by default (AI_FALLBACK_ENABLED unset)
+  PASS AI-claimed answer for Q4 is shown as AI_ONERI (not as document content)
+  PASS approval refused until uncertain/AI items are confirmed -> 400
+  PASS answer key unchanged before approval
+  PASS instructor corrects the wrong AI answer (C -> D) and approves
+  PASS approved key equals the true key (correction applied)
+  PASS E3: key version 1 stored with source AI_ONAYLI, actor and time
+  PASS decided proposal cannot be decided again -> 409
+  PASS extraction history keeps source file, method, model and decisions
+# shared grading engine and optical grading (criterion 4)
+  PASS matching completes for image-read records
+  PASS OMR and TXT paths give identical scores for every student (one grading engine)
+  PASS blank answers graded as BLANK (0 points)
+  PASS invalid/uncertain student number is not matched to anyone
+  PASS booklet A and booklet B graded with their own keys
+  PASS same question in different booklet positions analysed together (canonical identity)
+# question document: DOCX with a table, an image and a Word equation
+  PASS DOCX table kept as rows in the question text
+  PASS DOCX image kept in place as ⟦Görsel g1⟧ (asset stored) and Word equation as ⟦Denklem e1: …⟧ with OMML source
+  PASS table/image/equation warnings shown for manual check
+# question document: PDF with text layer and scanned PDF
+  PASS PDF text layer read: questions, options (also on one line), answer and points
+  PASS missing question 3 reported, not invented
+  PASS scanned PDF without text layer: nothing invented, manual/AI review suggested
+  PASS scanned PDF sent to AI as a PDF document block (method AI_BELGE)
+# multiple learning outcomes without double counting (criterion 6)
+  PASS three outcomes saved, question 3 measures ÖÇ1 and ÖÇ2
+  PASS shares of one question above 1 rejected (double counting) -> 400
+  PASS two primary outcomes for one question rejected -> 400
+  PASS primary/secondary shares saved as a new revision
+  PASS allocated points equal mapped question points (no double counting)
+  PASS ÖÇ1 achievement = Σ earned × share / (students × allocated max) — computed independently
+  PASS traceability: contributing questions and shares listed
+  PASS exam-specific threshold applied (55%)
+  PASS "AI ile Öğrenme Çıktısı Eşleştir": suggestion stored for review (fixture)
+  PASS suggestion with an unknown outcome flagged invalid
+  PASS instructor edits and accepts (final authority) -> DUZENLENDI
+  PASS revision history includes the AI-approved version
+# advanced statistics (deterministic backend formulas)
+  PASS mean / median / standard deviation match independent calculation
+  PASS participation rate uses the class list as denominator
+  PASS passing rate uses attending students and the course policy
+  PASS question percentages (correct + wrong + blank + invalid) = 100
+  PASS item discrimination computed with 30 students
+  PASS discrimination shows "Yetersiz Veri" below the configured sample size
+  PASS student-level analysis: answers, correct answers, item scores, outcome achievement
+  PASS representative high/medium/low papers selected
+  PASS statistics of another instructor’s course -> 403
+# "AI ile Değerlendir" (criterion 8)
+  PASS evaluation draft generated (fixture), stored with provider/model/time/evidence
+  PASS no student names or numbers sent for evaluation (aggregates only)
+  PASS claim matching the real mean is verified
+  PASS fabricated percentage flagged as unverified with the real value
+  PASS verified question and outcome claims accepted
+  PASS evidence includes the most-chosen wrong option per question
+  PASS improvement suggestion citing the same wrong option is verified against statistics
+  PASS "Kabul Et" refused while unverified statements remain -> 400
+  PASS "Düzenle": instructor-edited text approved
+  PASS "Kendi Değerlendirmemi Yaz" works without AI
+  PASS invalid model output rejected (502) and nothing stored
+  PASS model refusal handled (502 AI_REFUSED)
+  PASS provider error mapped to a safe Turkish message without secrets
+  PASS failed calls created no evaluation records
+  PASS every AI call recorded (task, model, status, time)
+  PASS AI request log is Dekanlık-only
+# "AI Puan Önerisi" for open-ended questions
+  PASS student answers stored
+  PASS no score suggestion without an approved rubric -> 400
+  PASS no suggestion without Dekanlık permission for student answers -> 403
+  PASS suggestions created; out-of-range suggestion discarded
+  PASS student names and numbers removed before sending (anonymized "[öğrenci]"/"[numara]")
+  PASS AI suggestions do not change grades before approval
+  PASS "Kabul Et" applies the suggested score through the normal path
+  PASS "Düzenle" applies the instructor’s score
+  PASS edited score above the maximum rejected -> 400
+  PASS "Reddet" leaves the grade unchanged
+  PASS history of AI proposals and teacher decisions kept
+  PASS open-ended analysis: average, scored count, missing grading records, max points
+  PASS open-ended score distribution covers the scored students
+# grade correction, undo, error log (E1, E2, criterion 7)
+  PASS approved grade correction saved
+  PASS correction reflected in current statistics (mean −20/n)
+  PASS E2: unassigned user cannot undo -> 403
+  PASS E2: correction undone with a reason
+  PASS E2: the same action cannot be undone twice
+  PASS E2: statistics back to the previous mean
+  PASS E3: changing an approved key without a reason -> 400
+  PASS E1: 403 attempts recorded in the error log (no token or body stored)
+  PASS E1: Dekanlık marks an entry as resolved
+  PASS E1: error log is Dekanlık-only
+# finalized history does not change with new rules (criterion 7)
+  PASS BIL203 term results finalized
+  PASS Dekanlık saves a new institution rule
+  PASS finalized term report unchanged after the rule change
+  PASS live preview uses the new rule, snapshot keeps the old one
+# nine report types in PDF / XLSX / DOCX (criterion 9)
+  PASS Sınav Başarı Raporu: 63 values identical in PDF, XLSX and DOCX
+  PASS Sınav Başarı Raporu: Turkish header (Selçuk Üniversitesi) in all formats
+  PASS report values equal the web statistics (mean, median, passing rate, participation)
+  PASS approved instructor evaluation included in the exam report
+  PASS Soru Bazlı Analiz Raporu: 200 values identical in PDF, XLSX and DOCX
+  PASS Soru Bazlı Analiz Raporu: Turkish header (Selçuk Üniversitesi) in all formats
+  PASS question report row equals web question statistics
+  PASS Öğrenme Çıktısı Raporu: 93 values identical in PDF, XLSX and DOCX
+  PASS Öğrenme Çıktısı Raporu: Turkish header (Selçuk Üniversitesi) in all formats
+  PASS outcome report equals web outcome statistics
+  PASS Öğrenci Performans Raporu: 282 values identical in PDF, XLSX and DOCX
+  PASS Öğrenci Performans Raporu: Turkish header (Selçuk Üniversitesi) in all formats
+  PASS Öğrenci Performans Raporu (anonim): 240 values identical in PDF, XLSX and DOCX
+  PASS Öğrenci Performans Raporu (anonim): Turkish header (Selçuk Üniversitesi) in all formats
+  PASS anonymous report contains no student numbers or names
+  PASS Dönem Değerlendirme Raporu: 248 values identical in PDF, XLSX and DOCX
+  PASS Dönem Değerlendirme Raporu: Turkish header (Selçuk Üniversitesi) in all formats
+  PASS MÜDEK Değerlendirme Raporu: 18 values identical in PDF, XLSX and DOCX
+  PASS MÜDEK Değerlendirme Raporu: Turkish header (Selçuk Üniversitesi) in all formats
+  PASS Bölüm Raporu: 50 values identical in PDF, XLSX and DOCX
+  PASS Bölüm Raporu: Turkish header (Selçuk Üniversitesi) in all formats
+  PASS Fakülte Raporu: 16 values identical in PDF, XLSX and DOCX
+  PASS Fakülte Raporu: Turkish header (Selçuk Üniversitesi) in all formats
+  PASS report of an unassigned course -> 403
+  PASS department head: student identities refused (aggregate access only) -> 403
+  PASS department head: aggregate exam report of own department allowed (anonymized)
+  PASS other department head -> 403
+  PASS department report of another department -> 403
+  PASS faculty report is Dekanlık-only -> 403
+  PASS download headers: PDF type, UTF-8 file name, no caching
+  PASS "Raporu Arşive Kaydet" stores the approved report
+  PASS archived report keeps its values after later grade changes; live report changes
+  PASS archived report download in all formats
+  PASS archived report not downloadable by an unassigned instructor -> 403
+# continuous improvement, term comparison, archive, question bank
+  PASS improvement action recorded with evidence, outcome, responsible and target term
+  PASS assistant cannot create improvement actions -> 403
+  PASS head of another department cannot record for BIL301 -> 403
+  PASS status change kept in history
+  PASS follow-up recorded with comparability check
+  PASS department head sees the department’s improvement records
+  PASS improvement records included in the MÜDEK report
+  PASS "Dönem Karşılaştırması" returns offerings with comparability notes
+  PASS comparison of an unrelated course -> 403
+  PASS "Arşiv": offering bundle with assignments, key versions and archived reports
+  PASS department head sees the archive without student-level results
+  PASS questions added to the bank from an exam with usage statistics
+  PASS personal questions invisible to other instructors
+  PASS non-owner cannot edit -> 403
+  PASS "ders" visibility: staff of the same course see it
+  PASS instructor of another course does not see it
+  PASS authorized reuse: usage recorded in another exam with its statistics
+  PASS reuse by an instructor who cannot see the item -> 404
+  PASS NoSQL operator injection in query rejected -> 400
+# personal data removed with the exam
+  PASS scan images stored privately for the exam
+  PASS assistant cannot delete the exam -> 403
+  PASS deleting the exam removes its scan images and scan records
+# AI provider fallback and real-data guard (backend restarted with other settings)
+  PASS fallback reported as enabled only when configured
+  PASS AI_FALLBACK_ENABLED=true sends the fallback beta and setting
+  PASS AI request records fallback setting and the model that actually answered
+  PASS database on the AI block list -> AI unavailable with explanation
+  PASS blocked database: AI call refused (503) and nothing sent to the provider
+# term archive and final read-only state
+  PASS term archived with term-end snapshots
+  PASS archived term: AI/evaluation writes refused -> 403 COURSE_READ_ONLY
+  PASS archived term: reports still readable
+  PASS archived term: comparison still works
+# security: secrets never leave the backend
+  PASS API key never appears in any API response or downloaded file
+  PASS API key never written to the backend log
+  PASS fixture received the key only in the authorization header
+  PASS JWT secret / password hashes never returned
+
+187 passed, 0 failed
+
+==============================================================================
+Uçtan uca  (e2e.log)
+==============================================================================
+# setup: synthetic DB sds_e2e_test, AI test fixture, backend :5004
+  PASS 1. Dekanlık signs in
+  PASS 2. Dekanlık creates the Yazılım Mühendisliği department
+  PASS 3. Dekanlık opens term 2027-2028 Güz
+  PASS 4. department head assigned (temporary password changed at first login)
+  PASS 5. head imports Bologna courses (pending comparison, 2 new courses)
+  PASS 6. imported changes reviewed and approved (version 1)
+  PASS 7. a course that is not opened has no offering in the term
+  PASS 7. YZM201 active; YZM305 opened then closed (PASIF, kept in history)
+  PASS 8. head assigns the instructor to the active course
+  PASS 9. instructor opens the assigned course (SORUMLU)
+  PASS 9. …but not another instructor’s course -> 403
+  PASS 9. other department head cannot see the YZM catalogue -> 403
+  PASS 10. instructor assigns the assistant
+  PASS 10. assistant now reaches the course as YARDIMCI
+  PASS course assessment plan: Proje %60 + Final %40 (not hard-coded)
+  PASS assistant cannot change the assessment plan -> 403
+  PASS 11–19 term A: Final created (çoktan seçmeli)
+  PASS 11–19 term A: class list (.xlsx) uploaded
+  PASS 11–19 term A: question file (.docx) uploaded
+  PASS 11–19 term A: assistant uploads 14 form images ("AI ile Optik Tara")
+  PASS 11–19 term A: the half-dark mark is held for review
+  PASS 11–19 term A: reviewed forms imported into the shared grading pipeline
+  PASS 11–19 term A: upload step completed
+  PASS 11–19 term A: answer key read from the document and approved by the instructor
+  PASS 11–19 term A: mistyped student number is only a suggestion, not merged
+  PASS 11–19 term A: assistant confirms the suggested match
+  PASS 11–19 term A: matching completed
+  PASS 11–19 term A: grades step completed
+  PASS 11–19 term A: every student graded correctly from the images
+  PASS 11–19 term A: Bologna outcomes (v1) linked to questions; exam completed
+  PASS 11–19 term A: question 3 shared 50/50 between ÖÇ1 and ÖÇ2 (no double counting)
+  PASS term A: Project scores entered (açık uçlu)
+  PASS term A: Project completed
+  PASS 19. question and outcome analyses calculated (Ölçülmedi/Yetersiz Veri rules applied)
+  PASS 19. allocated points equal mapped points (no double counting)
+  PASS 20. AI evaluation generated from verified statistics (TEST FIXTURE, not a real model)
+  PASS 20. unsupported number flagged, supported numbers verified
+  PASS 21. instructor edits and approves the evaluation
+  PASS 22. term score = 60% Proje + 40% Final (course plan) with letter grade
+  PASS 22. term grades finalized
+  PASS 23. SINAV_BASARI: PDF, Excel and Word generated
+  PASS 23. OGRENME_CIKTISI: PDF, Excel and Word generated
+  PASS 23. DONEM_DEGERLENDIRME: PDF, Excel and Word generated
+  PASS 23. MUDEK: PDF, Excel and Word generated
+  PASS 23. BOLUM: PDF, Excel and Word generated
+  PASS 23. report values equal the analysis screen
+  PASS 24. improvement action recorded for ÖÇ1 with evidence and target term
+  PASS 25. term A archived; results frozen
+  PASS 25. archived term is read-only
+  PASS Bologna v2 does not change the archived term-A offering (still v1 outcomes)
+  PASS term B: Final created (çoktan seçmeli)
+  PASS term B: class list (.xlsx) uploaded
+  PASS term B: question file (.docx) uploaded
+  PASS term B: assistant uploads 16 form images ("AI ile Optik Tara")
+  PASS term B: the half-dark mark is held for review
+  PASS term B: reviewed forms imported into the shared grading pipeline
+  PASS term B: upload step completed
+  PASS term B: answer key read from the document and approved by the instructor
+  PASS term B: mistyped student number is only a suggestion, not merged
+  PASS term B: assistant confirms the suggested match
+  PASS term B: matching completed
+  PASS term B: grades step completed
+  PASS term B: every student graded correctly from the images
+  PASS term B: Bologna outcomes (v2) linked to questions; exam completed
+  PASS term B: question 3 shared 50/50 between ÖÇ1 and ÖÇ2 (no double counting)
+  PASS term B: Project scores entered (açık uçlu)
+  PASS term B: Project completed
+  PASS 26. comparison lists both terms of YZM201
+  PASS 26. term A shown from its finalized snapshot, term B as preview
+  PASS 26. different Bologna versions explained
+  PASS 26. reworded ÖÇ3 marked "karşılaştırılamaz"; unchanged ÖÇ1 comparable
+  PASS 26. comparison values equal each term’s own statistics
+  PASS improvement follow-up compares ÖÇ1 of term A and term B (comparable)
+  PASS MÜDEK report of term A includes the action and its follow-up
+  PASS single-final plan: term score = Final score (100%)
+
+75 passed, 0 failed
+
+==============================================================================
+Tamamlama  (completion.log)
+==============================================================================
+# setup: synthetic DB sds_completion_test, backend :5005 (no AI provider)
+# 1. academic content preservation: synthetic DOCX
+  PASS academic DOCX uploaded
+  PASS extraction created without AI (deterministic)
+  PASS nothing invented: exactly the 4 questions, 2 options each, answers as written
+  PASS image kept at its position as ⟦Görsel g1⟧
+  PASS image stored as asset (PNG preview, size), storage name not exposed
+  PASS Word equation (fraction, power, radical, sum) as readable linear form
+  PASS equation keeps LaTeX and the original OMML source
+  PASS code kept in a fenced block with its indentation
+  PASS table kept as rows; merged cell padded; "|" inside a cell escaped
+  PASS special content flagged for manual comparison with the original
+  PASS warnings explain tables, images, equations and code
+  PASS asset endpoint returns the real image (PNG 48×48), private no-store
+  PASS asset pixels are the original colour (no re-drawing)
+  PASS course assistant can view the asset (assigned to BIL301)
+  PASS unassigned instructor cannot view the asset -> 403
+  PASS unknown asset id -> 404
+  PASS path-like asset id rejected by validation -> 400
+  PASS review list returns assets and equations for the review UI
+  PASS original document stays downloadable, byte-identical
+  PASS reject response does not expose server storage names either
+# 1. academic content preservation: synthetic PDF
+  PASS PDF: exactly 3 questions, answers as written
+  PASS PDF: monospace code kept with indentation
+  PASS PDF: column table kept as rows
+  PASS PDF: embedded image extracted in place and served
+# 4. deleting an exam removes its extracted question images
+  PASS asset files exist on disk for the exam
+  PASS exam deleted
+  PASS its question-asset files are removed; other exam untouched
+# 3. OMR: optical forms inside a PDF as PNG (Flate) pages
+  PASS test PDF really embeds Flate (PNG) images, no JPEG
+  PASS one scan per PDF page (3)
+  PASS student numbers and answers read exactly from the PNG-in-PDF pages
+  PASS vector-only PDF rejected with a clear Turkish message -> 400
+  PASS HEIC upload rejected (unsupported format) -> 400
+# 2. program outcomes (PÇ): permissions and validation
+  PASS no PÇ defined yet: contributions unavailable with a reason (nothing invented)
+  PASS MÜDEK report without PÇ section, with an explanatory note
+  PASS Dekanlık cannot define PÇ -> 403
+  PASS instructor (not head) cannot define PÇ -> 403
+  PASS head of another department cannot define PÇ -> 403
+  PASS duplicate PÇ codes rejected -> 400
+  PASS empty PÇ list rejected -> 400
+  PASS department head defines PÇ set -> version 1
+  PASS Dekanlık can read the PÇ sets
+  PASS other department head cannot read them -> 403
+  PASS EEM head reads own (empty) department
+  PASS mapping screen data: Bologna ÖÇ of the course definition
+  PASS shares of one ÖÇ above 1 (double counting) rejected -> 400
+  PASS shares of one ÖÇ below 1 rejected -> 400
+  PASS unknown PÇ code rejected -> 400
+  PASS ÖÇ not in this Bologna version rejected -> 400
+  PASS same PÇ twice for one ÖÇ rejected -> 400
+  PASS non-existent PÇ set version rejected -> 400
+  PASS non-existent Bologna version rejected -> 400
+  PASS Dekanlık cannot save the mapping -> 403
+  PASS instructor cannot save the mapping -> 403
+  PASS head saves a valid mapping -> version 1, bound to Bologna and PÇ versions
+# 2. program outcomes (PÇ): contribution calculation
+  PASS course instructor reads contributions
+  PASS unassigned instructor cannot read contributions -> 403
+  PASS two completed exams measured ÖÇ1–ÖÇ3
+  PASS PÇ achievement equals the independent recomputation (Σ pay·kazanılan / Σ pay·ölçülen)
+  PASS unmapped PÇ4 reported as "İlişkilendirilmedi" with no value
+  PASS no double counting: points allocated to PÇ = points measured for the ÖÇ
+  PASS each ÖÇ distributes exactly its own measured points (traceable rows)
+  PASS every measured ÖÇ is mapped
+# 2. program outcomes (PÇ): versions and MÜDEK section
+  PASS MÜDEK report now has the optional PÇ section with 4 rows
+  PASS MÜDEK PÇ values equal the contribution endpoint
+  PASS MÜDEK section states map/Bologna/PÇ versions and the no-double-count check
+  PASS new PÇ version 2 creates a new record (version 1 kept)
+  PASS existing contributions stay bound to PÇ version 1 (no silent re-interpretation)
+  PASS mapping version 2 against PÇ version 2
+  PASS mapping history kept (2 versions, newest first, with author)
+  PASS contributions use the newest mapping for the course Bologna version
+  PASS PÇ changes are audit-logged (4 records: 2 sets, 2 mappings)
+
+71 passed, 0 failed
+
+==============================================================================
+Seed koruması  (seedguard.log)
+==============================================================================
+# unit: guard function
+  PASS refused: sds
+  PASS refused: sds_dev
+  PASS refused: upper-case SDS
+  PASS refused: mixed-case sds_dev
+  PASS refused: sds with query options
+  PASS refused: sds with credentials and authSource
+  PASS refused: mongodb+srv sds_dev
+  PASS refused: URI without a database name
+  PASS refused: URI without a path
+  PASS missing MONGODB_URI: refused even with --force, resolves to the runtime default "sds"
+  PASS empty MONGODB_URI: refused
+  PASS --force does not change the decision for protected databases
+  PASS synthetic databases allowed (sds_demo, sds_test, sds_p4_test)
+  PASS database name parsing
+  PASS runtime config uses the same default URI as the guard
+  PASS seed checks both the raw variable and the effective URI at load time, before seed() connects
+# process: real seed script, protected names on an unreachable host
+  PASS seed --force refused for "sds" before connecting (exit 1, Turkish message)
+  PASS seed --force refused for "sds_dev" before connecting (exit 1, Turkish message)
+  PASS seed --force refused for "SDS" before connecting (exit 1, Turkish message)
+  PASS seed refused for a URI without database name
+# synthetic demo database can still be seeded
+  PASS seed succeeds on a synthetic database
+  PASS without --force a populated database is refused (existing protection still works)
+  PASS seeded users exist in the synthetic database
+
+23 passed, 0 failed
+
+==============================================================================
+OMR dayanıklılık  (omr.log)
+==============================================================================
+| Durum | Hizalandı | Öğrenci no doğru | Cevap doğruluğu | İncelemeye giden form | Kendinden emin YANLIŞ değer |
+| --- | --- | --- | --- | --- | --- |
+| Temiz PNG (150 dpi) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| JPEG kalite 50 | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Düşük çözünürlük (%50, ~75 dpi) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Çok düşük çözünürlük (%30) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Yüksek çözünürlük (300 dpi) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Gri tonlamalı JPEG | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Kenar boşluklu kadraj (%92, kaydırılmış) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Uzak çekim (%75, fon üzerinde) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| 2° döndürme | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| 5° döndürme | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| 10° döndürme | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Yamukluk (hafif eğme, afin) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Bulanıklık (sigma 1,5) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Güçlü bulanıklık (sigma 4) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Düzensiz ışık (köşeye doğru koyulaşan) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Yan çevrilmiş (90°, EXIF yok) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Ters çevrilmiş (180°) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Kırpılmış (bir köşe işareti dışarıda) | 0/12 | 0/12 | %9.0 | 12 | 0 |
+| PDF içinde PNG (Flate) ve JPEG (DCT) sayfa | 12/12 | 12/12 | %100.0 | 0 | 0 |
+
+HEIC/HEIF (iPhone varsayılanı): HEVC kod çözücü yok; sharp 0.35.5 / libheif 1.23.5 yalnızca .avif (AV1) okuyabiliyor, HEIC desteklenmiyor. Uygulama yalnızca JPG/JPEG/PNG/PDF kabul eder.
+Vektörel (yalnızca çizim/metin) PDF: sayfa görüntüsü olmadığından açık hata mesajıyla reddedilir.
+
+Toplam kendinden emin yanlış değer: 0
+
+==============================================================================
+Final QA  (finalqa.log)
+==============================================================================
+# setup: synthetic DB sds_final_qa_test, backend :5007, uploads C:\Users\DELL\AppData\Local\Temp\sds-final-qa-TK5ddp
+# 1. strict numeric parsing
+  PASS "jjjjjj" rejected by the strict parser
+  PASS "4" accepted as 4
+  PASS decimals accepted with dot and Turkish comma ("2.5", "2,5")
+  PASS "NaN", "Infinity", "1e3", "12abc", "4 5" rejected
+  PASS empty value is "missing" (null), not 0
+# 2. backend validation (direct API calls, frontend bypassed)
+  PASS bank item with points "jjjjjj" -> 400 with Turkish message
+  PASS bank item with points null (what NaN becomes in JSON) -> 400 "Puan zorunludur"
+  PASS bank item with points 4 accepted (open-ended, no rubric required)
+  PASS bank item edited: decimal points 2.5 and new text stored
+  PASS bank edit with non-numeric points -> 400
+  PASS bank edit with negative points -> 400
+  PASS assessment weights outside 0–100 rejected -> 400
+  PASS non-numeric percentage threshold rejected -> 400
+  PASS improvement evidence value "jjj" rejected -> 400
+  PASS imported project score "jjjjjj" reported as error and not stored
+  PASS imported "85,5" kept as 85.5; out-of-range 120 rejected
+# 3. optical templates
+  PASS template created as version 1
+  PASS saving an unchanged template creates no version -> 400 "Değişiklik yok"
+  PASS description-only change keeps the version (versionCreated=false, still v1)
+  PASS instructor cannot edit optical templates -> 403
+# 4. A/B booklets: grading, partial analysis, mapping
+  PASS optical TXT read with the QA template
+  PASS A and B answer keys saved
+  PASS exam completed without a booklet mapping
+  PASS every A and B student graded with the own booklet key (no mapping needed)
+  PASS optical template version stored on the exam
+  PASS coverage reported as partial with the right counts
+  PASS outcomes labelled KISMI_ANALIZ with a coverage label (e.g. "9/18 öğrenci")
+  PASS B student sees own booklet details (key, answer, points) without a mapping
+  PASS B student outcome % not shown as a fake 0 (null = not calculable)
+  PASS students without an optical record labelled "Optik kaydı yok" (not "Sınava girmedi")
+  PASS outcome report states the partial coverage
+  PASS XLSX report keeps numbers as numeric cells
+  PASS PDF report rendered
+  PASS DOCX report rendered
+  PASS invalid mapping (duplicate position) rejected -> 400
+  PASS first mapping saved without a reason
+  PASS grades unchanged by the mapping
+  PASS after mapping: full coverage, no partial outcome
+  PASS changing a saved mapping without a reason -> 400
+  PASS re-saving the same mapping needs no reason
+  PASS mapping saves are audited
+  PASS layout change creates version 2
+  PASS completed exam still references template version 1
+# 5. question bank and completed exams
+  PASS bank use with a question number outside the exam -> 400
+  PASS bank use on a completed exam only records the usage
+  PASS completed exam content and grades unchanged by the bank
+# 6. assignment and "Geri Al"
+  PASS eligible instructors exclude the faculty-level dean account
+  PASS assigning the non-teaching dean as instructor rejected -> 400
+  PASS responsible instructor revokes the assistant
+  PASS responsible instructor re-assigns the assistant
+  PASS responsible instructor sees "Geri Al" on the assistant assignment
+  PASS assistant does NOT see "Geri Al" on assistant assignments
+  PASS assistant cannot undo an assistant assignment through the API -> 403
+# 7. preliminary term evaluation, improvement justification
+  PASS term evaluation without a final is marked preliminary ("Ön değerlendirme")
+  PASS term report labels the values as preliminary
+  PASS preliminary flag consistent with readiness on a course with midterm and final
+  PASS improvement action created (decimal evidence value)
+  PASS completing without a justification -> 400
+  PASS cancelling with a too-short justification -> 400
+  PASS completing with a justification -> 200 and the note kept in history
+# 8. Bologna provider and authorization
+  PASS official Selçuk Bologna site offered as a provider with its program URL
+  PASS Bologna fetch from a foreign host refused -> 400 (no request is made)
+  PASS instructor cannot start a Bologna import -> 403
+  PASS no token -> 401
+  PASS instructor cannot change system settings -> 403
+  PASS query operator injection rejected -> 400
+# cleanup: sds_final_qa_test dropped
+
+# final QA: 66 passed, 0 failed
+
+==============================================================================
+Faz 4 (Gemini sağlayıcısı, sahte sunucu)  (phase4gemini.log)
+==============================================================================
+# setup: synthetic DB sds_p4_gemini_test, AI test fixture (gemini), backend :5003
+# AI architecture: configuration, permission, graceful failure
+  PASS AI status: provider configured but Dekanlık permission missing -> unavailable
+  PASS AI status never contains the API key
+  PASS AI status marks the configured endpoint as a TEST FIXTURE
+  PASS instructor cannot change the AI data policy -> 403
+  PASS Dekanlık allows external processing (student answers still not allowed)
+  PASS Dekanlık saves analysis thresholds
+  PASS invalid threshold rejected -> 400
+  PASS AI now available (through the fixture)
+# question document upload, OMR ("AI ile Optik Tara") and shared grading engine
+  PASS class list uploaded
+  PASS question document (DOCX) uploaded
+  PASS OMR rejects a file whose content does not match its extension -> 400
+  PASS course assistant may upload forms (assigned to BIL301)
+  PASS unassigned instructor cannot upload forms -> 403
+  PASS 30 forms read (JPEG, PNG and a 2-page scanned PDF)
+  PASS every clean form: student number and all answers read exactly (blank and multiple marks included)
+  PASS multiple marks reported as COKLU and read as invalid (*)
+  PASS half-dark mark reported as BELIRSIZ (not silently confirmed)
+  PASS unreadable student number left unresolved for review
+  PASS import blocked while uncertain forms are unreviewed -> 400
+  PASS form image served only through the authorized API
+  PASS instructor reviews the uncertain mark
+  PASS instructor enters the unreadable student number (correction recorded)
+  PASS reviewed forms imported into the exam
+  PASS upload step completes with image-read records (same pipeline as TXT)
+# "AI Cevap Anahtarı Kontrolü" (criterion 5)
+  PASS document read deterministically (no AI): 10 questions
+  PASS explicit answers marked as BELGE; missing answers marked YOK (not invented)
+  PASS points read from the document (10 puan)
+  PASS math content flagged for manual check
+  PASS injection text kept as plain question text (no effect on answers)
+  PASS "Tekrar Analiz Et" with AI (test fixture) supersedes the earlier proposal
+  PASS fixture result is labelled as a test response, not real AI
+  PASS document sent as untrusted data with the anti-injection rule
+  PASS provider-side model fallback NOT requested by default (AI_FALLBACK_ENABLED unset)
+  PASS AI-claimed answer for Q4 is shown as AI_ONERI (not as document content)
+  PASS approval refused until uncertain/AI items are confirmed -> 400
+  PASS answer key unchanged before approval
+  PASS instructor corrects the wrong AI answer (C -> D) and approves
+  PASS approved key equals the true key (correction applied)
+  PASS E3: key version 1 stored with source AI_ONAYLI, actor and time
+  PASS decided proposal cannot be decided again -> 409
+  PASS extraction history keeps source file, method, model and decisions
+# shared grading engine and optical grading (criterion 4)
+  PASS matching completes for image-read records
+  PASS OMR and TXT paths give identical scores for every student (one grading engine)
+  PASS blank answers graded as BLANK (0 points)
+  PASS invalid/uncertain student number is not matched to anyone
+  PASS booklet A and booklet B graded with their own keys
+  PASS same question in different booklet positions analysed together (canonical identity)
+# question document: DOCX with a table, an image and a Word equation
+  PASS DOCX table kept as rows in the question text
+  PASS DOCX image kept in place as ⟦Görsel g1⟧ (asset stored) and Word equation as ⟦Denklem e1: …⟧ with OMML source
+  PASS table/image/equation warnings shown for manual check
+# question document: PDF with text layer and scanned PDF
+  PASS PDF text layer read: questions, options (also on one line), answer and points
+  PASS missing question 3 reported, not invented
+  PASS scanned PDF without text layer: nothing invented, manual/AI review suggested
+  PASS scanned PDF sent to AI as a PDF document block (method AI_BELGE)
+# multiple learning outcomes without double counting (criterion 6)
+  PASS three outcomes saved, question 3 measures ÖÇ1 and ÖÇ2
+  PASS shares of one question above 1 rejected (double counting) -> 400
+  PASS two primary outcomes for one question rejected -> 400
+  PASS primary/secondary shares saved as a new revision
+  PASS allocated points equal mapped question points (no double counting)
+  PASS ÖÇ1 achievement = Σ earned × share / (students × allocated max) — computed independently
+  PASS traceability: contributing questions and shares listed
+  PASS exam-specific threshold applied (55%)
+  PASS "AI ile Öğrenme Çıktısı Eşleştir": suggestion stored for review (fixture)
+  PASS suggestion with an unknown outcome flagged invalid
+  PASS instructor edits and accepts (final authority) -> DUZENLENDI
+  PASS revision history includes the AI-approved version
+# advanced statistics (deterministic backend formulas)
+  PASS mean / median / standard deviation match independent calculation
+  PASS participation rate uses the class list as denominator
+  PASS passing rate uses attending students and the course policy
+  PASS question percentages (correct + wrong + blank + invalid) = 100
+  PASS item discrimination computed with 30 students
+  PASS discrimination shows "Yetersiz Veri" below the configured sample size
+  PASS student-level analysis: answers, correct answers, item scores, outcome achievement
+  PASS representative high/medium/low papers selected
+  PASS statistics of another instructor’s course -> 403
+# "AI ile Değerlendir" (criterion 8)
+  PASS evaluation draft generated (fixture), stored with provider/model/time/evidence
+  PASS no student names or numbers sent for evaluation (aggregates only)
+  PASS claim matching the real mean is verified
+  PASS fabricated percentage flagged as unverified with the real value
+  PASS verified question and outcome claims accepted
+  PASS evidence includes the most-chosen wrong option per question
+  PASS improvement suggestion citing the same wrong option is verified against statistics
+  PASS "Kabul Et" refused while unverified statements remain -> 400
+  PASS "Düzenle": instructor-edited text approved
+  PASS "Kendi Değerlendirmemi Yaz" works without AI
+  PASS invalid model output rejected (502) and nothing stored
+  PASS model refusal handled (502 AI_REFUSED)
+  PASS provider error mapped to a safe Turkish message without secrets
+  PASS failed calls created no evaluation records
+  PASS every AI call recorded (task, model, status, time)
+  PASS AI request log is Dekanlık-only
+# "AI Puan Önerisi" for open-ended questions
+  PASS student answers stored
+  PASS no score suggestion without an approved rubric -> 400
+  PASS no suggestion without Dekanlık permission for student answers -> 403
+  PASS suggestions created; out-of-range suggestion discarded
+  PASS student names and numbers removed before sending (anonymized "[öğrenci]"/"[numara]")
+  PASS AI suggestions do not change grades before approval
+  PASS "Kabul Et" applies the suggested score through the normal path
+  PASS "Düzenle" applies the instructor’s score
+  PASS edited score above the maximum rejected -> 400
+  PASS "Reddet" leaves the grade unchanged
+  PASS history of AI proposals and teacher decisions kept
+  PASS open-ended analysis: average, scored count, missing grading records, max points
+  PASS open-ended score distribution covers the scored students
+# grade correction, undo, error log (E1, E2, criterion 7)
+  PASS approved grade correction saved
+  PASS correction reflected in current statistics (mean −20/n)
+  PASS E2: unassigned user cannot undo -> 403
+  PASS E2: correction undone with a reason
+  PASS E2: the same action cannot be undone twice
+  PASS E2: statistics back to the previous mean
+  PASS E3: changing an approved key without a reason -> 400
+  PASS E1: 403 attempts recorded in the error log (no token or body stored)
+  PASS E1: Dekanlık marks an entry as resolved
+  PASS E1: error log is Dekanlık-only
+# finalized history does not change with new rules (criterion 7)
+  PASS BIL203 term results finalized
+  PASS Dekanlık saves a new institution rule
+  PASS finalized term report unchanged after the rule change
+  PASS live preview uses the new rule, snapshot keeps the old one
+# nine report types in PDF / XLSX / DOCX (criterion 9)
+  PASS Sınav Başarı Raporu: 63 values identical in PDF, XLSX and DOCX
+  PASS Sınav Başarı Raporu: Turkish header (Selçuk Üniversitesi) in all formats
+  PASS report values equal the web statistics (mean, median, passing rate, participation)
+  PASS approved instructor evaluation included in the exam report
+  PASS Soru Bazlı Analiz Raporu: 200 values identical in PDF, XLSX and DOCX
+  PASS Soru Bazlı Analiz Raporu: Turkish header (Selçuk Üniversitesi) in all formats
+  PASS question report row equals web question statistics
+  PASS Öğrenme Çıktısı Raporu: 93 values identical in PDF, XLSX and DOCX
+  PASS Öğrenme Çıktısı Raporu: Turkish header (Selçuk Üniversitesi) in all formats
+  PASS outcome report equals web outcome statistics
+  PASS Öğrenci Performans Raporu: 282 values identical in PDF, XLSX and DOCX
+  PASS Öğrenci Performans Raporu: Turkish header (Selçuk Üniversitesi) in all formats
+  PASS Öğrenci Performans Raporu (anonim): 240 values identical in PDF, XLSX and DOCX
+  PASS Öğrenci Performans Raporu (anonim): Turkish header (Selçuk Üniversitesi) in all formats
+  PASS anonymous report contains no student numbers or names
+  PASS Dönem Değerlendirme Raporu: 248 values identical in PDF, XLSX and DOCX
+  PASS Dönem Değerlendirme Raporu: Turkish header (Selçuk Üniversitesi) in all formats
+  PASS MÜDEK Değerlendirme Raporu: 18 values identical in PDF, XLSX and DOCX
+  PASS MÜDEK Değerlendirme Raporu: Turkish header (Selçuk Üniversitesi) in all formats
+  PASS Bölüm Raporu: 50 values identical in PDF, XLSX and DOCX
+  PASS Bölüm Raporu: Turkish header (Selçuk Üniversitesi) in all formats
+  PASS Fakülte Raporu: 16 values identical in PDF, XLSX and DOCX
+  PASS Fakülte Raporu: Turkish header (Selçuk Üniversitesi) in all formats
+  PASS report of an unassigned course -> 403
+  PASS department head: student identities refused (aggregate access only) -> 403
+  PASS department head: aggregate exam report of own department allowed (anonymized)
+  PASS other department head -> 403
+  PASS department report of another department -> 403
+  PASS faculty report is Dekanlık-only -> 403
+  PASS download headers: PDF type, UTF-8 file name, no caching
+  PASS "Raporu Arşive Kaydet" stores the approved report
+  PASS archived report keeps its values after later grade changes; live report changes
+  PASS archived report download in all formats
+  PASS archived report not downloadable by an unassigned instructor -> 403
+# continuous improvement, term comparison, archive, question bank
+  PASS improvement action recorded with evidence, outcome, responsible and target term
+  PASS assistant cannot create improvement actions -> 403
+  PASS head of another department cannot record for BIL301 -> 403
+  PASS status change kept in history
+  PASS follow-up recorded with comparability check
+  PASS department head sees the department’s improvement records
+  PASS improvement records included in the MÜDEK report
+  PASS "Dönem Karşılaştırması" returns offerings with comparability notes
+  PASS comparison of an unrelated course -> 403
+  PASS "Arşiv": offering bundle with assignments, key versions and archived reports
+  PASS department head sees the archive without student-level results
+  PASS questions added to the bank from an exam with usage statistics
+  PASS personal questions invisible to other instructors
+  PASS non-owner cannot edit -> 403
+  PASS "ders" visibility: staff of the same course see it
+  PASS instructor of another course does not see it
+  PASS authorized reuse: usage recorded in another exam with its statistics
+  PASS reuse by an instructor who cannot see the item -> 404
+  PASS NoSQL operator injection in query rejected -> 400
+# personal data removed with the exam
+  PASS scan images stored privately for the exam
+  PASS assistant cannot delete the exam -> 403
+  PASS deleting the exam removes its scan images and scan records
+# AI provider fallback and real-data guard (backend restarted with other settings)
+  PASS Gemini: AI_FALLBACK_ENABLED has no effect (no provider-side fallback)
+  PASS Gemini: request has no fallback settings
+  PASS AI request records provider, requested model and the model that actually answered
+  PASS database on the AI block list -> AI unavailable with explanation
+  PASS blocked database: AI call refused (503) and nothing sent to the provider
+# term archive and final read-only state
+  PASS term archived with term-end snapshots
+  PASS archived term: AI/evaluation writes refused -> 403 COURSE_READ_ONLY
+  PASS archived term: reports still readable
+  PASS archived term: comparison still works
+# security: secrets never leave the backend
+  PASS API key never appears in any API response or downloaded file
+  PASS API key never written to the backend log
+  PASS fixture received the key only in the authorization header
+  PASS JWT secret / password hashes never returned
+
+187 passed, 0 failed
+
+==============================================================================
+Gemini yapılandırma/hata/yeniden deneme  (gemini.log)
+==============================================================================
+# setup: synthetic DB sds_gemini_test, Gemini TEST FIXTURE (not Google), backend :5008
+# configuration and disabled fallback behaviour
+  PASS GEMINI_API_KEY missing -> unavailable, AI_API_KEY is NOT used for Gemini
+  PASS without a key the AI call is refused (503 AI_UNAVAILABLE) and nothing is sent
+  PASS workflow continues without AI ("Kendi Değerlendirmemi Yaz")
+  PASS AI_MODEL missing -> unavailable (no silent default model for Gemini)
+  PASS Anthropic model name with AI_PROVIDER=gemini -> unavailable with explanation
+  PASS AI_ENABLED=false -> unavailable
+  PASS database on AI_BLOCKED_DATABASES -> unavailable
+  PASS blocked database: nothing sent to Gemini (no model lookup, no request)
+  PASS unknown provider still reported as unsupported (lists anthropic, gemini)
+# model availability check
+  PASS status itself makes no network call
+  PASS model not available to the key -> 503 AI_MODEL_UNAVAILABLE, no generation request sent
+  PASS model lookup used the configured AI_MODEL
+  PASS model without generateContent support -> 503 AI_MODEL_UNAVAILABLE
+# successful call through the official SDK (fixture)
+  PASS status: available, provider gemini, model, test fixture flagged, no key
+  PASS evaluation draft created through Gemini, waiting for teacher approval (BEKLIYOR)
+  PASS model checked once before the first call
+  PASS request: system instruction, JSON output and a JSON schema
+  PASS schema uses only keywords supported by Gemini (no $schema, pattern, lengths)
+  PASS URL path addresses the configured model; key not in the URL
+  PASS Gemini key sent only in the x-goog-api-key header; Anthropic key never sent
+  PASS second call reuses the cached model check (no extra lookup)
+  PASS grades unchanged by AI calls
+# failure handling (each: safe Turkish message, nothing stored)
+  PASS badkey: 502 AI_FAILED with a safe message
+  PASS ratelimit: 502 AI_FAILED with a safe message
+  PASS error: 502 AI_FAILED with a safe message
+  PASS malformed: 502 AI_INVALID_OUTPUT with a safe message
+  PASS invalid: 502 AI_INVALID_OUTPUT with a safe message
+  PASS maxtokens: 502 AI_INVALID_OUTPUT with a safe message
+  PASS refusal: 502 AI_REFUSED with a safe message
+  PASS promptblock: 502 AI_REFUSED with a safe message
+  PASS failed calls created no evaluation records
+  PASS timeout: 502 with "zaman aşımı" message, bounded wait
+  PASS invalid key detected already at the model check (502, key not echoed)
+# bounded retry for transient errors (GEMINI_RETRY_BASE_MS=300 for speed)
+  PASS two transient 503s then success: draft created after exactly 3 requests
+  PASS exponential backoff between attempts (≈300 ms, then ≈600 ms)
+  PASS persistent 503: stops after GEMINI_RETRY_ATTEMPTS=3 requests, safe "aşırı yoğun" message, nothing stored
+  PASS Retry-After header honoured (waited ≈2 s instead of 300 ms backoff)
+  PASS 429 with google.rpc.RetryInfo retried after the suggested delay
+  PASS 429 without a retry hint (quota) is NOT retried: 1 request
+  PASS Retry-After longer than 20 s: no long wait, fails fast after 1 request
+  PASS no other model was ever tried (no automatic model fallback)
+  PASS retry warnings logged without the key
+  PASS generation 404 after a successful model check -> 503 AI_MODEL_UNAVAILABLE
+  PASS after a generation 404 the next call sends nothing (fail fast)
+  PASS AI request log: provider gemini, requested model, served model and status recorded
+  PASS grades still unchanged after all failures
+# secrets
+  PASS Gemini key never in any API response
+  PASS Gemini key never in the backend log
+  PASS Gemini key never in request bodies sent to the provider
+
+49 passed, 0 failed
+# cleanup: sds_gemini_test dropped
