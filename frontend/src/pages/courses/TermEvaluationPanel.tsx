@@ -18,7 +18,7 @@ import { courseService, useCourseMutation, useCoursePolicy, useTermEvaluation } 
 import type { TermStudentResult } from '../../types';
 
 /** Student rows; opening one explains how the term score was formed. */
-function ResultsTable({ results, onBonus }: { results: TermStudentResult[]; onBonus?: (r: TermStudentResult) => void }) {
+function ResultsTable({ results, provisional, onBonus }: { results: TermStudentResult[]; provisional?: boolean; onBonus?: (r: TermStudentResult) => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const first = results[0];
   const groups = first?.groups ?? [];
@@ -38,14 +38,14 @@ function ResultsTable({ results, onBonus }: { results: TermStudentResult[]; onBo
       </THead>
       <TBody>
         {results.map((r) => (
-          <FragmentRow key={r.studentNumber} r={r} open={open === r.studentNumber} onToggle={() => setOpen(open === r.studentNumber ? null : r.studentNumber)} bonus={bonus} onBonus={onBonus} />
+          <FragmentRow key={r.studentNumber} r={r} open={open === r.studentNumber} onToggle={() => setOpen(open === r.studentNumber ? null : r.studentNumber)} bonus={bonus} provisional={provisional} onBonus={onBonus} />
         ))}
       </TBody>
     </Table>
   );
 }
 
-function FragmentRow({ r, open, onToggle, bonus, onBonus }: { r: TermStudentResult; open: boolean; onToggle: () => void; bonus: boolean; onBonus?: (r: TermStudentResult) => void }) {
+function FragmentRow({ r, open, onToggle, bonus, provisional, onBonus }: { r: TermStudentResult; open: boolean; onToggle: () => void; bonus: boolean; provisional?: boolean; onBonus?: (r: TermStudentResult) => void }) {
   const columns = 4 + r.components.length + (r.groups?.length ?? 0) + (bonus ? 1 : 0);
   return (
     <>
@@ -55,7 +55,7 @@ function FragmentRow({ r, open, onToggle, bonus, onBonus }: { r: TermStudentResu
         {r.groups?.map((g) => <TD key={g.code} className="tabular-nums">{formatScore(g.score)}</TD>)}
         {bonus && <TD className="tabular-nums">{r.bonus ? `+${formatScore(r.bonus)}` : '—'}</TD>}
         <TD className="font-semibold text-ink tabular-nums">{formatScore(r.termScore)}</TD>
-        <TD><Badge tone={r.passed ? 'success' : 'danger'}>{r.letter ?? '—'} {r.passed ? 'Geçti' : 'Kaldı'}</Badge></TD>
+        <TD>{provisional ? <Badge>Geçici</Badge> : <Badge tone={r.passed ? 'success' : 'danger'}>{r.letter ?? '—'} {r.passed ? 'Geçti' : 'Kaldı'}</Badge>}</TD>
         <TD>
           <div className="flex justify-end gap-1">
             {onBonus && <Button size="sm" variant="ghost" icon={<Gift className="size-4" />} onClick={() => onBonus(r)}>Bonus</Button>}
@@ -98,8 +98,8 @@ export function TermEvaluationPanel({ courseId, responsible, writable }: { cours
   const letters = data.preview.letterDistribution.filter((l) => l.count > 0);
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="min-w-0 space-y-6">
+    <div className="flex flex-col gap-6">
+      <div className="order-2 min-w-0 space-y-6">
         {data.preview.preliminary && (
           <Notice tone="warning" title="Henüz kesinleştirilemez">Eksik bileşen 0 sayıldığı için notlar geçicidir.<ul className="mt-1 list-inside list-disc">{data.preview.issues.map((i) => <li key={i}>{i}</li>)}</ul></Notice>
         )}
@@ -115,11 +115,11 @@ export function TermEvaluationPanel({ courseId, responsible, writable }: { cours
           <Card>
             <CardHeader
               title={data.finalized ? 'Güncel hesaplama' : 'Dönem notları'}
-              description={letters.length ? letters.map((l) => `${l.letter}: ${l.count}`).join(', ') : undefined}
+              description={letters.length && !data.preview.preliminary ? letters.map((l) => `${l.letter}: ${l.count}`).join(', ') : undefined}
               actions={canEdit && <Button disabled={!data.preview.ready} onClick={() => { setReason(''); setConfirm(true); }}>{data.finalized ? 'Yeniden Kesinleştir' : 'Notları Kesinleştir'}</Button>}
             />
             {data.preview.results.length ? (
-              <ResultsTable results={data.preview.results} onBonus={writable && p.bonusRule?.enabled ? (row) => setBonus({ row, points: row.bonus ?? 0, reason: '' }) : undefined} />
+              <ResultsTable results={data.preview.results} provisional={data.preview.preliminary} onBonus={writable && p.bonusRule?.enabled ? (row) => setBonus({ row, points: row.bonus ?? 0, reason: '' }) : undefined} />
             ) : (
               <EmptyState title="Henüz öğrenci sonucu yok" description="Sınavlar tamamlandıkça dönem notu burada hesaplanır." />
             )}
@@ -127,12 +127,13 @@ export function TermEvaluationPanel({ courseId, responsible, writable }: { cours
         )}
       </div>
 
-      <aside>
+      <section className="order-1" aria-label="Değerlendirme planı">
         <Card>
           <CardHeader title="Değerlendirme planı" actions={canEdit && <Button size="sm" variant="secondary" icon={<Scale className="size-4" />} onClick={() => { setPlan(draftOf(p)); setNote(''); }}>Düzenle</Button>} />
-          <CardBody className="space-y-4">
+          <CardBody className="grid gap-x-10 gap-y-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
             <PlanSummary plan={p} />
-            <dl className="space-y-1 border-t border-line pt-3 text-sm">
+            <div className="space-y-3">
+            <dl className="space-y-1 text-sm">
               <div className="flex justify-between"><dt className="text-muted">Geçme notu</dt><dd className="text-ink">{p.passingScore}</dd></div>
               {p.minFinalScore !== null && <div className="flex justify-between"><dt className="text-muted">Final alt sınırı</dt><dd className="text-ink">{p.minFinalScore}</dd></div>}
               <div className="flex justify-between"><dt className="text-muted">Bütünleme</dt><dd className="text-ink">{p.makeupReplacesFinal ? 'Finalin yerine geçer' : 'Finalin yerine geçmez'}</dd></div>
@@ -140,9 +141,10 @@ export function TermEvaluationPanel({ courseId, responsible, writable }: { cours
             </dl>
             <details className="text-sm"><summary className="cursor-pointer text-ink-700">Harf notu aralıkları</summary><ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">{p.letterGrades.map((l) => <li key={l.letter} className="flex justify-between"><span className="font-medium text-ink">{l.letter}</span><span className="text-muted tabular-nums">{l.minScore} ve üstü</span></li>)}</ul></details>
             {!!policyQuery.data?.history.length && <details className="text-sm"><summary className="cursor-pointer text-ink-700">Plan geçmişi</summary><ul className="mt-2 space-y-1 text-muted">{policyQuery.data.history.map((h) => <li key={h._id}>Sürüm {h.version}, {h.createdBy ? `${fullName(h.createdBy)}, ` : ''}{formatDateTime(h.createdAt)}{h.note ? `: ${h.note}` : ''}</li>)}</ul></details>}
+            </div>
           </CardBody>
         </Card>
-      </aside>
+      </section>
 
       <Dialog
         open={!!plan}

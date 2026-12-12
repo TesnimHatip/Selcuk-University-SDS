@@ -241,7 +241,7 @@ export function MatchingStep({ exam, onBack, onNext }: StepProps) {
                   ) : (
                     s.candidates.map((c) => (
                       <div key={c.opticalRecordId} className="flex flex-wrap items-center gap-3 rounded-lg border border-line p-3">
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1 basis-48">
                           <RecordSummary r={c} />
                           <span className="mt-1 inline-flex items-center gap-1.5 text-xs text-gold-700">
                             {REASON_LABELS[c.reason]}

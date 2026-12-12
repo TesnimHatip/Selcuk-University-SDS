@@ -585,7 +585,7 @@ async function facultyReport(user: UserDocument, scope: ReportScope): Promise<Re
     const mean = weightedMean(s.map((r) => [r.summary!.mean, r.summary!.students]));
     const passing = weightedMean(s.map((r) => [r.summary!.passingRate, r.summary!.students]));
     pairs.push([mean, students]);
-    rows.push([d.code, d.name, all.length, all.filter((r) => r.course.offeringStatus === 'AKTIF').length, s.length, students, mean, passing, s.reduce((x, r) => x + r.summary!.outcomesBelow, 0)]);
+    rows.push([d.code, d.name, all.length, all.filter((r) => r.course.offeringStatus === 'AKTIF').length, s.length, students, mean, passing, s.reduce((x, r) => x + r.summary!.outcomesBelow, 0), all.reduce((x, r) => x + r.examReports, 0)]);
   }
   return {
     type: 'FAKULTE',
@@ -594,10 +594,10 @@ async function facultyReport(user: UserDocument, scope: ReportScope): Promise<Re
     anonymized: true,
     generatedAt: new Date().toISOString(),
     sections: [
-      { heading: 'Bölüm Bazında Özet', table: { columns: ['Kod', 'Bölüm', 'Ders', 'Aktif ders', 'Raporu gönderilen ders', 'Öğrenci', 'Ağırlıklı ortalama', 'Geçme oranı (%)', 'Eşik altı çıktı'], rows } },
+      { heading: 'Bölüm Bazında Özet', table: { columns: ['Kod', 'Bölüm', 'Ders', 'Aktif ders', 'Dönem raporu gönderilen ders', 'Öğrenci', 'Ağırlıklı ortalama', 'Geçme oranı (%)', 'Eşik altı çıktı', 'Gönderilen sınav raporu'], rows } },
       { heading: 'Fakülte Özeti', kv: [['Bölüm sayısı', departments.length], ['Ağırlıklı ortalama', weightedMean(pairs)]] },
     ],
-    notes: [SUBMITTED_ONLY, 'Ortalamalar, gönderilen raporlardaki öğrenci sayısıyla ağırlıklandırılmıştır. Bu rapor yalnızca bölüm toplamlarını içerir.'],
+    notes: [SUBMITTED_ONLY, 'Ortalama, geçme oranı ve öğrenci sayısı yalnızca gönderilen dönem raporlarından, öğrenci sayısıyla ağırlıklandırılarak hesaplanır. Sınav raporları yalnızca sayılır.'],
   };
 }
 

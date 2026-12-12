@@ -109,7 +109,7 @@ function historyEntry(user: UserDocument, entry: Omit<IHistoryEntry, 'changedBy'
 export function examLabel(exam: Pick<ExamDocument, 'examType' | 'sequence' | 'title'>) {
   const base = EXAM_TYPE_LABELS[exam.examType];
   const label = REPEATABLE_EXAM_TYPES.includes(exam.examType) ? `${base} ${exam.sequence}` : base;
-  return exam.title ? `${label} — ${exam.title}` : label;
+  return exam.title ? `${label}: ${exam.title}` : label;
 }
 
 // ------------------------------------------------------------------ serialisation
@@ -647,9 +647,23 @@ export async function saveCanonicalMap(
   reason?: string,
   /** Write the keys of the mapped booklets from booklet A's approved key and the mapping. */
   deriveKeys = false,
+  /** New number of booklets: booklets may be added together with their mapping and derived keys. */
+  bookletCount?: number,
 ) {
   const map = input.map(plainMapping);
   requireType(exam, 'MULTIPLE_CHOICE', 'MIXED');
+  requireStep(exam, 2);
+  if (bookletCount && bookletCount !== exam.bookletCount) {
+    const added = bookletCodes(bookletCount).filter((c) => c !== 'A');
+    const without = added.filter((c) => !map.some((m) => m.booklet === c));
+    if (!deriveKeys || without.length) throw AppError.badRequest(`Kitapçık sayısını değiştirirken bütün kitapçıkların soru ve şık eşlemesi birlikte kaydedilmelidir${without.length ? ` (eksik: ${without.join(', ')})` : ''}.`);
+    const a = exam.booklets.find((b) => b.code === 'A');
+    exam.bookletCount = bookletCount;
+    exam.booklets = bookletCodes(bookletCount).map((code) => {
+      const own = exam.booklets.find((b) => b.code === code);
+      return own ? { code, answerKey: own.answerKey.map((k) => ({ question: k.question, accepted: [...k.accepted], points: k.points })) } : { code, answerKey: (a?.answerKey ?? []).map((k) => ({ question: k.question, accepted: [], points: k.points })) };
+    });
+  }
   if (!exam.questionCount || exam.booklets.length === 0) throw AppError.badRequest('Önce cevap anahtarında soru ve kitapçık sayısını kaydedin.');
   if (exam.bookletCount === 1) throw AppError.badRequest('Tek kitapçıklı sınavda soru eşlemesi gerekmez.');
   if (deriveKeys) {
@@ -685,11 +699,15 @@ export async function saveCanonicalMap(
     if (target) target.answerKey = d.answerKey;
   }
   if (derived.length) exam.markModified('booklets');
+  // With every booklet's key known, "Cevap Anahtarı" is complete.
+  const keysComplete = exam.booklets.length === exam.bookletCount && exam.booklets.every((b) => b.answerKey.every((k) => k.accepted.length > 0)) && !(exam.evaluationType === 'MIXED' && exam.openQuestions.length === 0);
+  const completes = derived.length > 0 && keysComplete && exam.completedStep < 2;
+  if (completes) markStepDone(exam, 2);
   regrade(exam);
   syncMatchingProgress(exam);
   await save(exam, user);
   // The mapping decides which booklet questions a cancellation hits, so it is part of the key history.
-  if (await AnswerKeyVersion.exists({ exam: exam._id })) {
+  if (completes || (await AnswerKeyVersion.exists({ exam: exam._id }))) {
     await recordAnswerKeyVersion(exam, course, user, 'KITAPCIK_ESLEME', reason, derived.length ? `Eşleme kaydedildi; ${derived.map((d) => d.code).join(', ')} anahtarı A kitapçığından türetildi` : 'Kitapçık soru ve şık eşlemesi güncellendi');
   }
   await audit(user, {

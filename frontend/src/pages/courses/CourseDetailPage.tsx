@@ -49,7 +49,7 @@ function ExamRow({ exam }: { exam: ExamSummary }) {
           </>
         )}
       </div>
-      <div className="flex gap-2">
+      <div className="flex gap-2 sm:w-60 sm:justify-end">
         {done ? (
           <>
             <ButtonLink size="sm" icon={<BarChart3 className="size-4" />} to={analysisPath(exam._id)}>Sonuçlar</ButtonLink>
@@ -155,7 +155,7 @@ export function CourseDetailPage() {
       {tab === 'raporlar' && <ReportsTab data={data} responsible={responsible} />}
       {tab === 'iyilestirme' && <ImprovementPanel courseId={course._id} canEdit={responsible} />}
       {tab === 'ekip' && (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-6 *:min-w-0 lg:grid-cols-2">
           <AssistantsCard courseId={course._id} canManage={responsible && writable} />
           <CourseHistoryCard courseId={course._id} writable={writable} />
         </div>

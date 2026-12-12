@@ -72,14 +72,14 @@ export function EvaluationPanel({ examId, writable }: { examId: string; writable
   return (
     <Card>
       <CardHeader
-        title="AI ile Değerlendir"
-        description="Yalnızca kimliksiz toplu istatistikler yorumlanır; öneriler notları değiştirmez."
+        title="Değerlendirme metni"
+        description="Rapora eklenir. Kendiniz yazabilir veya sınav istatistiklerinden hazırlanan taslağı düzenleyebilirsiniz."
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" icon={<PenLine className="size-4" />} disabled={!writable || !!busy} onClick={() => { setTexts({}); setMode('own'); }}>Kendi Değerlendirmemi Yaz</Button>
-            <Button icon={<Sparkles className="size-4" />} loading={busy === 'gen'} disabled={!writable || !ai.data?.available || !!busy} title={ai.data?.available ? undefined : ai.data?.reason} onClick={() => act('gen', () => p4.generateEvaluation(examId), 'Değerlendirme taslağı hazır.')}>
-              AI ile Değerlendir
-            </Button>
+            <Button variant={ai.data?.available ? 'secondary' : 'primary'} icon={<PenLine className="size-4" />} disabled={!writable || !!busy} onClick={() => { setTexts({}); setMode('own'); }}>Kendi Değerlendirmemi Yaz</Button>
+            {ai.data?.available && <Button icon={<Sparkles className="size-4" />} loading={busy === 'gen'} disabled={!writable || !!busy} onClick={() => act('gen', () => p4.generateEvaluation(examId), 'Değerlendirme taslağı hazır.')}>
+              Yapay Zekâdan Taslak İste
+            </Button>}
           </div>
         }
       />
@@ -97,7 +97,7 @@ export function EvaluationPanel({ examId, writable }: { examId: string; writable
         {pending && mode !== 'own' && (
           <div className="rounded-lg border border-gold-300 p-4">
             <p className="text-sm text-muted">
-              Taslak · {pending.provider} / {pending.model} · {pending.generatedAt && formatDateTime(pending.generatedAt)}
+              Yapay zekâ taslağı ({pending.model}{pending.generatedAt && `, ${formatDateTime(pending.generatedAt)}`}). Öğrenci adı ve numarası gönderilmedi.
               {pending.evidence?.testFixture ? <Badge tone="danger" className="ml-2">Test ortamı yanıtı — gerçek model değil</Badge> : null}
             </p>
             {mode === 'edit' ? (

@@ -26,7 +26,7 @@ export const CANCEL_POLICY_LABELS: Record<CancelPolicy, string> = {
 
 export const examLabel = (e: { examType: ExamType; sequence?: number; title?: string }) => {
   const base = REPEATABLE_EXAM_TYPES.includes(e.examType) ? `${EXAM_LABELS[e.examType]} ${e.sequence ?? 1}` : EXAM_LABELS[e.examType];
-  return e.title ? `${base} — ${e.title}` : base;
+  return e.title ? `${base}: ${e.title}` : base;
 };
 
 /**
@@ -65,7 +65,7 @@ export function distributePoints(maxScore: number, questionCount: number): numbe
 export const bookletCodes = (count: number) => Array.from({ length: count }, (_, i) => String.fromCharCode(65 + i));
 
 export const formatScore = (n: number | null | undefined) =>
-  n === null || n === undefined ? '—' : Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, '');
+  n === null || n === undefined ? '—' : Number.isInteger(n) ? String(n) : n.toLocaleString('tr-TR', { maximumFractionDigits: 2 });
 
 export const formatBytes = (bytes: number) =>
   bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;

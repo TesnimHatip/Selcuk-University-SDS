@@ -62,7 +62,7 @@ export const useMyCourses = (f: CourseListFilter, enabled = true) =>
   useQuery({ queryKey: courseKeys.list(f), queryFn: () => courseService.list(f), enabled });
 
 export const useCourseDetail = (id: string) =>
-  useQuery({ queryKey: courseKeys.detail(id), queryFn: () => courseService.get(id), retry: false });
+  useQuery({ queryKey: courseKeys.detail(id), queryFn: () => courseService.get(id), enabled: !!id, retry: false });
 
 export const useCourseAssignments = (id: string) =>
   useQuery({ queryKey: courseKeys.assignments(id), queryFn: () => courseService.assignments(id) });

@@ -149,10 +149,10 @@ export function OutcomeMappingPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: 'Derslerim', to: '/dersler' }, { label: e.course.courseCode, to: `/dersler/${e.course._id}` }, { label: e.label, to: examPath(examId) }, { label: 'Öğrenme Çıktısı Eşleştirme' }]}
-        title="Soru – Öğrenme Çıktısı Eşleştirme"
-        description="Bir sorunun puanı çıktılar arasında paylaştırılır (toplam %100). Sorular A kitapçığı numarasıyla eşlenir."
-        actions={<ButtonLink to={analysisPath(examId)} variant="secondary">Analize Git</ButtonLink>}
+        breadcrumbs={[{ label: 'Derslerim', to: '/dersler' }, { label: e.course.courseCode, to: `/dersler/${e.course._id}` }, { label: e.label, to: examPath(examId) }, { label: 'Çıktı payları' }]}
+        title="Öğrenme Çıktısı Payları"
+        description="Bir soru birden fazla çıktıyı ölçüyorsa puanını aralarında paylaştırın (toplam %100). Soru numaraları A kitapçığına göredir."
+        actions={<ButtonLink to={analysisPath(examId)} variant="secondary">Sonuçlara Git</ButtonLink>}
       />
       {codes.length === 0 ? (
         <Card><EmptyState title="Önce öğrenme çıktılarını tanımlayın" description="Sınavın son adımında öğrenme çıktılarını (Bologna’dan veya elle) ekleyin." action={<ButtonLink to={examPath(examId)} variant="dark">Sınava Dön</ButtonLink>} /></Card>
@@ -161,22 +161,22 @@ export function OutcomeMappingPage() {
           <AiStatusNotice />
           <Card>
             <CardHeader
-              title="Eşleştirmeler"
-              description={`Çıktılar: ${e.learningOutcomes.map((o) => `${o.code} — ${o.description}`).join(' · ')}`}
+              title="Sorular ve paylar"
+              description={<>{e.learningOutcomes.map((o) => <span key={o.code} className="mr-4 inline-block"><strong className="text-ink">{o.code}</strong> {o.description}</span>)}</>}
               actions={
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="secondary" icon={<Sparkles className="size-4" />} loading={busy === 'ai'} disabled={!writable || !ai.data?.available || !!busy} title={ai.data?.available ? undefined : ai.data?.reason} onClick={suggest}>
-                    AI ile Öğrenme Çıktısı Eşleştir
-                  </Button>
+                  {ai.data?.available && <Button variant="secondary" icon={<Sparkles className="size-4" />} loading={busy === 'ai'} disabled={!writable || !!busy} onClick={suggest}>
+                    Yapay Zekâdan Öneri Al
+                  </Button>}
                   <Button icon={<Save className="size-4" />} loading={busy === 'save'} disabled={!writable || Object.keys(problems).length > 0 || !!busy} onClick={save}>Kaydet</Button>
                 </div>
               }
             />
             <CardBody className="space-y-3">
-              <NumberField containerClassName="max-w-xs" label="Bu sınav için başarı eşiği (%)" hint="Boş bırakılırsa kurum varsayılanı kullanılır." rules={{ label: 'Eşik', min: 0, max: 100 }} value={threshold} onTextChange={setThreshold} disabled={!writable} />
+              <NumberField containerClassName="max-w-xs" label="Bu sınav için başarı eşiği (%)" hint="Boş bırakılırsa genel ayar kullanılır." rules={{ label: 'Eşik', min: 0, max: 100 }} value={threshold} onTextChange={setThreshold} disabled={!writable} />
               <div className="overflow-x-auto">
                 <Table>
-                  <THead><TR><TH>Soru</TH><TH>Bağlantılar (çıktı · ilişki · pay %)</TH></TR></THead>
+                  <THead><TR><TH>Soru</TH><TH>Ölçtüğü çıktılar ve payları</TH></TR></THead>
                   <TBody>
                     {Array.from({ length: total }, (_, i) => i + 1).map((q) => {
                       const links = map[q] ?? [];

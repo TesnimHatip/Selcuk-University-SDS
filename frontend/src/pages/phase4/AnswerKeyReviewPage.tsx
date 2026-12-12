@@ -243,7 +243,7 @@ export function AnswerKeyReviewPage() {
                         })}
                       </div>
                     )}
-                    {orig.notes.map((n) => <p key={n} className="mt-2 text-xs text-gold-700">{n}</p>)}
+                    {orig.notes.filter((n) => orig.status !== 'OKUNDU' || !n.includes('şıktan alındı')).map((n) => <p key={n} className="mt-2 text-xs text-gold-700">{n}</p>)}
                   </div>
                 );
               })}

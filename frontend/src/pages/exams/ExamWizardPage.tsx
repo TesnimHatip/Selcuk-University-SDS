@@ -127,7 +127,7 @@ export function ExamWizardPage() {
         </div>
       )}
 
-      <Card className="mb-6 bg-page/60 px-3 py-3">
+      <Card className="mb-6 px-2 py-3">
         <Stepper
           labels={[...labels, ANALYSIS_STEP_LABEL]}
           current={current}

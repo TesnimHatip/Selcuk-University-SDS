@@ -12,57 +12,40 @@ interface StepperProps {
   onSelect: (step: number) => void;
 }
 
-/** Horizontal stepper: completed = green, current = gold, future = gray. */
+/** Steps of an exam: completed = green, current = gold, future = grey. Labels stand under the circles. */
 export function Stepper({ labels, current, completed, maxReachable, onSelect }: StepperProps) {
   return (
-    <nav aria-label="Sınav adımları" className="overflow-x-auto pb-1">
-      <ol className="flex min-w-max items-center gap-0 sm:min-w-0">
+    <nav aria-label="Sınav adımları">
+      <ol className="isolate flex">
         {labels.map((label, i) => {
           const step = i + 1;
           const isCurrent = step === current;
           const isDone = step <= completed && !isCurrent;
           const reachable = step <= maxReachable;
           return (
-            <li key={label} className="flex flex-1 items-center">
+            <li key={label} className="relative flex min-w-0 flex-1 justify-center">
+              {step > 1 && <span aria-hidden className={cn('absolute top-[1.375rem] right-1/2 left-[-50%] h-0.5', step - 1 <= completed ? 'bg-success' : 'bg-line')} />}
               <button
                 type="button"
                 disabled={!reachable}
                 onClick={() => onSelect(step)}
                 aria-current={isCurrent ? 'step' : undefined}
-                className={cn(
-                  'group flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors',
-                  reachable && !isCurrent && 'hover:bg-white',
-                  !reachable && 'cursor-not-allowed',
-                )}
+                aria-label={`${step}. adım: ${label}${isDone ? ' (tamamlandı)' : ''}`}
+                className={cn('relative z-10 flex flex-col items-center gap-1 rounded-lg px-1 py-1', !reachable && 'cursor-not-allowed')}
               >
                 <span
                   className={cn(
-                    'flex size-9 shrink-0 items-center justify-center rounded-full border-2 text-sm font-semibold',
-                    isCurrent && 'border-gold-500 bg-gold-500 text-ink shadow-card',
+                    'flex size-9 shrink-0 items-center justify-center rounded-full border-2 text-sm font-semibold ring-4 ring-white',
+                    isCurrent && 'border-gold-500 bg-gold-500 text-ink',
                     isDone && 'border-success bg-success text-white',
-                    !isCurrent && !isDone && 'border-line-strong bg-white text-subtle',
+                    !isCurrent && !isDone && 'border-line-strong bg-white text-muted',
                   )}
                 >
                   {isDone ? <Check className="size-4" /> : step}
                 </span>
-                <span
-                  className={cn(
-                    'text-sm font-medium whitespace-nowrap',
-                    // On narrower screens only the current step shows its label.
-                    !isCurrent && 'hidden xl:inline',
-                    isCurrent ? 'text-ink' : isDone ? 'text-success' : 'text-subtle',
-                  )}
-                >
-                  <span className="hidden sm:inline">{step}. </span>
-                  {label}
-                </span>
+                {/* On phones only the current step shows its label (the page title repeats it). */}
+                <span className={cn('hidden text-center text-xs leading-tight font-medium sm:block', isCurrent ? 'text-ink' : isDone ? 'text-success' : 'text-muted')}>{label}</span>
               </button>
-              {step < labels.length && (
-                <span
-                  aria-hidden
-                  className={cn('mx-2 h-0.5 min-w-6 flex-1 rounded-full', step <= completed ? 'bg-success' : 'bg-line')}
-                />
-              )}
             </li>
           );
         })}

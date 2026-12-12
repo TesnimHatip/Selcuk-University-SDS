@@ -11,6 +11,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/ui/States
 import { useToast } from '../../context/ToastContext';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { getErrorMessage } from '../../lib/api';
+import { examLabel } from '../../lib/exams';
 import { formatDecimalInput, numberError, parseDecimal } from '../../lib/number';
 import { courseService } from '../../services/courseService';
 import { p4 } from '../../services/phase4Service';
@@ -55,6 +56,8 @@ export function QuestionBankPage() {
   };
   const pointsError = numberError(form.points, { label: 'Puan', required: true, gt: 0, max: 1000 });
   const formInvalid = (!editing && !form.courseId) || form.text.trim().length < 3 || !!pointsError || (form.type === 'COKTAN_SECMELI' && form.answer.length === 0);
+  const [importOpen, setImportOpen] = useState(false);
+  const [removing, setRemoving] = useState<BankItem | null>(null);
   const close = () => {
     setOpen(false);
     setEditing(null);
@@ -98,8 +101,8 @@ export function QuestionBankPage() {
     <>
       <PageHeader
         title="Soru Bankası"
-        description="Tekrar kullanılabilir sorular ve kullanım istatistikleri."
-        actions={<Button icon={<Plus className="size-4" />} onClick={() => setOpen(true)}>Soru Ekle</Button>}
+        description="Yeniden kullanacağınız sorular ve önceki sınavlardaki başarıları."
+        actions={<><Button variant="secondary" onClick={() => setImportOpen(true)}>Sınavdan Aktar</Button><Button icon={<Plus className="size-4" />} onClick={() => setOpen(true)}>Soru Ekle</Button></>}
       />
       <Card>
         <CardBody className="flex flex-wrap items-end gap-3">
@@ -110,27 +113,11 @@ export function QuestionBankPage() {
             <option value="ACIK_UCLU">Açık uçlu</option>
           </SelectField>
         </CardBody>
-        <CardBody className="flex flex-wrap items-end gap-3 border-t border-line">
-          <p className="w-full text-sm font-medium text-ink">Sınavdan aktar (onaylı soru metinleri)</p>
-          <SelectField containerClassName="w-72" label="Ders" value={fromExam.courseId} onChange={(e) => setFromExam({ ...fromExam, courseId: e.target.value, examId: '' })}>
-            <option value="">Seçin</option>
-            {courses.data?.map((c) => <option key={c._id} value={c._id}>{c.courseCode} — {c.courseName}</option>)}
-          </SelectField>
-          <SelectField containerClassName="w-56" label="Sınav" value={fromExam.examId} onChange={(e) => setFromExam({ ...fromExam, examId: e.target.value })} disabled={!fromExam.courseId}>
-            <option value="">Seçin</option>
-            {exams.data?.exams.map((x) => <option key={x._id} value={x._id}>{x.examType}{x.sequence > 1 ? ` ${x.sequence}` : ''}</option>)}
-          </SelectField>
-          <TextField containerClassName="w-40" label="Sorular" placeholder="1,2,5" value={fromExam.questions} onChange={(e) => setFromExam({ ...fromExam, questions: e.target.value })} />
-          <SelectField containerClassName="w-56" label="Görünürlük" value={fromExam.visibility} onChange={(e) => setFromExam({ ...fromExam, visibility: e.target.value })}>
-            {Object.entries(VIS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </SelectField>
-          <Button variant="secondary" loading={busy === 'from'} disabled={!fromExam.examId || !fromExam.questions} onClick={() => run('from', () => p4.bankFromExam(fromExam.examId, fromExam.questions.split(',').map((s) => Number(s.trim())).filter((n) => n > 0), fromExam.visibility), 'Sorular aktarıldı.')}>Aktar</Button>
-        </CardBody>
       </Card>
       <div className="mt-4 space-y-3">
         {items.isLoading && <LoadingState />}
         {!!items.error && <Card><ErrorState error={items.error} /></Card>}
-        {items.data?.length === 0 && <Card><EmptyState title="Soru yok" /></Card>}
+        {items.data?.length === 0 && <Card><EmptyState title="Henüz soru yok" description="Tek tek soru ekleyebilir veya metni onaylanmış soruları bir sınavdan aktarabilirsiniz." /></Card>}
         {items.data?.map((i) => (
           <Card key={i._id}>
             <CardHeader
@@ -141,7 +128,7 @@ export function QuestionBankPage() {
                   <Button size="sm" variant="secondary" onClick={() => setUse({ item: i, courseId: '', examId: '', question: '' })}>Sınavda Kullan</Button>
                   <Button size="sm" variant="ghost" icon={<RefreshCw className="size-4" />} loading={busy === `r${i._id}`} onClick={() => run(`r${i._id}`, () => p4.bankRefresh(i._id), 'İstatistikler güncellendi.')}>İstatistik</Button>
                   {i.editable && <Button size="sm" variant="ghost" onClick={() => startEdit(i)}>Düzenle</Button>}
-                  {i.editable && <Button size="sm" variant="ghost" aria-label="Sil" icon={<Trash2 className="size-4" />} loading={busy === `d${i._id}`} onClick={() => run(`d${i._id}`, () => p4.bankDelete(i._id), 'Soru silindi.')} />}
+                  {i.editable && <Button size="sm" variant="ghost" aria-label="Sil" icon={<Trash2 className="size-4" />} onClick={() => setRemoving(i)} />}
                 </div>
               }
             />
@@ -149,13 +136,46 @@ export function QuestionBankPage() {
               <p className="whitespace-pre-wrap text-ink">{i.text}</p>
               {i.options.length > 0 && <ul className="mt-2 grid gap-1 sm:grid-cols-2">{i.options.map((o) => <li key={o.label} className={i.answer.includes(o.label) ? 'font-semibold text-success' : ''}>{o.label}) {o.text}</li>)}</ul>}
               <p className="mt-2 text-xs text-muted">
-                Puan {fmtCell(i.points)} · Ort. doğru {fmtPct(i.summary.correctPct)} · güçlük {fmtCell(i.summary.difficulty)} · ayırt edicilik {fmtCell(i.summary.discrimination)}
-                {i.summary.measured === 0 && ' · güvenilir istatistik yok (tamamlanmış sınavda kullanılmadı)'}
+                {fmtCell(i.points)} puan. {i.summary.measured === 0 ? 'Tamamlanmış bir sınavda henüz kullanılmadı.' : <>Doğru oranı {fmtPct(i.summary.correctPct)}, güçlük {fmtCell(i.summary.difficulty)}, ayırt edicilik {fmtCell(i.summary.discrimination)}.</>}
               </p>
             </CardBody>
           </Card>
         ))}
       </div>
+      <Dialog
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        title="Sınavdan soru aktar"
+        description="Metni onaylanmış sorular aktarılabilir."
+        busy={busy === 'from'}
+        footer={<><Button variant="secondary" onClick={() => setImportOpen(false)}>Vazgeç</Button><Button loading={busy === 'from'} disabled={!fromExam.examId || !fromExam.questions.trim()} onClick={async () => { if (await run('from', () => p4.bankFromExam(fromExam.examId, fromExam.questions.split(',').map((s) => Number(s.trim())).filter((n) => n > 0), fromExam.visibility), 'Sorular aktarıldı.')) setImportOpen(false); }}>Aktar</Button></>}
+      >
+        <div className="grid gap-4">
+          <SelectField label="Ders" value={fromExam.courseId} onChange={(e) => setFromExam({ ...fromExam, courseId: e.target.value, examId: '' })}>
+            <option value="">Seçin</option>
+            {courses.data?.map((c) => <option key={c._id} value={c._id}>{c.courseCode} {c.courseName}</option>)}
+          </SelectField>
+          <SelectField label="Sınav" value={fromExam.examId} onChange={(e) => setFromExam({ ...fromExam, examId: e.target.value })} disabled={!fromExam.courseId}>
+            <option value="">Seçin</option>
+            {exams.data?.exams.map((x) => <option key={x._id} value={x._id}>{examLabel(x)}</option>)}
+          </SelectField>
+          <TextField label="Soru numaraları" hint="Virgülle ayırın, örneğin 1,2,5" value={fromExam.questions} onChange={(e) => setFromExam({ ...fromExam, questions: e.target.value })} />
+          <SelectField label="Görünürlük" value={fromExam.visibility} onChange={(e) => setFromExam({ ...fromExam, visibility: e.target.value })}>
+            {Object.entries(VIS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </SelectField>
+        </div>
+      </Dialog>
+      <Dialog
+        open={!!removing}
+        onClose={() => setRemoving(null)}
+        size="sm"
+        title="Soruyu sil"
+        busy={!!removing && busy === `d${removing._id}`}
+        footer={<><Button variant="secondary" onClick={() => setRemoving(null)}>Vazgeç</Button><Button variant="danger" loading={!!removing && busy === `d${removing._id}`} onClick={async () => { if (removing && (await run(`d${removing._id}`, () => p4.bankDelete(removing._id), 'Soru silindi.'))) setRemoving(null); }}>Sil</Button></>}
+      >
+        <p className="text-sm text-ink-700">Soru bankadan kaldırılır. Kullanıldığı sınavlar değişmez.</p>
+        {removing && <p className="mt-3 line-clamp-3 rounded-lg bg-page p-3 text-sm text-ink">{removing.text}</p>}
+      </Dialog>
       <Dialog
         open={!!use}
         onClose={() => setUse(null)}
@@ -168,11 +188,11 @@ export function QuestionBankPage() {
           <div className="grid gap-3">
             <SelectField label="Ders" value={use.courseId} onChange={(e) => setUse({ ...use, courseId: e.target.value, examId: '' })}>
               <option value="">Seçin</option>
-              {courses.data?.map((c) => <option key={c._id} value={c._id}>{c.courseCode} — {c.courseName}</option>)}
+              {courses.data?.map((c) => <option key={c._id} value={c._id}>{c.courseCode} {c.courseName}</option>)}
             </SelectField>
             <SelectField label="Sınav" value={use.examId} onChange={(e) => setUse({ ...use, examId: e.target.value })} disabled={!use.courseId}>
               <option value="">Seçin</option>
-              {useExams.data?.exams.map((x) => <option key={x._id} value={x._id}>{x.examType}{x.sequence > 1 ? ` ${x.sequence}` : ''}{x.title ? ` — ${x.title}` : ''}</option>)}
+              {useExams.data?.exams.map((x) => <option key={x._id} value={x._id}>{examLabel(x)}</option>)}
             </SelectField>
             <NumberField label="Sınavdaki soru numarası" rules={{ label: 'Soru numarası', required: true, integer: true, min: 1, max: 200 }} value={use.question} onTextChange={(question) => setUse({ ...use, question })} />
           </div>
@@ -185,7 +205,7 @@ export function QuestionBankPage() {
           ) : (
             <SelectField label="Ders" required value={form.courseId} onChange={(e) => setForm({ ...form, courseId: e.target.value })}>
               <option value="">Seçin</option>
-              {courses.data?.map((c) => <option key={c._id} value={c._id}>{c.courseCode} — {c.courseName}</option>)}
+              {courses.data?.map((c) => <option key={c._id} value={c._id}>{c.courseCode} {c.courseName}</option>)}
             </SelectField>
           )}
           <SelectField label="Tür" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as BankItem['type'] })}>

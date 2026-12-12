@@ -112,7 +112,7 @@ function ScanReview({ examId, scan, onDone, writable, questionCount }: { examId:
   );
 }
 
-/** /sinavlar/:examId/optik-tara — "AI ile Optik Tara" + "Optik Okuma Kontrolü". */
+/** /sinavlar/:examId/optik-tara — scanned optical forms and their review. */
 export function OmrPage() {
   const { examId = '' } = useParams();
   const toast = useToast();
@@ -181,9 +181,9 @@ export function OmrPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: 'Derslerim', to: '/dersler' }, { label: e.course.courseCode, to: `/dersler/${e.course._id}` }, { label: e.label, to: examPath(examId) }, { label: 'AI ile Optik Tara' }]}
-        title="AI ile Optik Tara"
-        description="JPG, PNG veya görüntü PDF optik formlar işaret tanıma ile okunur. Belirsiz okumalar onayınızı bekler."
+        breadcrumbs={[{ label: 'Derslerim', to: '/dersler' }, { label: e.course.courseCode, to: `/dersler/${e.course._id}` }, { label: e.label, to: examPath(examId) }, { label: 'Form görüntüleri' }]}
+        title="Form Görüntülerinden Okuma"
+        description="Taranmış formlardaki işaretler okunur; emin olunamayan işaretleri siz seçersiniz."
         actions={<ButtonLink to={examPath(examId, 1)} variant="secondary">Sınava Dön</ButtonLink>}
       />
       <div className="space-y-4">
@@ -191,7 +191,7 @@ export function OmrPage() {
           <CardBody className="flex flex-wrap items-center gap-3">
             <Button variant="secondary" icon={<Download className="size-4" />} onClick={() => p4.omrForm(examId, 'pdf').catch((err) => toast.error('İndirilemedi.', getErrorMessage(err)))}>Boş Optik Form (PDF)</Button>
             <Button variant="ghost" icon={<Download className="size-4" />} onClick={() => p4.omrForm(examId, 'png').catch((err) => toast.error('İndirilemedi.', getErrorMessage(err)))}>PNG</Button>
-            <p className="text-sm text-muted">Yalnızca bu sistemin optik formu okunabilir (köşe hizalama işaretleri gereklidir).</p>
+            <p className="text-sm text-muted">Yalnızca köşe işaretleri olan bu form okunabilir.</p>
             <div className="ml-auto">
               <input ref={input} type="file" multiple accept=".jpg,.jpeg,.png,.pdf" className="hidden" onChange={(ev) => upload(ev.target.files)} />
               <Button icon={<UploadCloud className="size-4" />} loading={busy === 'upload'} disabled={!writable || !!busy} onClick={() => input.current?.click()}>
@@ -209,7 +209,7 @@ export function OmrPage() {
           <CardHeader
             title={`Okunan formlar (${list.length})`}
             description={toReview ? `${toReview} form kontrol bekliyor.` : pendingImport.length ? 'Tüm formlar kontrol edildi; sınava aktarabilirsiniz.' : undefined}
-            actions={<Button variant="success" loading={busy === 'import'} disabled={!writable || !pendingImport.length || toReview > 0 || !!busy} onClick={() => doImport(false)}>Sınava Aktar ({pendingImport.length})</Button>}
+            actions={<Button loading={busy === 'import'} disabled={!writable || !pendingImport.length || toReview > 0 || !!busy} onClick={() => doImport(false)}>Sınava Aktar ({pendingImport.length})</Button>}
           />
           {list.length === 0 ? (
             <EmptyState icon={<FileImage className="size-6" />} title="Henüz form yüklenmedi" />

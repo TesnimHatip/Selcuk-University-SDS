@@ -255,12 +255,12 @@ async function seed() {
 
   // Optical templates: the Phase 2 layout and the Teknoloji Fakültesi sample form (25 questions, key lines 000000000).
   await OpticalTemplate.create({
-    name: 'Varsayılan şablon', description: 'Faz 2 örnek dosyalarının düzeni (100 soruya kadar).', isDefault: true, currentVersion: 1, createdBy: admin._id,
+    name: 'Varsayılan şablon', description: '100 soruya kadar çoktan seçmeli sınavlar için.', isDefault: true, currentVersion: 1, createdBy: admin._id,
     versions: [{ version: 1, encoding: 'windows-1254', fields: DEFAULT_OPTICAL_FORM.fields, answerKeyRule: { enabled: false, studentNumberPattern: '^0+$' }, createdBy: admin._id, createdAt: now }],
   });
   await OpticalTemplate.create({
     name: 'Teknoloji Fakültesi optik formu (25 soru)',
-    description: 'Hocanın örnek optik çıktısındaki düzen. 19. sütundaki kodun anlamı belgede tanımlı değildir; yalnızca okunur.',
+    description: 'Fakültenin 25 soruluk formu. 19. sütundaki kod yalnızca okunur.',
     currentVersion: 1,
     createdBy: admin._id,
     versions: [{

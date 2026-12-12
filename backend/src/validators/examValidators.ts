@@ -89,6 +89,7 @@ export const canonicalMapSchema = z.object({
     )
     .max(MAX_BOOKLETS),
   deriveKeys: z.boolean().optional(),
+  bookletCount: z.number({ error: 'Kitapçık sayısı sayısal olmalıdır.' }).int().min(2, 'Eşleme için en az 2 kitapçık gerekir.').max(MAX_BOOKLETS, `Kitapçık sayısı en fazla ${MAX_BOOKLETS} olabilir.`).optional(),
   reason: z.string().trim().min(3).max(300).optional(),
 });
 

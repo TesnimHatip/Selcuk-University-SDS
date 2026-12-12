@@ -1,13 +1,11 @@
 import { FileKey2, Image as ImageIcon, ScanLine } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Badge } from '../../../components/ui/Badge';
 import { ButtonLink } from '../../../components/ui/Button';
 import { Card, CardBody, CardHeader } from '../../../components/ui/Card';
 import { SelectField } from '../../../components/ui/FormControls';
 import { TBody, TD, TH, THead, TR, Table } from '../../../components/ui/Table';
 import { useToast } from '../../../context/ToastContext';
 import { getErrorMessage } from '../../../lib/api';
-import { cn } from '../../../lib/cn';
 import { examService, useExamCache, useOpticalTemplateOptions } from '../../../services/examService';
 import { QuestionFileCard } from '../components/QuestionFileCard';
 import { FileUploadCard } from '../components/FileUploadCard';
@@ -44,19 +42,10 @@ export function UploadStep({ exam, onBack, onNext }: StepProps) {
 
   return (
     <>
-      {/* Optical source: the TXT file, or form images read on the "AI ile Optik Tara" page; both feed the same matching/grading. */}
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="inline-flex rounded-lg border border-line bg-white p-1">
-          <span className={cn('flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium', exam.opticalSource !== 'AI_SCAN' ? 'bg-ink text-white' : 'text-ink-700')}>
-            <ScanLine className="size-4" /> Optik okuyucu dosyası
-          </span>
-          <span className={cn('flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium', exam.opticalSource === 'AI_SCAN' ? 'bg-ink text-white' : 'text-ink-700')}>
-            <ImageIcon className="size-4" /> Form görüntüleri {exam.opticalSource === 'AI_SCAN' && <Badge tone="gold">Kullanılıyor</Badge>}
-          </span>
-        </div>
-        <ButtonLink to={`/sinavlar/${exam._id}/optik-tara`} variant="secondary" size="sm" icon={<ImageIcon className="size-4" />}>
-          Form Fotoğrafı veya Taraması Kullan
-        </ButtonLink>
+      {/* Optical source: the reader file, or form images read on their own page; both feed the same matching/grading. */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white px-5 py-3 text-sm text-ink-700">
+        <p className="flex items-center gap-2">{exam.opticalSource === 'AI_SCAN' ? <><ImageIcon className="size-4 text-gold-700" /> Bu sınavda form görüntüleri kullanılıyor.</> : <><ScanLine className="size-4 text-gold-700" /> Optik okuyucunuz yoksa taranmış formları da kullanabilirsiniz.</>}</p>
+        <ButtonLink to={`/sinavlar/${exam._id}/optik-tara`} variant="secondary" size="sm" icon={<ImageIcon className="size-4" />}>Form Görüntüleri</ButtonLink>
       </div>
 
       <Card className="mb-5">

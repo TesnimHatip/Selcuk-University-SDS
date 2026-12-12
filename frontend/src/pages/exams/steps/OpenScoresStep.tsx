@@ -108,7 +108,7 @@ export function OpenScoresStep({ exam, onBack, onNext }: StepProps) {
       <Card>
         <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center">
           <TextField aria-label="Öğrenci ara" placeholder="Öğrenci no veya ad ile ara" icon={<Search className="size-4" />} value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="sm:max-w-sm sm:flex-1" />
-          <ButtonLink size="sm" variant="secondary" to={`/sinavlar/${exam._id}/acik-uclu-puanlama`}>Rubrik ve AI Puan Önerisi</ButtonLink>
+          <ButtonLink size="sm" variant="secondary" to={`/sinavlar/${exam._id}/acik-uclu-puanlama`}>Puanlama Anahtarı ve Cevaplar</ButtonLink>
           <p className="text-sm text-muted sm:ml-auto">
             {stats.missing > 0 ? `${stats.missing} puan girilmedi` : 'Tüm puanlar girildi'}
             {stats.invalid > 0 && <span className="text-danger"> · {stats.invalid} geçersiz puan</span>}

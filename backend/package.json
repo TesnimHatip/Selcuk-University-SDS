@@ -12,6 +12,8 @@
     "seed": "tsx src/scripts/seed.ts",
     "setup:production": "tsx src/scripts/setupProduction.ts",
     "test:professor": "tsx scripts/professor-test.ts",
+    "scenario": "tsx scripts/example-scenario.ts",
+    "scenario:files": "tsx scripts/example-scenario.ts --files-only",
     "test:smoke": "node scripts/smoke-test.mjs",
     "samples": "tsx src/scripts/generateSamples.ts",
     "test:exams": "tsx scripts/exam-workflow-test.ts",

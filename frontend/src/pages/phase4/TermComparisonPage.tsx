@@ -7,7 +7,9 @@ import { Card, CardBody, CardHeader } from '../../components/ui/Card';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/States';
 import { Table, TBody, TD, TH, THead, TR } from '../../components/ui/Table';
+import { EXAM_LABELS } from '../../lib/exams';
 import { p4 } from '../../services/phase4Service';
+import type { ExamType } from '../../types';
 import { fmtCell, fmtPct } from './common';
 
 const STATUS: Record<string, string> = { PLANLANDI: 'Planlandı', UYGULANIYOR: 'Uygulanıyor', TAMAMLANDI: 'Tamamlandı', IPTAL: 'İptal' };
@@ -43,7 +45,7 @@ export function TermComparisonPage() {
                   <TD className="tabular-nums">{fmtCell(r.mean)}</TD>
                   <TD className="tabular-nums">{fmtPct(r.passingRate)}</TD>
                   <TD className="text-xs">{r.examMeans.map((e) => `${e.exam}: ${fmtCell(e.meanPct)}`).join(' · ') || '—'}</TD>
-                  <TD className="text-xs">{r.policy.components.map((c) => `${c.examType} %${c.weight}`).join(', ')} · geçme {r.policy.passingScore}</TD>
+                  <TD className="text-xs">{r.policy.components.map((c) => `${EXAM_LABELS[c.examType as ExamType] ?? c.examType} %${fmtCell(c.weight)}`).join(', ')}. Geçme notu {r.policy.passingScore}.</TD>
                   <TD className="text-xs text-gold-700">{r.notes.join(' ')}</TD>
                 </TR>
               ))}
@@ -56,12 +58,12 @@ export function TermComparisonPage() {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chart}>
                   <CartesianGrid vertical={false} stroke="#E5E7EB" />
-                  <XAxis dataKey="term" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 12 }} />
+                  <XAxis dataKey="term" tick={{ fontSize: 12, fill: '#6B7280' }} tickLine={false} axisLine={{ stroke: '#E5E7EB' }} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: '#6B7280' }} tickLine={false} axisLine={false} />
                   <Tooltip />
-                  <Legend />
-                  <Bar dataKey="Ortalama" fill="#1F2937" />
-                  <Bar dataKey="Geçme oranı" fill="#F5C400" />
+                  <Legend formatter={(v) => <span className="text-sm text-ink-700">{v}</span>} />
+                  <Bar dataKey="Ortalama" fill="#1B1C20" radius={[4, 4, 0, 0]} maxBarSize={48} isAnimationActive={false} />
+                  <Bar dataKey="Geçme oranı" fill="#F5C400" radius={[4, 4, 0, 0]} maxBarSize={48} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

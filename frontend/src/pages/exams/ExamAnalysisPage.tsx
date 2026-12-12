@@ -39,7 +39,7 @@ function Chart({ data, x, label }: { data: { [k: string]: string | number }[]; x
           <XAxis dataKey={x} tick={{ fontSize: 12, fill: '#6B7280' }} tickLine={false} axisLine={{ stroke: '#E5E7EB' }} />
           <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#6B7280' }} tickLine={false} axisLine={false} />
           <Tooltip cursor={{ fill: 'rgba(245,196,0,0.08)' }} formatter={(v) => [`${v} öğrenci`, 'Öğrenci']} />
-          <Bar dataKey="count" fill="#F5C400" radius={[4, 4, 0, 0]} />
+          <Bar dataKey="count" fill="#F5C400" radius={[4, 4, 0, 0]} isAnimationActive={false} maxBarSize={56} />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -61,7 +61,7 @@ function ClassTab({ a }: { a: AdvancedAnalysis }) {
   ];
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {stats.map(([k, v]) => (
           <Card key={k} className="p-4"><p className="text-xs text-muted">{k}</p><p className="mt-1 text-2xl font-semibold text-ink tabular-nums">{v}</p></Card>
         ))}
@@ -195,17 +195,17 @@ function StudentTab({ a }: { a: AdvancedAnalysis }) {
   const [sel, setSel] = useState<string | null>(null);
   const s = a.students.find((x) => x.studentId === sel);
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
-      <Card>
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <Card className="min-w-0">
         <CardHeader title="Öğrenciler" />
-        <div className="max-h-[70vh] overflow-auto">
-          <Table>
+        <div className="relative max-h-[70vh] overflow-auto">
+          <Table className="min-w-0">
             <THead><TR><TH>Numara</TH><TH>Ad Soyad</TH><TH>Kitapçık</TH><TH>Puan</TH></TR></THead>
             <TBody>
               {a.students.map((x) => (
                 <TR key={x.studentId} onClick={() => setSel(x.studentId)} className={`cursor-pointer ${sel === x.studentId ? 'bg-gold-50' : ''}`}>
                   <TD className="tabular-nums">{x.studentNumber}</TD>
-                  <TD>{x.fullName}</TD>
+                  <TD><button type="button" aria-pressed={sel === x.studentId} className="text-left font-medium text-ink underline-offset-2 hover:underline">{x.fullName}</button></TD>
                   <TD>{x.bookletType ?? '—'}</TD>
                   <TD className="tabular-nums">{x.attended ? fmtCell(x.finalScore) : <span className="text-xs text-muted">{x.attendanceLabel ?? 'Girmedi'}</span>}</TD>
                 </TR>

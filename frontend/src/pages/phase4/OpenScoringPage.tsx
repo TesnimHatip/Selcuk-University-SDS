@@ -74,8 +74,8 @@ export function OpenScoringPage() {
     <>
       <PageHeader
         breadcrumbs={[{ label: 'Derslerim', to: '/dersler' }, { label: e.course.courseCode, to: `/dersler/${e.course._id}` }, { label: e.label, to: examPath(examId) }, { label: 'Açık Uçlu Puanlama' }]}
-        title="Açık Uçlu Puanlama ve AI Puan Önerisi"
-        description="Yapay zekâ önerileri siz kabul edene kadar nota yansımaz."
+        title="Açık Uçlu Cevaplar"
+        description="Puanlama anahtarını ve öğrenci cevaplarını saklayın. Yapay zekâ önerileri siz kabul edene kadar nota yansımaz."
         actions={<ButtonLink to={examPath(examId)} variant="secondary">Sınava Dön</ButtonLink>}
       />
       {oq.length === 0 ? (
@@ -90,7 +90,7 @@ export function OpenScoringPage() {
               </SelectField>
               <div className="grid gap-3">
                 <TextAreaField label="Soru metni" rows={2} value={qText} onChange={(ev) => setQText(ev.target.value)} disabled={!writable} />
-                <TextAreaField label="Puanlama anahtarı (rubrik)" hint="Kaydettiğinizde onaylanmış sayılır ve yapay zekâ önerileri bu anahtara göre hazırlanır." rows={4} value={rubric} onChange={(ev) => setRubric(ev.target.value)} disabled={!writable} />
+                <TextAreaField label="Puanlama anahtarı (rubrik)" hint="Kaydettiğinizde onaylanmış sayılır." rows={4} value={rubric} onChange={(ev) => setRubric(ev.target.value)} disabled={!writable} />
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   {current?.rubricApproved ? <Badge tone="success">Rubrik onaylı</Badge> : <Badge tone="gold">Rubrik yok</Badge>}
                   <Button variant="secondary" icon={<Save className="size-4" />} loading={busy === 'rubric'} disabled={!writable || rubric.trim().length < 10} onClick={() => run('rubric', async () => { const r = await p4.saveRubric(examId, question!, rubric, qText); qc.setQueryData(examKeys.detail(examId), r.exam); }, 'Puanlama anahtarı kaydedildi.')}>Rubriği Kaydet</Button>
@@ -101,19 +101,19 @@ export function OpenScoringPage() {
           <Card>
             <CardHeader
               title="Öğrenci cevapları"
-              description="Cevap metinlerini (ör. taranmış kâğıttan aktarılmış) girin. Yapay zekâya ad ve numara gönderilmez."
+              description="Cevap metinlerini buraya yapıştırın. Puanlar sınavın puan adımında girilir."
               actions={
                 <div className="flex flex-wrap gap-2">
                   <Button variant="secondary" icon={<Save className="size-4" />} loading={busy === 'answers'} disabled={!writable} onClick={() => run('answers', () => p4.saveAnswers(examId, question!, Object.entries(drafts).map(([studentId, text]) => ({ studentId, text }))), 'Cevaplar kaydedildi.')}>Cevapları Kaydet</Button>
-                  <Button icon={<Sparkles className="size-4" />} loading={busy === 'ai'} disabled={!writable || !ai.data?.available || !ai.data.studentAnswerProcessingAllowed || !current?.rubricApproved || !data.data?.answers.length} title={!current?.rubricApproved ? 'Önce rubriği kaydedin.' : ai.data?.reason} onClick={() => run('ai', async () => { const r = await p4.suggestScores(examId, question!); toast.success(r.message); })}>
-                    AI Puan Önerisi Al
-                  </Button>
+                  {ai.data?.available && ai.data.studentAnswerProcessingAllowed && <Button icon={<Sparkles className="size-4" />} loading={busy === 'ai'} disabled={!writable || !current?.rubricApproved || !data.data?.answers.length} title={!current?.rubricApproved ? 'Önce rubriği kaydedin.' : ai.data?.reason} onClick={() => run('ai', async () => { const r = await p4.suggestScores(examId, question!); toast.success(r.message); })}>
+                    Yapay Zekâdan Puan Önerisi Al
+                  </Button>}
                 </div>
               }
             />
             <div className="overflow-x-auto">
               <Table>
-                <THead><TR><TH>Öğrenci</TH><TH>Cevap</TH><TH>Mevcut puan</TH><TH>Öneri</TH><TH /></TR></THead>
+                <THead><TR><TH>Öğrenci</TH><TH>Cevap</TH><TH>Mevcut puan</TH><TH>Öneri</TH><TH><span className="sr-only">İşlem</span></TH></TR></THead>
                 <TBody>
                   {students.map((s) => {
                     const p = pendingOf(s._id);

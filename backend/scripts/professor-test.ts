@@ -441,6 +441,46 @@ async function main() {
   r = await call('PUT', `/exams/${exam3}/canonical-map`, ayse.token, { mappings: [{ ...mappings[0], options: ['AABCD', ...PLAN_B.options.slice(1)] }, mappings[1]], deriveKeys: true, reason: 'hatalı' });
   check('option order with a repeated letter refused -> 400', r.status === 400);
 
+  {
+    // Adding a booklet to an exam that has only booklet A: mapping, booklet count and key in one step.
+    const one = (await call('POST', `/courses/${bil301._id}/exams`, ayse.token, { examType: 'PRACTICE', evaluationType: 'MULTIPLE_CHOICE' })).json.data.exam._id as string;
+    await upload(`/exams/${one}/files/class-list`, ayse.token, [{ name: 'liste.xlsx', data: await classListSpreadsheet(students) }]);
+    await upload(`/exams/${one}/files/optical`, ayse.token, [{ name: 'optik.txt', data: opt(sheets.filter((x) => x.booklet !== 'C')) }]);
+    await upload(`/exams/${one}/files/question`, ayse.token, [{ name: 'A.docx', data: await docx(QUESTIONS.map((q) => ({ ...q, mark: 'bold' }))) }]);
+    await call('POST', `/exams/${one}/steps/upload/complete`, ayse.token);
+    r = await call('PUT', `/exams/${one}/canonical-map`, ayse.token, { mappings: [mappings[0]], deriveKeys: true, bookletCount: 2 });
+    check('a booklet cannot be added before booklet A has a key -> 400', r.status === 400, r.json?.message);
+    const ext = (await call('POST', `/exams/${one}/question-extractions`, ayse.token, { useAi: false })).json.data.extraction;
+    await call('POST', `/exams/${one}/question-extractions/${ext._id}/approve`, ayse.token, { items: ext.items.map((i: Json) => ({ question: i.question, text: i.text, format: i.format, options: i.options, answer: i.answer, points: i.points, confirmed: true })) });
+    const s1 = (await upload(`/exams/${one}/booklets/B/suggest-mapping`, ayse.token, [{ name: 'B.docx', data: await docx(bookletQuestions(PLAN_B)) }])).json.data?.suggestion;
+    const m1 = { booklet: 'B', positions: s1.rows.map((x: Json) => x.position), options: s1.rows.map((x: Json) => x.options) };
+    r = await call('PUT', `/exams/${one}/canonical-map`, ayse.token, { mappings: [{ ...m1, options: null }], bookletCount: 2 });
+    check('adding a booklet without its option order is refused -> 400', r.status === 400, r.json?.message);
+    r = await call('PUT', `/exams/${one}/canonical-map`, ayse.token, { mappings: [m1], deriveKeys: true, bookletCount: 2 });
+    const added = r.json.data?.exam;
+    eq('booklet B added from its document: count, mapping and key saved together', [r.status, added?.bookletCount, added?.booklets[1].answerKey.map((k: Json) => k.accepted.join(''))], [200, 2, bookletQuestions(PLAN_B).map((q) => L[q.answer])]);
+    const two = (await call('GET', `/exams/${one}`, ayse.token)).json.data.exam;
+    const right = sheets.filter((x) => x.booklet !== 'C').every((x) => two.studentResults.find((y: Json) => y.studentNumber === x.studentNumber).finalScore === x.canonical.filter((c, i) => c === L[QUESTIONS[i].answer]).length * 10);
+    check('scores of both booklets are right after the booklet is added', right);
+    await call('DELETE', `/exams/${one}`, ayse.token);
+    // Options that differ only by an exponent or a mathematical sign.
+    const math: Q[] = [
+      { text: 'Aşağıdakilerden hangisi karesel karmaşıklıktır?', options: ['O(n)', 'O(n²)', 'O(n³)', 'O(2ⁿ)', 'O(1)'], answer: 1 },
+      { text: 'x değişkeni için doğru koşul hangisidir?', options: ['x < 5', 'x > 5', 'x ≤ 5', 'x ≥ 5', 'x = 5'], answer: 2 },
+    ];
+    const me = (await call('POST', `/courses/${bil301._id}/exams`, ayse.token, { examType: 'PRACTICE', evaluationType: 'MULTIPLE_CHOICE' })).json.data.exam._id as string;
+    await upload(`/exams/${me}/files/class-list`, ayse.token, [{ name: 'liste.xlsx', data: await classListSpreadsheet(students) }]);
+    await upload(`/exams/${me}/files/optical`, ayse.token, [{ name: 'optik.txt', data: opt(sheets) }]);
+    await upload(`/exams/${me}/files/question`, ayse.token, [{ name: 'A.docx', data: await docx(math.map((q) => ({ ...q, mark: 'bold' }))) }]);
+    await call('POST', `/exams/${me}/steps/upload/complete`, ayse.token);
+    const mx = (await call('POST', `/exams/${me}/question-extractions`, ayse.token, { useAi: false })).json.data.extraction;
+    await call('POST', `/exams/${me}/question-extractions/${mx._id}/approve`, ayse.token, { items: mx.items.map((i: Json) => ({ question: i.question, text: i.text, format: i.format, options: i.options, answer: i.answer, points: i.points, confirmed: true })) });
+    const turn = (q: Q): Q => ({ ...q, options: [4, 3, 2, 1, 0].map((i) => q.options[i]), answer: 4 - q.answer });
+    const ms = (await upload(`/exams/${me}/booklets/B/suggest-mapping`, ayse.token, [{ name: 'B.docx', data: await docx([turn(math[1]), turn(math[0])]) }])).json.data?.suggestion;
+    eq('options differing only by an exponent or a sign are told apart', ms?.rows.map((x: Json) => [x.position, x.options, x.status]), [[2, 'EDCBA', 'KESIN'], [1, 'EDCBA', 'KESIN']]);
+    await call('DELETE', `/exams/${me}`, ayse.token);
+  }
+
   console.log('# unknown booklet stays unresolved until a person decides');
   let m = (await call('GET', `/exams/${exam3}/matching`, ayse.token)).json.data;
   const unknown = m.students.find((s: Json) => s.studentNumber === sheets[27].studentNumber);

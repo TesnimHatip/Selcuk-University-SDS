@@ -13,7 +13,7 @@ export function BrandLogo({ size = 40, className, inverted }: { size?: number; c
   if (failed) {
     return (
       <div
-        aria-label="Selçuk Üniversitesi logosu"
+        aria-label="Selçuk Üniversitesi"
         role="img"
         style={{ width: size, height: size, fontSize: size * 0.34 }}
         className={cn(
@@ -48,8 +48,8 @@ export function BrandTitle({ inverted, compact }: { inverted?: boolean; compact?
       </div>
       <div
         className={cn(
-          'truncate font-semibold',
-          compact ? 'text-sm' : 'text-base',
+          'font-semibold',
+          compact ? 'text-sm leading-snug' : 'text-base',
           inverted ? 'text-white' : 'text-ink',
         )}
       >

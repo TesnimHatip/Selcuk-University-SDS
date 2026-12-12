@@ -30,10 +30,12 @@ const validOrder = (o: string) => o.length >= 2 && o.length <= 5 && new Set(o).s
  * may come from the booklet's own document, from generation or by hand; it is saved only when the
  * instructor confirms it. With the option order known, the booklet's key follows from booklet A.
  */
-export function CanonicalMapPanel({ exam, onSaved }: { exam: Exam; onSaved: (exam: Exam) => void }) {
+export function CanonicalMapPanel({ exam, bookletCount, onSaved }: { exam: Exam; bookletCount: number; onSaved: (exam: Exam) => void }) {
   const toast = useToast();
   const n = exam.questionCount ?? 0;
-  const others = bookletCodes(exam.bookletCount).filter((c) => c !== 'A');
+  // The number of booklets may have been raised on the page; it is saved together with the mapping.
+  const others = bookletCodes(bookletCount).filter((c) => c !== 'A');
+  const countChanged = bookletCount !== exam.bookletCount;
   const initial = useMemo<MapState>(
     () =>
       Object.fromEntries(
@@ -43,7 +45,7 @@ export function CanonicalMapPanel({ exam, onSaved }: { exam: Exam; onSaved: (exa
         }),
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [exam.canonicalMap, n, exam.bookletCount],
+    [exam.canonicalMap, n, bookletCount],
   );
   const [map, setMap] = useState<MapState>(initial);
   const [booklet, setBooklet] = useState(others[0]);
@@ -73,8 +75,9 @@ export function CanonicalMapPanel({ exam, onSaved }: { exam: Exam; onSaved: (exa
   const update = (k: number, patch: Partial<RowState>) => setMap({ ...map, [active]: rows.map((r, i) => (i === k ? { ...r, ...patch } : r)) });
 
   const ready = others.filter((b) => state(b).positionsOk && !state(b).partialOptions);
-  const allOptions = ready.length > 0 && ready.every((b) => state(b).optionsOk);
-  const deriving = derive && allOptions;
+  const keyAComplete = keyA.length === n && keyA.every((k) => k.accepted.length > 0);
+  const allOptions = ready.length > 0 && keyAComplete && ready.every((b) => state(b).optionsOk);
+  const deriving = (derive || countChanged) && allOptions;
   const payload = ready.map((b) => ({ booklet: b, positions: map[b].map((r) => r.position), options: state(b).optionsOk ? map[b].map((r) => r.options) : null }));
   const changesSaved = exam.canonicalMap.some((m) => {
     const p = payload.find((x) => x.booklet === m.booklet);
@@ -105,7 +108,7 @@ export function CanonicalMapPanel({ exam, onSaved }: { exam: Exam; onSaved: (exa
   const save = async () => {
     setBusy('save');
     try {
-      onSaved(await examService.saveCanonicalMap(exam._id, payload, { reason: reason.trim() || undefined, deriveKeys: deriving || undefined }));
+      onSaved(await examService.saveCanonicalMap(exam._id, payload, { reason: reason.trim() || undefined, deriveKeys: deriving || undefined, ...(countChanged && { bookletCount }) }));
       setReason('');
       setSuggestion(null);
       toast.success(deriving ? 'Eşleme ve cevap anahtarları kaydedildi.' : 'Kitapçık eşlemesi kaydedildi.');
@@ -174,12 +177,13 @@ export function CanonicalMapPanel({ exam, onSaved }: { exam: Exam; onSaved: (exa
         <div className="mt-4 space-y-3">
           {!cur.positionsOk && <p className="text-sm text-muted">{cur.missing ? `${cur.missing} sorunun numarası seçilmedi. ` : ''}{cur.duplicate.size ? `Aynı numara birden fazla kez seçildi: ${[...cur.duplicate].join(', ')}.` : ''}</p>}
           <label className={cn('flex items-start gap-3 text-sm', !allOptions && 'opacity-60')}>
-            <input type="checkbox" className="mt-0.5 size-4 accent-ink" disabled={!allOptions} checked={deriving} onChange={(e) => setDerive(e.target.checked)} />
-            <span className="text-ink">Bu kitapçıkların cevap anahtarını A kitapçığından oluştur<span className="block text-muted">{allOptions ? 'Eşleme kaydedilirken anahtarlar da yazılır.' : 'Bunun için şık harfleri her soruda dolu olmalı.'}</span></span>
+            <input type="checkbox" className="mt-0.5 size-4 accent-ink" disabled={!allOptions || countChanged} checked={deriving} onChange={(e) => setDerive(e.target.checked)} />
+            <span className="text-ink">Bu kitapçıkların cevap anahtarını A kitapçığından oluştur<span className="block text-muted">{allOptions ? 'Eşleme kaydedilirken anahtarlar da yazılır.' : !keyAComplete ? 'Önce A kitapçığının anahtarını tamamlayıp kaydedin.' : 'Bunun için şık harfleri her soruda dolu olmalı.'}</span></span>
           </label>
           <div className="flex flex-wrap items-end justify-end gap-3">
             {needsReason && <TextField label="Değişiklik gerekçesi" required containerClassName="w-full max-w-sm" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} hint={overwrites ? 'Mevcut cevap anahtarı değişecek.' : 'Kayıtlı eşleme değişecek.'} />}
-            <Button disabled={!ready.length || !!busy || (needsReason && reason.trim().length < 3)} loading={busy === 'save'} onClick={save}>Eşlemeyi Kaydet</Button>
+            {countChanged && ready.length < others.length && <p className="w-full text-right text-sm text-muted">Kaydetmek için {others.filter((b) => !ready.includes(b)).join(', ')} kitapçığının eşlemesini de tamamlayın.</p>}
+            <Button disabled={!ready.length || !!busy || (countChanged && (!allOptions || ready.length < others.length)) || (needsReason && reason.trim().length < 3)} loading={busy === 'save'} onClick={save}>Eşlemeyi Kaydet</Button>
           </div>
         </div>
       </CardBody>

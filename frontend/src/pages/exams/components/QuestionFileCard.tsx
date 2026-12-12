@@ -10,7 +10,7 @@ import { formatDateTime } from '../../../lib/format';
 import { examService, useExamCache } from '../../../services/examService';
 import type { Exam } from '../../../types';
 
-/** Question file (PDF/Word). Stored privately; read on "AI Cevap Anahtarı Kontrolü" (PDF/DOCX). */
+/** Question file (PDF/Word). Stored privately; read on "Belgeden Cevap Anahtarı" (PDF/DOCX). */
 export function QuestionFileCard({ exam, disabled }: { exam: Exam; disabled?: boolean }) {
   const toast = useToast();
   const cache = useExamCache(exam._id);
@@ -61,7 +61,7 @@ export function QuestionFileCard({ exam, disabled }: { exam: Exam; disabled?: bo
         </Button>
         {file && (
           <ButtonLink size="sm" variant="ghost" className="ml-2" to={`/sinavlar/${exam._id}/cevap-anahtari-kontrolu`} icon={<Sparkles className="size-4" />}>
-            AI ile Cevap Anahtarı Oluştur
+            Cevap Anahtarını Belgeden Oku
           </ButtonLink>
         )}
         <input ref={inputRef} type="file" accept=".pdf,.docx,.doc" className="hidden" onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }} />

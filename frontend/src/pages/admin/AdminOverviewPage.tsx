@@ -72,7 +72,7 @@ export function AdminOverviewPage() {
               <StatLink to="/yonetim/fakulteler" icon={<Building2 className="size-5" />} label="Fakülte ve bölüm" value={departments.data?.length ?? '–'} note="Tanımlı bölüm sayısı" />
             ) : (
               <>
-                <StatLink to="/yonetim/bolumler" icon={<Building2 className="size-5" />} label="Bölüm" value={data.departmentCount ?? 0} note={withoutHead.length ? `${withoutHead.length} bölümün başkanı yok` : 'Tüm bölümlerin başkanı var'} alert={withoutHead.length > 0} />
+                <StatLink to="/yonetim/bolumler" icon={<Building2 className="size-5" />} label="Bölüm" value={data.departmentCount ?? 0} note={withoutHead.length ? `${withoutHead.length} bölümün başkanı yok` : 'Başkanları atanmış'} alert={withoutHead.length > 0} />
                 <StatLink to="/yonetim/donemler" icon={<CalendarRange className="size-5" />} label="Açık dönem" value={data.openTerms.length ? data.openTerms.map(termName).join(', ') : 'Yok'} alert={data.openTerms.length === 0} />
               </>
             )}

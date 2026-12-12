@@ -25,11 +25,10 @@ export function AiStatusNotice({ needStudentData = false, children }: { needStud
   if (!data) return null;
   if (!data.available) {
     return (
-      <div className="flex items-start gap-3 rounded-lg border border-line bg-page px-4 py-3 text-sm text-ink-700" role="status">
+      <div className="flex items-start gap-2 text-sm text-muted" role="status">
         <Sparkles className="mt-0.5 size-4 shrink-0 text-subtle" />
         <div>
-          <p className="font-medium text-ink">Yapay zekâ şu anda kullanılamıyor</p>
-          <p className="mt-0.5 text-muted">{data.reason}</p>
+          <p>{data.reason}</p>
           {children}
         </div>
       </div>

@@ -60,7 +60,7 @@ export async function getAiStatus(): Promise<AiStatus> {
       reason: `Bu veritabanı ("${mongoose.connection.name}") gerçek veri kopyası olarak işaretli; verileri harici yapay zekâ hizmetine gönderilemez (AI_BLOCKED_DATABASES).`,
     };
   }
-  if (!env.ai.enabled) return { ...base, available: false, reason: 'Yapay zekâ özellikleri sunucu ayarlarında kapalı (AI_ENABLED=false).' };
+  if (!env.ai.enabled) return { ...base, available: false, reason: 'Yapay zekâ bu kurulumda kapalı. Bütün işlemler elle yapılabilir.' };
   if (!env.ai.provider) return { ...base, available: false, reason: 'Yapay zekâ sağlayıcısı yapılandırılmamış (AI_PROVIDER). Sınav iş akışları yapay zekâ olmadan çalışmaya devam eder.' };
   if (!(SUPPORTED_PROVIDERS as readonly string[]).includes(env.ai.provider)) {
     return { ...base, available: false, reason: `"${env.ai.provider}" sağlayıcısı desteklenmiyor. Desteklenen: ${SUPPORTED_PROVIDERS.join(', ')}.` };

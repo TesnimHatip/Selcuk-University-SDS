@@ -359,7 +359,7 @@ async function main() {
   check('second quiz gets sequence 2', r.status === 201 && r.json.data.exam.sequence === 2 && r.json.data.exam.label === 'Kısa Sınav 2');
   r = await call('POST', `/courses/${bil203._id}/exams`, ayse.token, { examType: 'HOMEWORK', evaluationType: 'OPEN_ENDED', title: 'Bağlı listeler' });
   const hw = r.json.data.exam;
-  check('homework with title', r.status === 201 && hw.label === 'Ödev 1 — Bağlı listeler');
+  check('homework with title', r.status === 201 && hw.label === 'Ödev 1: Bağlı listeler');
   r = await call('POST', `/courses/${bil203._id}/exams`, ayse.token, { examType: 'MIDTERM', evaluationType: 'MULTIPLE_CHOICE' });
   check('non-repeatable component (Ara Sınav) still unique -> 409', r.status === 409 && r.json.code === 'EXAM_EXISTS');
 

@@ -106,16 +106,16 @@ export function LearningOutcomesStep({ exam, onBack, onNext }: StepProps) {
     <>
       <Card>
         <CardHeader
-          title="Öğrenme Çıktısı – Soru Matrisi"
-          description="Her öğrenme çıktısının hangi sorularla ölçüldüğünü işaretleyin. Bir soru birden fazla öğrenme çıktısını ölçebilir."
+          title="Hangi soru hangi çıktıyı ölçüyor?"
+          description="Bir soru birden fazla çıktıyı ölçebilir."
           actions={
             <>
               <Button size="sm" variant="secondary" icon={<CloudDownload className="size-4" />} loading={loadingExternal} onClick={fetchExternal}>
-                Öğrenme Çıktılarını Getir
+                Bologna’dan Getir
               </Button>
               {exam.learningOutcomes.length > 0 && (
                 <ButtonLink size="sm" variant="secondary" icon={<Link2 className="size-4" />} to={`/sinavlar/${exam._id}/ogrenme-ciktisi-eslestir`}>
-                  Paylar / AI ile Öğrenme Çıktısı Eşleştir
+                  Puan Paylarını Düzenle
                 </ButtonLink>
               )}
               <Button size="sm" icon={<Plus className="size-4" />} onClick={add}>

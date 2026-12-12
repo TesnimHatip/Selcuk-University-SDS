@@ -9,6 +9,7 @@ import { Dialog } from '../../components/ui/Dialog';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/States';
 import { useToast } from '../../context/ToastContext';
 import { getErrorMessage } from '../../lib/api';
+import { cn } from '../../lib/cn';
 import { p4 } from '../../services/phase4Service';
 import type { PaperCounts, PaperView } from '../../types/phase4';
 import { fmtCell } from '../phase4/common';
@@ -76,18 +77,18 @@ export function PapersPanel({ examId }: { examId: string }) {
       {isLoading && <LoadingState label="Kâğıtlar hazırlanıyor..." />}
       {error && <Card className="mt-4"><ErrorState error={error} onRetry={() => refetch()} /></Card>}
       {data && data.papers.length === 0 && <Card className="mt-4"><EmptyState title="Gösterilecek kâğıt yok" description="Puanlanmış öğrenci olduğunda ve sayı 0’dan büyükse kâğıtlar burada görünür." /></Card>}
-      <div className={isFetching ? 'opacity-60 transition-opacity' : undefined}>
+      <div className={cn('mt-6 grid items-start gap-6 md:grid-cols-2 xl:grid-cols-3', isFetching && 'opacity-60 transition-opacity')}>
         {GROUPS.map((g) => {
           const list = data?.papers.filter((p) => p.group === g.id) ?? [];
           if (!list.length) return null;
           return (
-            <section key={g.id} className="mt-6" aria-labelledby={`grup-${g.id}`}>
+            <section key={g.id} aria-labelledby={`grup-${g.id}`}>
               <h3 id={`grup-${g.id}`} className="mb-3 font-semibold text-ink">{g.title}</h3>
-              <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <ul className="space-y-4">
                 {list.map((p) => (
                   <li key={p.studentId}>
                     <button type="button" onClick={() => setOpen(p)} className="group block w-full overflow-hidden rounded-xl border border-line bg-white text-left hover:border-gold-500">
-                      <span className="block max-h-72 overflow-hidden border-b border-line bg-white"><PaperSheet paper={p} /></span>
+                      <span className="block h-80 overflow-hidden border-b border-line bg-white"><PaperSheet paper={p} className="w-full group-hover:opacity-90" /></span>
                       <span className="flex items-center justify-between gap-3 px-4 py-3">
                         <span className="min-w-0"><span className="block truncate font-medium text-ink">{p.fullName}</span><span className="block text-xs text-muted">{p.studentNumber || 'Anonim'}{p.booklet ? `, kitapçık ${p.booklet}` : ''}</span></span>
                         <span className="text-right"><span className="block text-lg font-semibold text-ink tabular-nums">{fmtCell(p.score)}</span><span className="block text-xs text-muted tabular-nums"><span className="text-success">{p.correct} D</span>, <span className="text-danger">{p.wrong + p.invalid} Y</span>, {p.blank} B</span></span>

@@ -107,7 +107,7 @@ export const saveAnswerKey = asyncHandler(async (req, res) => {
 });
 
 export const saveCanonicalMap = asyncHandler(async (req, res) => {
-  await examService.saveCanonicalMap(examOf(req), req.body.mappings, userOf(req), courseOf(req), req.body.reason, !!req.body.deriveKeys);
+  await examService.saveCanonicalMap(examOf(req), req.body.mappings, userOf(req), courseOf(req), req.body.reason, !!req.body.deriveKeys, req.body.bookletCount);
   sendSuccess(res, { exam: await respondExam(req) }, req.body.deriveKeys ? 'Kitapçık eşlemesi kaydedildi; cevap anahtarları A kitapçığından türetildi.' : 'Kitapçık eşlemesi kaydedildi.');
 });
 

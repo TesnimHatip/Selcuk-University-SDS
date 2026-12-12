@@ -117,7 +117,8 @@ export function QuickTour({ user, mode, auto, canSwitch, openMenu, onClose }: { 
 
   useEffect(() => {
     if (seen) return;
-    panel.current?.focus();
+    // The invitation does not take the focus; the tour itself does.
+    if (index >= 0) panel.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') finish();
       if (e.key === 'ArrowRight') setIndex((i) => Math.min(steps.length - 1, i + 1));

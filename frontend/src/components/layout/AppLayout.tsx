@@ -210,7 +210,7 @@ export function AppLayout() {
           </Suspense>
         </ErrorBoundary>
       </main>
-      {tour && <QuickTour key={`${user.role}-${mode}-${tour}`} user={user} mode={mode} auto={tour === 'auto'} canSwitch={teaches} openMenu={setMenuOpen} onClose={() => setTour(null)} />}
+      {tour && (tour === 'replay' || pathname === modeHome(user, mode)) && <QuickTour key={`${user.role}-${mode}-${tour}`} user={user} mode={mode} auto={tour === 'auto'} canSwitch={teaches} openMenu={setMenuOpen} onClose={() => setTour(null)} />}
     </div>
   );
 }

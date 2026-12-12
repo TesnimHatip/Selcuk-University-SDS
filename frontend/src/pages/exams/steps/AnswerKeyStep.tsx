@@ -66,8 +66,6 @@ export function AnswerKeyStep({ exam, onBack, onNext }: StepProps) {
   const [source, setSource] = useState<string | undefined>();
   const [sourceType, setSourceType] = useState<'MANUEL' | 'OPTIK_ADAY' | 'AI_ONAYLI'>('MANUEL');
   const [reason, setReason] = useState('');
-  // Changing an approved key (step already completed) needs a reason (E3).
-  const reasonRequired = exam.completedStep >= 2;
   const [openScores, setOpenScores] = useState<number[]>(exam.openQuestions.map((q) => q.maxScore));
 
   const [maxScore, setMaxScore] = useState<number>(init.maxScore);
@@ -162,6 +160,15 @@ export function AnswerKeyStep({ exam, onBack, onNext }: StepProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [keys, codes.join(), qCount, maxScore, allowMultiple, distributeEvenly, validCounts, cancelled, openScores, mixed, exam.canonicalMap]);
 
+  const saved = useMemo(() => {
+    const i = initialState(exam);
+    return JSON.stringify([i.maxScore, i.questionCount, i.bookletCount, i.distributeEvenly, i.allowMultipleAnswers, bookletCodes(i.bookletCount).map((c) => (i.keys[c] ?? []).map((k) => [k.accepted, i.distributeEvenly ? 0 : k.points])), exam.cancelledQuestions ?? [], exam.cancelPolicy ?? 'TAM_PUAN', exam.openQuestions.map((q) => q.maxScore)]);
+  }, [exam]);
+  const dirty = JSON.stringify([maxScore, questionCount, bookletCount, distributeEvenly, allowMultiple, codes.map((c) => keyOf(c).map((k) => [k.accepted, distributeEvenly ? 0 : k.points])), cancelled, cancelPolicy, openScores]) !== saved;
+  // Changing an approved key (step already completed) needs a reason (E3); an unchanged one is not saved again.
+  const unchanged = exam.completedStep >= 2 && !dirty;
+  const reasonRequired = exam.completedStep >= 2 && dirty;
+
   const payload = (draft: boolean): AnswerKeyPayload => ({
     maxScore,
     questionCount,
@@ -181,6 +188,7 @@ export function AnswerKeyStep({ exam, onBack, onNext }: StepProps) {
   });
 
   const save = async (draft: boolean) => {
+    if (unchanged) return onNext();
     setSaving(draft ? 'draft' : 'next');
     try {
       // MIXED: open questions first, so the key is saved against the right total.
@@ -322,8 +330,8 @@ export function AnswerKeyStep({ exam, onBack, onNext }: StepProps) {
 
           <div className="grid gap-x-8 gap-y-1 p-5 lg:grid-cols-2">
             {key.map((item, i) => (
-              <div key={i} className={cn('flex items-center gap-3 border-b border-line/70 py-2 last:border-b-0', cancelledIn(activeCode).has(i + 1) && 'opacity-60')}>
-                <span className="w-10 shrink-0 text-sm font-semibold text-ink tabular-nums">{i + 1}.</span>
+              <div key={i} className={cn('flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line/70 py-2 last:border-b-0', cancelledIn(activeCode).has(i + 1) && 'opacity-60')}>
+                <span className="w-7 shrink-0 text-sm font-semibold text-ink tabular-nums">{i + 1}.</span>
                 {cancelledIn(activeCode).has(i + 1) && <Badge tone="danger"><Ban className="size-3" /> İptal</Badge>}
                 <div className="flex gap-1" role="group" aria-label={`Soru ${i + 1} doğru cevap`}>
                   {options.map((letter) => {
@@ -345,6 +353,7 @@ export function AnswerKeyStep({ exam, onBack, onNext }: StepProps) {
                   })}
                 </div>
                 {item.accepted.length > 1 && <Badge tone="gold">{item.accepted.join(' / ')}</Badge>}
+                <span className="ml-auto flex items-center gap-1.5">
                 <input
                   type="number"
                   min={0}
@@ -353,9 +362,10 @@ export function AnswerKeyStep({ exam, onBack, onNext }: StepProps) {
                   value={distributeEvenly ? item.points : Number.isNaN(item.points) ? '' : item.points}
                   disabled={distributeEvenly}
                   onChange={(e) => updateKey(activeCode, i, { points: e.target.value === '' ? Number.NaN : Number(e.target.value) })}
-                  className="ml-auto h-8 w-20 rounded-md border border-line px-2 text-right text-sm tabular-nums disabled:bg-page disabled:text-muted"
+                  className="h-8 w-16 rounded-md border border-line px-2 text-right text-sm tabular-nums disabled:bg-page disabled:text-muted"
                 />
                 <span className="text-xs text-muted">puan</span>
+                </span>
               </div>
             ))}
           </div>
@@ -431,10 +441,12 @@ export function AnswerKeyStep({ exam, onBack, onNext }: StepProps) {
         </Card>
       )}
 
-      {exam.bookletCount > 1 && exam.booklets.length === exam.bookletCount && exam.questionCount ? (
-        <CanonicalMapPanel exam={exam} onSaved={adopt} />
-      ) : (
-        bookletCount > 1 && <Notice className="mt-6">Kitapçık eşlemesi için önce bu sayfayı “Taslak Kaydet” ile kaydedin. B, C… anahtarlarını boş bırakabilirsiniz; eşlemeden oluşturulabilir.</Notice>
+      {bookletCount > 1 && validCounts && (
+        exam.questionCount === questionCount && exam.booklets.some((b) => b.code === 'A') ? (
+          <CanonicalMapPanel exam={exam} bookletCount={bookletCount} onSaved={adopt} />
+        ) : (
+          <Notice className="mt-6">Kitapçık eşlemesi, A kitapçığının anahtarı kaydedildikten sonra açılır. “Taslak Kaydet” yeterlidir; diğer anahtarlar eşlemeden oluşturulabilir.</Notice>
+        )
       )}
       <GenerateBooklets exam={exam} onSaved={adopt} />
 
@@ -473,7 +485,7 @@ export function AnswerKeyStep({ exam, onBack, onNext }: StepProps) {
         onNext={() => save(false)}
         nextDisabled={problems.length > 0 || saving === 'draft' || (reasonRequired && reason.trim().length < 3)}
         nextLoading={saving === 'next'}
-        hint={exam.completedStep >= 2 ? 'Değişiklikler kaydedildiğinde tüm puanlar yeniden hesaplanır.' : undefined}
+        hint={reasonRequired ? 'Değişiklikler kaydedildiğinde bütün puanlar yeniden hesaplanır.' : undefined}
         extra={
           exam.completedStep < 2 && (
             <Button variant="secondary" icon={<Save className="size-4" />} onClick={() => save(true)} loading={saving === 'draft'} disabled={!validCounts || saving === 'next'}>

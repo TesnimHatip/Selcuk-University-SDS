@@ -79,7 +79,7 @@ export function AssistantsCard({ courseId, canManage }: { courseId: string; canM
       >
         <SelectField label="Kişi" value={userId} onChange={(e) => setUserId(e.target.value)}>
           <option value="">{eligible.isLoading ? 'Yükleniyor...' : 'Seçiniz'}</option>
-          {eligible.data?.map((u) => <option key={u._id} value={u._id}>{fullName(u)} — {ROLE_LABELS[u.role]}</option>)}
+          {eligible.data?.map((u) => <option key={u._id} value={u._id}>{fullName(u)} ({ROLE_LABELS[u.role]})</option>)}
         </SelectField>
       </Dialog>
 

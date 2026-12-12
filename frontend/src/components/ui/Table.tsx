@@ -4,8 +4,8 @@ import { cn } from '../../lib/cn';
 /** Horizontally scrollable table wrapper; only the table scrolls on narrow screens. */
 export function Table({ className, ...rest }: HTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="overflow-x-auto">
-      <table className={cn('w-full min-w-[640px] border-collapse text-left text-sm', className)} {...rest} />
+    <div className="relative overflow-x-auto">
+      <table className={cn('w-full min-w-[560px] border-collapse text-left text-sm', className)} {...rest} />
     </div>
   );
 }

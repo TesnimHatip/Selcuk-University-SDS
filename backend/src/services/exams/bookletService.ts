@@ -42,7 +42,8 @@ const key = (text: string) =>
     .replace(/\(\s*\d+(?:[.,]\d+)?\s*(?:puan|p\.?)\s*\)/g, ' ')
     .replace(/⟦gorsel g\d+⟧/g, ' gorsel ')
     .replace(/⟦denklem e\d+:/g, ' ')
-    .replace(/[^a-z0-9+\-*/=<>^]+/g, ' ')
+    // Superscripts and mathematical signs matter: O(n) and O(n²) are different options.
+    .replace(/[^\p{L}\p{N}\p{Sm}+\-*/=<>^%]+/gu, ' ')
     .trim();
 
 const similarity = (a: string, b: string) => {
@@ -66,7 +67,8 @@ export interface MappingSuggestionRow {
 export async function suggestMapping(exam: ExamDocument, code: string, upload: ProcessedUpload) {
   const n = exam.questionCount ?? 0;
   if (exam.evaluationType === 'OPEN_ENDED') throw AppError.badRequest('Açık uçlu sınavda kitapçık eşlemesi kullanılmaz.');
-  if (!n || code === 'A' || !bookletCodes(exam.bookletCount).includes(code)) throw AppError.badRequest('Önce cevap anahtarında soru ve kitapçık sayısını kaydedin.');
+  // Only a proposal: the booklet may still be unknown to the exam (it is added when the mapping is saved).
+  if (!n || code === 'A') throw AppError.badRequest('Önce A kitapçığının cevap anahtarını kaydedin.');
   const base = await baseQuestions(exam).catch(() => [] as SourceQuestion[]);
   if (base.length < n) {
     throw AppError.badRequest(`Karşılaştırma için A kitapçığının ${n} sorusu gerekli; sistemde ${base.length} soru metni var. A kitapçığını PDF/DOCX olarak yükleyip soruları onaylayın veya eşlemeyi elle girin.`);
