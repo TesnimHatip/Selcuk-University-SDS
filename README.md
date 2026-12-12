@@ -119,7 +119,7 @@ npm run test:gemini             # Gemini bağdaştırıcısı (sahte sunucu; ger
 npm run test:seed-guard
 ```
 
-`test:smoke`, `test:exams` ve `test:phase3` çalışan bir sunucu ister (`API_URL`). 12 Aralık 2026 sonuçları: [docs/TEST-SONUCLARI-2026-12-12.md](docs/TEST-SONUCLARI-2026-12-12.md).
+`test:smoke`, `test:exams` ve `test:phase3` çalışan bir sunucu ister (`API_URL`). Tarayıcı testleri: [tests/tarayici](tests/tarayici). 12 Aralık 2026 sonuçları: [docs/TEST-SONUCLARI-2026-12-12.md](docs/TEST-SONUCLARI-2026-12-12.md).
 
 ## Belgeler
 

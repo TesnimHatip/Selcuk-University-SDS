@@ -1,0 +1,79 @@
+# setup: synthetic DB sds_final_qa_test, backend :5007, uploads C:\Users\KULLANICI\AppData\Local\Temp\sds-final-qa-B4on6w
+# 1. strict numeric parsing
+  PASS "jjjjjj" rejected by the strict parser
+  PASS "4" accepted as 4
+  PASS decimals accepted with dot and Turkish comma ("2.5", "2,5")
+  PASS "NaN", "Infinity", "1e3", "12abc", "4 5" rejected
+  PASS empty value is "missing" (null), not 0
+# 2. backend validation (direct API calls, frontend bypassed)
+  PASS bank item with points "jjjjjj" -> 400 with Turkish message
+  PASS bank item with points null (what NaN becomes in JSON) -> 400 "Puan zorunludur"
+  PASS bank item with points 4 accepted (open-ended, no rubric required)
+  PASS bank item edited: decimal points 2.5 and new text stored
+  PASS bank edit with non-numeric points -> 400
+  PASS bank edit with negative points -> 400
+  PASS assessment weights outside 0–100 rejected -> 400
+  PASS non-numeric percentage threshold rejected -> 400
+  PASS improvement evidence value "jjj" rejected -> 400
+  PASS imported project score "jjjjjj" reported as error and not stored
+  PASS imported "85,5" kept as 85.5; out-of-range 120 rejected
+# 3. optical templates
+  PASS template created as version 1
+  PASS saving an unchanged template creates no version -> 400 "Değişiklik yok"
+  PASS description-only change keeps the version (versionCreated=false, still v1)
+  PASS instructor cannot edit optical templates -> 403
+# 4. A/B booklets: grading, partial analysis, mapping
+  PASS optical TXT read with the QA template
+  PASS A and B answer keys saved
+  PASS exam completed without a booklet mapping
+  PASS every A and B student graded with the own booklet key (no mapping needed)
+  PASS optical template version stored on the exam
+  PASS coverage reported as partial with the right counts
+  PASS outcomes labelled KISMI_ANALIZ with a coverage label (e.g. "9/18 öğrenci")
+  PASS B student sees own booklet details (key, answer, points) without a mapping
+  PASS B student outcome % not shown as a fake 0 (null = not calculable)
+  PASS students without an optical record labelled "Optik kaydı yok" (not "Sınava girmedi")
+  PASS outcome report states the partial coverage
+  PASS XLSX report keeps numbers as numeric cells
+  PASS PDF report rendered
+  PASS DOCX report rendered
+  PASS invalid mapping (duplicate position) rejected -> 400
+  PASS first mapping saved without a reason
+  PASS grades unchanged by the mapping
+  PASS after mapping: full coverage, no partial outcome
+  PASS changing a saved mapping without a reason -> 400
+  PASS re-saving the same mapping needs no reason
+  PASS mapping saves are audited
+  PASS the course team sees which booklets were mapped
+  PASS layout change creates version 2
+  PASS completed exam still references template version 1
+# 5. question bank and completed exams
+  PASS bank use with a question number outside the exam -> 400
+  PASS bank use on a completed exam only records the usage
+  PASS completed exam content and grades unchanged by the bank
+# 6. assignment and "Geri Al"
+  PASS eligible instructors exclude the faculty-level dean account
+  PASS assigning the non-teaching dean as instructor rejected -> 400
+  PASS responsible instructor revokes the assistant
+  PASS responsible instructor re-assigns the assistant
+  PASS responsible instructor sees "Geri Al" on the assistant assignment
+  PASS assistant does NOT see "Geri Al" on assistant assignments
+  PASS assistant cannot undo an assistant assignment through the API -> 403
+# 7. preliminary term evaluation, improvement justification
+  PASS term evaluation without a final is marked preliminary ("Ön değerlendirme")
+  PASS term report labels the values as preliminary
+  PASS preliminary flag consistent with readiness on a course with midterm and final
+  PASS improvement action created (decimal evidence value)
+  PASS completing without a justification -> 400
+  PASS cancelling with a too-short justification -> 400
+  PASS completing with a justification -> 200 and the note kept in history
+# 8. Bologna provider and authorization
+  PASS official Selçuk Bologna site offered as a provider with its program URL
+  PASS Bologna fetch from a foreign host refused -> 400 (no request is made)
+  PASS instructor cannot start a Bologna import -> 403
+  PASS no token -> 401
+  PASS instructor cannot change system settings -> 403
+  PASS query operator injection rejected -> 400
+# cleanup: sds_final_qa_test dropped
+
+# final QA: 67 passed, 0 failed

@@ -14,3 +14,5 @@ backups/
 coverage/
 tmp/
 ILK-GIRIS-BILGILERI*.txt
+tests/tarayici/out/
+tests/tarayici/ids.json

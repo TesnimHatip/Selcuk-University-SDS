@@ -1,0 +1,144 @@
+# 1. four functional roles
+  PASS roles: Dekanlık, Bölüm Başkanlığı, Öğretim Elemanı, Yardımcı
+  PASS assistant cannot open the management panel -> 403
+  PASS department head cannot manage optical templates (Dekanlık only) -> 403
+  PASS instructor cannot change institution grading rules -> 403
+# 2. department-level access restrictions
+  PASS BM head reads BM catalogue
+  PASS EEM head cannot read BM catalogue -> 403 DEPARTMENT_ACCESS_DENIED
+  PASS EEM head cannot open BM courses -> 403
+  PASS EEM head sees only EEM users
+  PASS EEM head cannot reset a BM user password -> 403
+  PASS BM head cannot create a user in EEM -> 403
+  PASS BM head cannot create a Dekanlık account -> 403
+  PASS BM head creates an assistant account in BM
+  PASS BM instructor cannot open an EEM course -> 403
+# 3. Dekanlık permissions
+  PASS department head cannot create a faculty -> 403
+  PASS Dekanlık cannot create another faculty -> 403
+  PASS Bilgi İşlem creates a second faculty (multi-faculty structure)
+  PASS Dekanlık cannot create a department in another faculty -> 403
+  PASS Dekanlık sees only its own faculty
+  PASS Dekanlık creates a department in its own faculty
+  PASS Dekanlık assigns a department head
+  PASS assigned user becomes Bölüm Başkanı
+  PASS new head reaches only the new department
+  PASS ending the headship removes the role and the access
+  PASS Bölüm Başkanı role cannot be given without a department assignment -> 400
+  PASS Dekanlık without a head assignment cannot open/close courses -> 403
+  PASS audit log records department head assignment with actor name
+  PASS EEM head sees only EEM audit entries
+# 4. assistant assignment and immediate revocation
+  PASS seeded assistant opens BIL301 as YARDIMCI
+  PASS assistant cannot assign other assistants -> 403 RESPONSIBLE_ONLY
+  PASS assistant can create an exam in the assigned course
+  PASS assistant cannot delete exams -> 403
+  PASS assistant has no access to a course it is not assigned to -> 403
+  PASS responsible instructor revokes the assistant
+  PASS revoked assistant loses access immediately (same token) -> 403
+  PASS ...including the exam it created -> 403
+  PASS responsible instructor re-assigns the assistant
+  PASS a Bölüm Başkanı is not eligible as assistant -> 400
+  PASS assignment and revocation are in the audit log
+# 5-6. Bologna import, change review and version history
+  PASS Bologna outcomes offered to the exam (definition version 1)
+  PASS exam stores the Bologna version of its outcomes (v1)
+  PASS XLSX import creates a pending comparison
+  PASS Yeni Dersler: BIL499
+  PASS Güncellenen Dersler: BIL203, BIL301
+  PASS Değişmeyen Dersler: BIL305 (column "language" absent in source is not treated as a change)
+  PASS Kaynakta Bulunamayan Dersler: the other 5 BM courses
+  PASS field-level comparison (AKTS, credits, outcomes, extra source column)
+  PASS old/new values shown (AKTS 6 -> 7)
+  PASS nothing changes before approval
+  PASS another department head cannot approve -> 403
+  PASS department head approves selected changes
+  PASS BIL301 updated to version 2 (AKTS 7, extra kept, absent "language" field kept)
+  PASS BIL499 created; missing courses were NOT deleted
+  PASS version history v2 + v1 with approver and field changes
+  PASS finalized exam keeps the exact outcome version it used (v1 text)
+  PASS the approved new version (v2) is offered for new mappings
+  PASS CSV import works (semicolon, outcomes column)
+  PASS JSON import works
+  PASS applying one pending import
+  PASS a comparison made against an older version is refused -> 409
+  PASS pending import can be rejected
+  PASS official Bologna API not configured -> clear Turkish message, no fake endpoint
+  PASS unsupported file type rejected
+# 7. active / inactive course offerings (10 electives, 6 opened)
+  PASS synthetic development data is clearly labelled
+  PASS 10 elective Bologna courses in EEM
+  PASS 6 electives active, 4 not opened
+  PASS opened elective appears in the instructor workflow
+  PASS closing an offering does not delete it
+  PASS inactive offering disappears from the active list but stays in history
+  PASS no exam can be created in an inactive offering -> 403 COURSE_READ_ONLY
+  PASS inactive offering stays readable for assigned staff
+  PASS department completion monitoring lists offerings
+# 8. academic term lifecycle
+  PASS Dekanlık creates a term as TASLAK
+  PASS invalid transition TASLAK -> ARSIV -> 400
+  PASS department head cannot open terms -> 403
+  PASS TASLAK -> ACIK -> KAPALI
+  PASS closed term is read-only -> 403 COURSE_READ_ONLY
+# 9-10. mixed exams, repeatable components
+  PASS mixed exam: total = automatic MC part + manual open part (no double counting)
+  PASS mixed exam: open questions numbered after MC questions (17, 18)
+  PASS one question linked to several learning outcomes (question 1 -> ÖÇ1 and ÖÇ2, incl. open questions)
+  PASS second quiz gets sequence 2
+  PASS homework with title
+  PASS non-repeatable component (Ara Sınav) still unique -> 409
+# 11. cancelled questions
+  PASS TAM_PUAN: cancelled question gives everybody its points
+  PASS PUANI_DAGIT: score rescaled over the remaining 19 questions
+  PASS cancelling a non-existent question -> 400
+  PASS answer-key changes are audited for the course team
+  PASS the head sees the action but not the key details
+# 12-14, 16. professor sample files, uncertain numbers, answer-key candidates, booklet mapping
+  PASS Sinif_Listesi.xlsx: 17 students, empty SINAVNOTU column ignored
+  PASS optical sample: 15 student records with 25 answers
+  PASS two 000000000 lines are answer-key candidates (A and B), not students
+  PASS Turkish characters preserved in optical names (Windows-1254 decoded, ≥2 names with Ğ/Ü/Ş/İ/Ö/Ç, no "?" replacements)
+  PASS exam stores the template version it was parsed with
+  PASS code at column 19 is read as-is, not interpreted
+  PASS teacher approves the candidate keys by saving them
+  PASS matching: 13 exact, 2 uncertain (needs review), 2 without optical
+  PASS uncertain numbers are suggestions only (NUMBER_TYPO), never auto-assigned
+  PASS cannot complete matching before the teacher decides -> 400
+  PASS after explicit confirmation: 15 matched, 2 absent
+  PASS booklet mapping: duplicate reference -> 400
+  PASS booklet mapping: missing questions -> 400
+  PASS booklet mapping: unknown booklet -> 400
+  PASS cancelling in a 2-booklet exam requires the mapping first -> 400
+  PASS valid booklet mapping saved
+  PASS cancelled canonical question 1 = A-1 and B-25 (via mapping)
+# 15. multiple optical templates and versions
+  PASS overlapping fields rejected -> 400
+  PASS Dekanlık creates a named template (v1)
+  PASS editing creates version 2, v1 kept
+  PASS parsing preview: 15 records, 2 key candidates, nothing stored
+  PASS changing a template does not alter an exam parsed with the old version
+# 17-18, 20. weighted term grade, Bütünleme replacing Final, historical preservation
+  PASS weighted term score = 40% Ara Sınav + 60% Final (configured, not hard-coded)
+  PASS absent student: Final marked "Sınava girmedi"
+  PASS letter grade from the configured table (incl. Final minimum 50)
+  PASS Bütünleme replaces Final for students who took it
+  PASS letter distribution reported
+  PASS assistant cannot finalize term grades -> 403
+  PASS responsible instructor finalizes term grades
+  PASS Dekanlık saves institution policy version 2 (effective 2026-2027 Güz)
+  PASS new rule applies to the live preview
+  PASS finalized results are NOT recalculated by the new rule
+  PASS re-finalizing requires a reason -> 400
+  PASS grade change after finalization is flagged (stale), snapshot unchanged
+  PASS grade history shows old/new value, reason, user id and name
+  PASS grade correction is reflected in statistics
+# archive: archived terms are not affected by new settings
+  PASS archiving freezes term-end results of offerings
+  PASS archive is final -> 400
+  PASS archived term is read-only -> 403
+  PASS archived offering has a DONEM_ARSIVI snapshot
+# 19. safe migration on a copy of a backup
+  SKIP migration on backup copy — SDS_MIGRATION_BACKUP not set
+
+127 passed, 0 failed, 1 skipped

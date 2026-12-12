@@ -80,6 +80,8 @@ async function main() {
   const conn = await mongoose.createConnection(demo).asPromise();
   check('seeded users exist in the synthetic database', (await conn.db!.collection('users').countDocuments()) > 0);
   await conn.db!.dropDatabase();
+  // The seed wrote first-login passwords of the database that was just dropped.
+  fs.rmSync(path.resolve(ROOT, `../ILK-GIRIS-BILGILERI-${conn.name}.txt`), { force: true });
   await conn.close();
 
   console.log(`\n${pass} passed, ${fail} failed`);

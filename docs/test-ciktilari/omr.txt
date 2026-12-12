@@ -1,0 +1,26 @@
+| Durum | Hizalandı | Öğrenci no doğru | Cevap doğruluğu | İncelemeye giden form | Kendinden emin YANLIŞ değer |
+| --- | --- | --- | --- | --- | --- |
+| Temiz PNG (150 dpi) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| JPEG kalite 50 | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Düşük çözünürlük (%50, ~75 dpi) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Çok düşük çözünürlük (%30) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Yüksek çözünürlük (300 dpi) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Gri tonlamalı JPEG | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Kenar boşluklu kadraj (%92, kaydırılmış) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Uzak çekim (%75, fon üzerinde) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| 2° döndürme | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| 5° döndürme | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| 10° döndürme | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Yamukluk (hafif eğme, afin) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Bulanıklık (sigma 1,5) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Güçlü bulanıklık (sigma 4) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Düzensiz ışık (köşeye doğru koyulaşan) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Yan çevrilmiş (90°, EXIF yok) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Ters çevrilmiş (180°) | 12/12 | 12/12 | %100.0 | 0 | 0 |
+| Kırpılmış (bir köşe işareti dışarıda) | 0/12 | 0/12 | %9.0 | 12 | 0 |
+| PDF içinde PNG (Flate) ve JPEG (DCT) sayfa | 12/12 | 12/12 | %100.0 | 0 | 0 |
+
+HEIC/HEIF (iPhone varsayılanı): HEVC kod çözücü yok; sharp 0.35.5 / libheif 1.23.5 yalnızca .avif (AV1) okuyabiliyor, HEIC desteklenmiyor. Uygulama yalnızca JPG/JPEG/PNG/PDF kabul eder.
+Vektörel (yalnızca çizim/metin) PDF: sayfa görüntüsü olmadığından açık hata mesajıyla reddedilir.
+
+Toplam kendinden emin yanlış değer: 0
