@@ -73,7 +73,7 @@ export async function getAiStatus(): Promise<AiStatus> {
     return { ...base, available: false, reason: 'Yapay zekâ API anahtarı tanımlanmamış (AI_API_KEY). Yönetici sunucu ayarlarını tamamlamalıdır.' };
   }
   if (!base.externalProcessingAllowed) {
-    return { ...base, available: false, reason: 'Dekanlık, verilerin harici yapay zekâ hizmetine gönderilmesine henüz izin vermedi (Sistem Ayarları > Yapay Zekâ ve Veri Koruma).' };
+    return { ...base, available: false, reason: 'Dekanlık, verilerin harici yapay zekâ hizmetine gönderilmesine henüz izin vermedi.' };
   }
   return { ...base, available: true };
 }

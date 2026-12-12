@@ -158,7 +158,7 @@ async function main() {
   check('Anthropic model name with AI_PROVIDER=gemini -> unavailable with explanation', r.json.data.status.available === false && /Anthropic modeli/.test(r.json.data.status.reason));
   await startBackend({ AI_ENABLED: 'false' });
   r = await call('GET', '/ai/status', ayse);
-  check('AI_ENABLED=false -> unavailable', r.json.data.status.available === false && /AI_ENABLED=false/.test(r.json.data.status.reason));
+  check('AI_ENABLED=false -> unavailable', r.json.data.status.available === false && /bu kurulumda kapalı/.test(r.json.data.status.reason) && !/AI_ENABLED/.test(r.json.data.status.reason));
   await startBackend({ AI_BLOCKED_DATABASES: `sds,sds_dev,${DB_NAME}` });
   r = await call('GET', '/ai/status', ayse);
   check('database on AI_BLOCKED_DATABASES -> unavailable', r.json.data.status.available === false && r.json.data.status.databaseBlocked === true);

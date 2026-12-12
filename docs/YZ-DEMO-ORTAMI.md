@@ -21,7 +21,7 @@ Bu ortam, SDS'in gerçek Google Gemini özelliklerini **yalnızca kurgusal veril
 ## Demo verisi
 
 - `sds_ai_demo`, projenin kendi seed betiğiyle oluşturuldu (`npm run seed`; yeni veritabanı olduğu için `--force` kullanılmadı). Kurgusal fakülte, kullanıcılar, dersler ve sınavlar içerir.
-- Demo hesapları README §4'tekilerle aynıdır. Öğretim elemanı hesabı: `ayse.yilmaz@selcuk.edu.tr`.
+- Öğretim elemanı hesabı: `ayse.yilmaz@selcuk.edu.tr`. 12.12.2026’dan sonra yapılan kurulumlarda şifreler rastgele üretilir ve `ILK-GIRIS-BILGILERI-<veritabanı>.txt` dosyasına yazılır; önceki kurulumdaki şifreler değişmez.
 - YZ demosu için oluşturulan sınav: **BIL301 Veri Yapıları ve Algoritmalar — Final** (çoktan seçmeli, tek kitapçık, 20 soru, 40 kurgusal öğrenci). Dosyaları:
   - `samples/sinif-listesi.xlsx` (sentetik sınıf listesi)
   - `samples/optik-tek-kitapcik.txt` (sentetik optik okuyucu dosyası)
@@ -30,7 +30,7 @@ Bu ortam, SDS'in gerçek Google Gemini özelliklerini **yalnızca kurgusal veril
 ## Doğrulanan akış (08.12.2026)
 
 **Tarayıcıda yapılan gerçek işlemler:**
-1. Dekanlık, 5180'de "Yapay Zekâ ve Veri Koruma" sayfasında harici YZ iznini açtı. Durum "Kullanılabilir — gemini / gemini-3.5-flash-lite" oldu.
+1. Dekanlık, 5180'de "Yapay Zekâ ve Veri Koruma" (yeni adı “Yapay Zekâ ve Analiz”) sayfasında harici YZ iznini açtı. Durum "Kullanılabilir — gemini / gemini-3.5-flash-lite" oldu.
 2. Öğretim elemanı Final sınavını oluşturdu. Optik dosya, sınıf listesi ve soru belgesi sınavın yükleme alanlarından yüklendi.
    - Sonuç: 40 optik kayıt, 40 öğrenci, soru belgesi "Yüklendi".
    - Not: Gömülü test tarayıcısı işletim sisteminin dosya seçme penceresini açamadığı için dosyalar sayfanın dosya alanına program aracılığıyla verildi. Yükleme ve doğrulama uygulamanın normal kodundan geçti.
@@ -88,7 +88,7 @@ Aşağıdaki komutlarda `<PROJE>`, ZIP'in açıldığı klasördür (ör. `C:\Te
 6. **İki ortamı başlatın** (aşağıdaki bölüm).
 7. **YZ demosunu hazırlayın** (http://localhost:5180):
    - Dekanlık hesabıyla girin → **Yönetim Paneli → Yapay Zekâ ve Veri Koruma**. Yalnızca “Harici yapay zekâ hizmetine veri gönderilmesine izin ver” seçeneğini açın → **Kaydet**. Öğrenci cevapları seçeneği kapalı kalsın.
-   - Öğretim elemanı hesabıyla girin (`ayse.yilmaz@selcuk.edu.tr`, parola README §4) → **Derslerim → BIL301 → Final → Yeni Giriş → Çoktan Seçmeli**.
+   - Öğretim elemanı hesabıyla girin (`ayse.yilmaz@selcuk.edu.tr`, şifre `ILK-GIRIS-BILGILERI-sds_ai_demo.txt` dosyasında) → **Derslerim → BIL301 → Final → Çoktan Seçmeli**.
    - 1. adımda şu dosyaları yükleyin:
      - `samples\optik-tek-kitapcik.txt` (Optik Okuyucu Dosyası)
      - `samples\sinif-listesi.xlsx` (Sınıf Listesi)

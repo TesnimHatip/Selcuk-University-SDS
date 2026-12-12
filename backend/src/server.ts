@@ -1,3 +1,4 @@
+import './config/fonts';
 import { createApp } from './app';
 import { connectDatabase, disconnectDatabase } from './config/db';
 import { env } from './config/env';

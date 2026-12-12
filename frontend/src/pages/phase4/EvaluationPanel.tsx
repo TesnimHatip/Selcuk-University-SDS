@@ -10,7 +10,7 @@ import { getErrorMessage } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
 import { p4, p4Keys, useAiStatus } from '../../services/phase4Service';
 import { EVALUATION_SECTIONS, type AiEvaluation, type EvaluationSection } from '../../types/phase4';
-import { AiStatusNotice } from './common';
+import { AiStatusNotice, fmtCell } from './common';
 
 const LABELS: Record<EvaluationSection, string> = {
   genelDegerlendirme: 'Genel Değerlendirme',
@@ -29,7 +29,25 @@ const STATUS: Record<AiEvaluation['status'], string> = {
   KENDI_DEGERLENDIRMESI: 'Öğretim elemanı değerlendirmesi',
 };
 
-/** "AI ile Değerlendir" — evidence-checked draft + Kabul Et / Düzenle / Kendi Değerlendirmemi Yaz / Reddet. */
+/** Names of the figures a statement is checked against (same list as the backend). */
+const METRICS: Record<string, string> = {
+  ortalama: 'Sınıf ortalaması',
+  medyan: 'Medyan',
+  standartSapma: 'Standart sapma',
+  enYuksek: 'En yüksek puan',
+  enDusuk: 'En düşük puan',
+  gecmeOrani: 'Geçme oranı (%)',
+  katilimOrani: 'Katılım oranı (%)',
+  sinavaGiren: 'Sınava giren öğrenci',
+  soruDogruYuzdesi: 'Sorunun doğru yüzdesi',
+  soruGuclugu: 'Madde güçlük indeksi',
+  soruAyirtEdicilik: 'Madde ayırt edicilik',
+  soruBosYuzdesi: 'Sorunun boş yüzdesi',
+  soruEnCokSecilenYanlisSikYuzdesi: 'En çok seçilen yanlış şık (%)',
+  ciktiBasarisi: 'Öğrenme çıktısı başarı yüzdesi',
+};
+
+/** "Değerlendirme Metni": own text or an evidence-checked draft + Kabul Et / Düzenle / Kendi Değerlendirmemi Yaz / Reddet. */
 export function EvaluationPanel({ examId, writable }: { examId: string; writable: boolean }) {
   const toast = useToast();
   const qc = useQueryClient();
@@ -114,7 +132,7 @@ export function EvaluationPanel({ examId, writable }: { examId: string; writable
                           <p>{i.text || <em>Metin yok</em>}</p>
                           <p className="mt-1 text-xs">
                             {i.verified ? <Badge tone="success">Doğrulandı</Badge> : <Badge tone="danger">Doğrulanamadı</Badge>}{' '}
-                            {i.claims.map((c) => `${c.metric}${c.question ? ` S${c.question}` : ''}${c.outcome ? ` ${c.outcome}` : ''} = ${c.value}`).join(' · ')}
+                            {i.claims.map((c) => `${METRICS[c.metric] ?? c.metric}${c.question ? ` (soru ${c.question})` : ''}${c.outcome ? ` (${c.outcome})` : ''}: ${fmtCell(c.value)}`).join(', ')}
                           </p>
                           {i.problems.map((p) => <p key={p} className="text-xs text-danger">{p}</p>)}
                         </div>
