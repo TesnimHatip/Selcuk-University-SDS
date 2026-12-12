@@ -11,7 +11,8 @@ interface AuthContextValue {
   status: AuthStatus;
   user: User | null;
   login: (email: string, password: string) => Promise<User>;
-  logout: () => void;
+  /** Ends the session on the server (recorded in the audit trail), then locally. */
+  logout: () => Promise<void>;
   /** Stores a new token/user pair (e.g. after a password change). */
   setSession: (token: string, user: User) => void;
   refreshUser: () => Promise<void>;
@@ -81,9 +82,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient, setSession],
   );
 
+  const logout = useCallback(async () => {
+    // The local session ends in any case; without a connection the token expires on its own.
+    await authService.logout().catch(() => undefined);
+    clearSession();
+  }, [clearSession]);
+
   const value = useMemo<AuthContextValue>(
-    () => ({ status, user, login, logout: clearSession, setSession, refreshUser, retrySession: restore }),
-    [status, user, login, clearSession, setSession, refreshUser, restore],
+    () => ({ status, user, login, logout, setSession, refreshUser, retrySession: restore }),
+    [status, user, login, logout, setSession, refreshUser, restore],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

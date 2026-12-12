@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Save } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '../../components/ui/Badge';
@@ -10,7 +10,6 @@ import { ErrorState, LoadingState } from '../../components/ui/States';
 import { Table, TBody, TD, TH, THead, TR } from '../../components/ui/Table';
 import { formatDateTime } from '../../lib/format';
 import { p4, useAiStatus } from '../../services/phase4Service';
-import { adminCrumbs } from './AdminLayout';
 import { useSettingsForm } from './useSettingsForm';
 
 const TASK: Record<string, string> = { CEVAP_ANAHTARI: 'Cevap anahtarı', OC_ESLESTIRME: 'Çıktı eşleştirme', DEGERLENDIRME: 'Değerlendirme', PUAN_ONERISI: 'Puan önerisi' };
@@ -19,6 +18,12 @@ const STATUS: Record<string, string> = { BASARILI: 'Başarılı', HATA: 'Hata', 
 /** /yonetim/yapay-zeka — Dekanlık: AI data policy (KVKK), analysis thresholds, AI request log. */
 export function AiSettingsPage() {
   const status = useAiStatus();
+  const queryClient = useQueryClient();
+  const save = async () => {
+    await form.save();
+    // The provider status depends on the permission that was just saved.
+    await queryClient.invalidateQueries({ queryKey: ['ai'] });
+  };
   const form = useSettingsForm((s) => ({ aiPolicy: s.aiPolicy, analysis: s.analysis }));
   const [page, setPage] = useState(1);
   const requests = useQuery({ queryKey: ['ai', 'requests', page], queryFn: () => p4.aiRequests(page) });
@@ -26,11 +31,11 @@ export function AiSettingsPage() {
 
   return (
     <>
-      <PageHeader breadcrumbs={adminCrumbs('Yapay Zekâ ve Veri Koruma')} title="Yapay Zekâ ve Veri Koruma" description="Sağlayıcı ve API anahtarı sunucu ortam değişkenlerinden okunur; anahtar gösterilmez." />
+      <PageHeader title="Yapay Zekâ ve Analiz" description="Yapay zekâ isteğe bağlıdır; kapalıyken bütün işler elle yapılabilir." />
       {form.query.isLoading && <LoadingState />}
       {!!form.query.error && <ErrorState error={form.query.error} />}
       <Card>
-        <CardHeader title="Sağlayıcı durumu" />
+        <CardHeader title="Durum" description="Anahtar yalnızca sunucuda tutulur ve hiçbir ekranda gösterilmez." />
         <CardBody className="text-sm">
           {status.data ? (
             <div className="flex flex-wrap items-center gap-2">
@@ -45,7 +50,7 @@ export function AiSettingsPage() {
       {d && (
         <>
           <Card className="mt-6">
-            <CardHeader title="Veri işleme izinleri (KVKK)" description="İzinler varsayılan olarak kapalıdır. Öğrenci adı, numarası ve e-posta adresi hiçbir durumda gönderilmez." />
+            <CardHeader title="Veri izinleri" description="İkisi de başlangıçta kapalıdır. Öğrenci adı, numarası ve e-postası gönderilmez; serbest metindeki dolaylı bilgiler için öğretim elemanı belgeyi kontrol etmelidir." />
             <CardBody className="space-y-3 text-sm">
               <label className="flex items-start gap-3">
                 <input type="checkbox" className="mt-1" checked={d.aiPolicy.allowExternalProcessing} onChange={(e) => form.setDraft((x) => (x ? { ...x, aiPolicy: { ...x.aiPolicy, allowExternalProcessing: e.target.checked } } : x))} />
@@ -67,7 +72,7 @@ export function AiSettingsPage() {
           </Card>
           <div className="mt-4 flex justify-end gap-2">
             <Button variant="secondary" onClick={form.reset} disabled={!form.dirty || form.saving}>Değişiklikleri Geri Al</Button>
-            <Button icon={<Save className="size-4" />} onClick={form.save} loading={form.saving} disabled={!form.dirty}>Kaydet</Button>
+            <Button icon={<Save className="size-4" />} onClick={save} loading={form.saving} disabled={!form.dirty}>Kaydet</Button>
           </div>
         </>
       )}

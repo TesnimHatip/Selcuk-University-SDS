@@ -1,4 +1,4 @@
-export type Role = 'DEKANLIK' | 'BOLUM_BASKANI' | 'OGRETIM_ELEMANI' | 'YARDIMCI_OGRETIM_ELEMANI';
+export type Role = 'DEKANLIK' | 'BOLUM_BASKANI' | 'OGRETIM_ELEMANI' | 'YARDIMCI_OGRETIM_ELEMANI' | 'BILGI_ISLEM';
 export type AssignmentRole = 'SORUMLU' | 'YARDIMCI';
 
 export interface DepartmentRef {
@@ -17,6 +17,7 @@ export interface User {
   /** Set when the database still stores a Phase 1/2 role value (before migration). */
   legacyRole?: string;
   department: string | DepartmentRef | null;
+  faculty?: string | DepartmentRef | null;
   isActive: boolean;
   mustChangePassword: boolean;
   lastLoginAt?: string;
@@ -196,6 +197,9 @@ export interface SystemSettings {
 }
 
 export interface AdminOverview {
+  faculty?: { _id: string; code: string; name: string } | null;
+  departmentCount?: number;
+  activeHeadCount?: number;
   openTerms: { _id: string; academicYear: string; season: TermSeason }[];
   userCount: number;
   activeUserCount: number;

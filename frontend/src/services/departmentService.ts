@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, unwrap } from '../lib/api';
+import type { PlanPayload } from './courseService';
 import type {
   BolognaImport,
   BolognaProvider,
@@ -11,7 +12,6 @@ import type {
   OfferingPolicyVersion,
   OfferingRow,
   OfferingStatus,
-  PolicyComponent,
   ResolvedPolicy,
   User,
 } from '../types';
@@ -59,7 +59,7 @@ export const departmentService = {
   setInstructors: (d: string, courseId: string, instructorIds: string[]) => unwrap(api.put(`${base(d)}/offerings/${courseId}/instructors`, { instructorIds })),
   policy: (d: string, courseId: string) =>
     unwrap<{ policy: ResolvedPolicy; history: OfferingPolicyVersion[] }>(api.get(`${base(d)}/offerings/${courseId}/assessment-policy`)),
-  savePolicy: (d: string, courseId: string, body: { components: PolicyComponent[]; makeupReplacesFinal: boolean; note?: string }) =>
+  savePolicy: (d: string, courseId: string, body: PlanPayload) =>
     unwrap(api.put(`${base(d)}/offerings/${courseId}/assessment-policy`, body)),
   completion: (d: string, termId: string) =>
     unwrap<{ offerings: CompletionRow[] }>(api.get(`${base(d)}/completion`, { params: { termId } })).then((r) => r.offerings),

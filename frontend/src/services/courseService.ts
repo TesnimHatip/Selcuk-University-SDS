@@ -6,11 +6,22 @@ import type {
   CourseDetail,
   OfferingPolicyVersion,
   PeriodsResponse,
+  BonusRule,
   PolicyComponent,
+  PolicyGroup,
   ResolvedPolicy,
   TermEvaluationResponse,
   User,
 } from '../types';
+
+/** Assessment plan of a course: groups or flat components. */
+export interface PlanPayload {
+  components?: PolicyComponent[];
+  groups?: PolicyGroup[];
+  bonusRule?: BonusRule | null;
+  makeupReplacesFinal: boolean;
+  note?: string;
+}
 
 export interface CourseListFilter {
   termId?: string;
@@ -38,13 +49,14 @@ export const courseService = {
   assignAssistant: (id: string, userId: string) => unwrap(api.post(`/courses/${id}/assistants`, { userId })),
   revokeAssistant: (id: string, userId: string, reason?: string) => unwrap(api.delete(`/courses/${id}/assistants/${userId}`, { data: { reason } })),
   policy: (id: string) => unwrap<{ policy: ResolvedPolicy; history: OfferingPolicyVersion[] }>(api.get(`/courses/${id}/assessment-policy`)),
-  savePolicy: (id: string, body: { components: PolicyComponent[]; makeupReplacesFinal: boolean; note?: string }) =>
+  savePolicy: (id: string, body: PlanPayload) =>
     unwrap<{ policy: ResolvedPolicy; history: OfferingPolicyVersion[] }>(api.put(`/courses/${id}/assessment-policy`, body)),
+  setTermBonus: (id: string, body: { studentNumber: string; points: number; reason: string }) => unwrap<TermEvaluationResponse>(api.put(`/courses/${id}/term-bonus`, body)),
   termEvaluation: (id: string) => unwrap<TermEvaluationResponse>(api.get(`/courses/${id}/term-evaluation`)),
   finalizeTermEvaluation: (id: string, reason?: string) => unwrap<TermEvaluationResponse>(api.post(`/courses/${id}/term-evaluation/finalize`, { reason })),
 };
 
-export const usePeriods = () => useQuery({ queryKey: courseKeys.periods, queryFn: courseService.periods });
+export const usePeriods = (enabled = true) => useQuery({ queryKey: courseKeys.periods, queryFn: courseService.periods, enabled });
 
 export const useMyCourses = (f: CourseListFilter, enabled = true) =>
   useQuery({ queryKey: courseKeys.list(f), queryFn: () => courseService.list(f), enabled });

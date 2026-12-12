@@ -381,8 +381,10 @@ async function main() {
   check('PUANI_DAGIT: score rescaled over the remaining 19 questions', Math.abs(s0.rawScore - Math.round(((correctOthers * 5 * 100) / 95) * 100) / 100) < 0.011, { raw: s0.rawScore });
   r = await call('PUT', `/exams/${cId}/answer-key`, ayse.token, keyPayload(cKeys, 100, { cancelledQuestions: [21] }));
   check('cancelling a non-existent question -> 400', r.status === 400);
+  r = await call('GET', '/audit/logs?action=ANSWER_KEY_SAVED', ayse.token);
+  check('answer-key changes are audited for the course team', r.status === 200 && r.json.data.logs.some((l: Json) => l.summary.includes('iptal: 3')), r.json.data?.logs?.[0]);
   r = await call('GET', '/admin/audit-logs?action=ANSWER_KEY_SAVED', mehmet.token);
-  check('answer-key changes are audited', r.json.data.logs.some((l: Json) => l.summary.includes('iptal: 3')));
+  check('the head sees the action but not the key details', r.status === 200 && r.json.data.logs.length > 0 && !r.json.data.logs.some((l: Json) => l.summary.includes('iptal: 3')), r.json.data?.logs?.[0]);
 
   console.log('# 12-14, 16. professor sample files, uncertain numbers, answer-key candidates, booklet mapping');
   const opticalPath = path.join(FIXTURES, 'ornek_optik_cikti.txt');

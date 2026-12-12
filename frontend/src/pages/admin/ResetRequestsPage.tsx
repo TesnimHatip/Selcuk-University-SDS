@@ -5,7 +5,6 @@ import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { ConfirmDialog, Dialog } from '../../components/ui/Dialog';
 import { TextAreaField } from '../../components/ui/FormControls';
-import { PageHeader } from '../../components/ui/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/States';
 import { TBody, TD, TH, THead, TR, Table } from '../../components/ui/Table';
 import { useToast } from '../../context/ToastContext';
@@ -15,7 +14,6 @@ import { formatDateTime } from '../../lib/format';
 import { fullName } from '../../lib/roles';
 import { adminService, useAdminMutation, useResetRequests } from '../../services/adminService';
 import type { PasswordResetRequest, ResetRequestStatus } from '../../types';
-import { adminCrumbs } from './AdminLayout';
 import { TemporaryPasswordDialog } from './TemporaryPasswordDialog';
 
 const TABS: { value: ResetRequestStatus; label: string }[] = [
@@ -32,7 +30,7 @@ const STATUS_BADGE: Record<ResetRequestStatus, { tone: 'gold' | 'success' | 'dan
 
 const requestOwner = (r: PasswordResetRequest) => (r.user ? fullName(r.user) : 'Silinmiş kullanıcı');
 
-export function ResetRequestsPage() {
+export function ResetRequests() {
   const toast = useToast();
   const [tab, setTab] = useState<ResetRequestStatus>('BEKLEYEN');
   const { data, isLoading, error, refetch } = useResetRequests(tab);
@@ -73,12 +71,6 @@ export function ResetRequestsPage() {
 
   return (
     <>
-      <PageHeader
-        breadcrumbs={adminCrumbs('Şifre Talepleri')}
-        title="Şifre Sıfırlama Talepleri"
-        description="Öğretim üyelerinin “Şifremi Unuttum” talepleri. Onaylanan taleplerde kullanıcıya geçici şifre oluşturulur."
-      />
-
       <Card>
         <div role="tablist" aria-label="Talep durumu" className="flex gap-1 overflow-x-auto border-b border-line px-3 pt-3">
           {TABS.map(({ value, label }) => (

@@ -23,7 +23,7 @@ import {
   useProviders,
 } from '../../services/departmentService';
 import type { BolognaImport, BolognaProviderId, FieldChange, ImportChangeType } from '../../types';
-import { departmentCrumbs, useDepartmentContext } from './DepartmentLayout';
+import { useDepartmentContext } from './DepartmentLayout';
 
 const CATEGORY = { ZORUNLU: 'Zorunlu', SECMELI: 'Seçmeli' } as const;
 const STATUS_LABEL = { BEKLIYOR: 'Onay bekliyor', UYGULANDI: 'Uygulandı', REDDEDILDI: 'Reddedildi' } as const;
@@ -62,7 +62,6 @@ export function BolognaPage() {
       <PageHeader
         title="Bologna Dersleri"
         description="Bölümün Bologna ders kataloğu. Değişiklikler onayınızla yeni sürüm olarak uygulanır."
-        breadcrumbs={departmentCrumbs(department, 'Bologna Dersleri')}
         actions={
           <>
             <Button variant="secondary" icon={<CloudDownload className="size-4" />} onClick={() => setFetchOpen(true)}>
@@ -264,7 +263,7 @@ export function ImportReviewPage() {
       <PageHeader
         title="Bologna Değişikliklerini İncele"
         description={data ? `${data.source.label} · ${formatDateTime(data.createdAt)}` : undefined}
-        breadcrumbs={[...departmentCrumbs(department, 'Bologna Dersleri').slice(0, 1), { label: 'Bologna Dersleri', to: '/bolum/bologna' }, { label: 'İnceleme' }]}
+        breadcrumbs={[{ label: 'Bologna Dersleri', to: '/bolum/bologna' }, { label: 'İnceleme' }]}
         actions={data && <Badge tone={STATUS_TONE[data.status]}>{STATUS_LABEL[data.status]}</Badge>}
       />
       {isLoading && <LoadingState />}

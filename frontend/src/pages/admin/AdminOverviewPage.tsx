@@ -1,98 +1,100 @@
-import { BookOpen, CalendarRange, ChevronRight, KeyRound, Link2, ShieldCheck, Users } from 'lucide-react';
+import { Building2, CalendarRange, ChevronRight, KeyRound, Users } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Card } from '../../components/ui/Card';
+import { Badge } from '../../components/ui/Badge';
+import { ButtonLink } from '../../components/ui/Button';
+import { Card, CardBody, CardHeader } from '../../components/ui/Card';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { ErrorState, LoadingState } from '../../components/ui/States';
 import { useAuth } from '../../context/AuthContext';
-import { cn } from '../../lib/cn';
-import { isDean, termName } from '../../lib/roles';
-import { useAdminOverview } from '../../services/adminService';
+import { formatDateTime } from '../../lib/format';
+import { isTechnical, termName } from '../../lib/roles';
+import { useAdminOverview, useDepartments } from '../../services/adminService';
+import { useAuditLogs } from '../../services/auditService';
 
-interface StatProps {
-  label: string;
-  value: number;
-  hint: string;
-  icon: typeof Users;
-  to: string;
-  highlight?: boolean;
-}
-
-function Stat({ label, value, hint, icon: Icon, to, highlight }: StatProps) {
+/** One figure with the screen it leads to. */
+export function StatLink({ to, icon, label, value, note, alert }: { to: string; icon: ReactNode; label: string; value: ReactNode; note?: ReactNode; alert?: boolean }) {
   return (
-    <Link to={to} className="group block">
-      <Card className={cn('p-5 transition-all group-hover:border-gold-500 group-hover:shadow-raised', highlight && 'border-gold-400')}>
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-medium text-muted">{label}</span>
-          <span
-            className={cn(
-              'flex size-9 items-center justify-center rounded-lg',
-              highlight ? 'bg-gold-500 text-ink' : 'bg-page text-ink-700',
-            )}
-          >
-            <Icon className="size-4" />
-          </span>
-        </div>
-        <div className="mt-3 text-3xl font-semibold text-ink tabular-nums">{value}</div>
-        <div className="mt-1 flex items-center justify-between text-xs text-muted">
-          {hint}
-          <ChevronRight className="size-4 text-subtle group-hover:text-ink" />
-        </div>
+    <Link to={to} className="group block h-full rounded-xl">
+      <Card className={`flex h-full items-center gap-4 p-4 transition-colors group-hover:border-gold-500 ${alert ? 'border-gold-500 bg-gold-50' : ''}`}>
+        <span className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${alert ? 'bg-gold-500 text-ink' : 'bg-page text-ink-700'}`}>{icon}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm text-muted">{label}</span>
+          <span className="block text-xl font-semibold text-ink tabular-nums">{value}</span>
+          {note && <span className="block truncate text-xs text-muted">{note}</span>}
+        </span>
+        <ChevronRight className="size-5 shrink-0 text-subtle group-hover:text-ink" />
       </Card>
     </Link>
   );
 }
 
+/** Last entries of the person's audit scope. */
+export function RecentActivity({ to, view }: { to: string; view?: 'yonetim' | 'ders' }) {
+  const logs = useAuditLogs({ page: 1, view });
+  return (
+    <Card>
+      <CardHeader title="Son işlemler" actions={<ButtonLink size="sm" variant="ghost" to={to}>Tümünü Gör</ButtonLink>} />
+      {logs.isLoading && <LoadingState className="py-8" />}
+      {logs.error && <ErrorState error={logs.error} className="py-8" />}
+      <ul className="divide-y divide-line">
+        {logs.data?.logs.slice(0, 6).map((l) => (
+          <li key={l._id} className="px-5 py-3 text-sm">
+            <p className="text-ink">{l.summary}</p>
+            <p className="mt-0.5 text-xs text-muted">{l.actorName}, {formatDateTime(l.createdAt)}</p>
+          </li>
+        ))}
+        {logs.data?.logs.length === 0 && <li className="px-5 py-6 text-center text-sm text-muted">Henüz işlem yok.</li>}
+      </ul>
+    </Card>
+  );
+}
+
+/** Landing page of Dekanlık and of the technical administrator. */
 export function AdminOverviewPage() {
   const { user } = useAuth();
-  const dean = isDean(user);
+  const technical = isTechnical(user);
   const { data, isLoading, error, refetch } = useAdminOverview();
-  const open = data?.openTerms.map(termName).join(', ') || 'Açık dönem yok';
+  const departments = useDepartments();
+  const withoutHead = departments.data?.filter((d) => d.isActive && !d.head) ?? [];
 
   return (
     <>
-      <PageHeader
-        title={dean ? 'Dekanlık Yönetimi' : 'Bölüm Yönetimi'}
-        description={
-          dean
-            ? 'Fakülte, bölüm, dönem, kullanıcı ve değerlendirme ayarları.'
-            : 'Bölümünüzün kullanıcıları, şifre talepleri ve işlem kayıtları.'
-        }
-      />
+      <PageHeader title={technical ? 'Sistem Yönetimi' : data?.faculty?.name ?? 'Dekanlık'} />
       {isLoading && <LoadingState />}
       {error && <ErrorState error={error} onRetry={() => refetch()} />}
       {data && (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <Stat
-            label="Bekleyen Şifre Talebi"
-            value={data.pendingResetCount}
-            hint="İncelenmeyi bekliyor"
-            icon={KeyRound}
-            to="/yonetim/sifre-talepleri"
-            highlight={data.pendingResetCount > 0}
-          />
-          <Stat
-            label="Aktif Öğretim Elemanı"
-            value={data.instructorCount}
-            hint={`${data.activeUserCount} / ${data.userCount} kullanıcı aktif`}
-            icon={Users}
-            to="/yonetim/kullanicilar"
-          />
-          <Stat label="Açık Dönemdeki Aktif Ders" value={data.activeOfferingCount} hint={open} icon={BookOpen} to={dean ? '/yonetim/dersler' : '/bolum'} />
-          {dean && (
-            <>
-              <Stat label="Dekanlık Hesabı" value={data.deanCount} hint="Aktif Dekanlık Yönetimi hesabı" icon={ShieldCheck} to="/yonetim/kullanicilar" />
-              <Stat label="Açık Dönem" value={data.openTerms.length} hint="Akademik dönemleri yönetin" icon={CalendarRange} to="/yonetim/donemler" />
-              <Stat
-                label="Eşleştirilmemiş Eski Ders"
-                value={data.legacyCourseCount}
-                hint="Dönem/bölüm bilgisi bekleyen Faz 1-2 kayıtları"
-                icon={Link2}
-                to="/yonetim/eski-kayitlar"
-                highlight={data.legacyCourseCount > 0}
-              />
-            </>
-          )}
-        </div>
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <StatLink to="/yonetim/kullanicilar?sekme=talepler" icon={<KeyRound className="size-5" />} label="Bekleyen şifre talebi" value={data.pendingResetCount} alert={data.pendingResetCount > 0} />
+            <StatLink to="/yonetim/kullanicilar" icon={<Users className="size-5" />} label={technical ? 'Yönetici hesabı' : 'Aktif hesap'} value={data.activeUserCount} note={`Toplam ${data.userCount}`} />
+            {technical ? (
+              <StatLink to="/yonetim/fakulteler" icon={<Building2 className="size-5" />} label="Fakülte ve bölüm" value={departments.data?.length ?? '–'} note="Tanımlı bölüm sayısı" />
+            ) : (
+              <>
+                <StatLink to="/yonetim/bolumler" icon={<Building2 className="size-5" />} label="Bölüm" value={data.departmentCount ?? 0} note={withoutHead.length ? `${withoutHead.length} bölümün başkanı yok` : 'Tüm bölümlerin başkanı var'} alert={withoutHead.length > 0} />
+                <StatLink to="/yonetim/donemler" icon={<CalendarRange className="size-5" />} label="Açık dönem" value={data.openTerms.length ? data.openTerms.map(termName).join(', ') : 'Yok'} alert={data.openTerms.length === 0} />
+              </>
+            )}
+          </div>
+          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+            {!technical && (
+              <Card>
+                <CardHeader title="Bölümler" actions={<ButtonLink size="sm" variant="ghost" to="/yonetim/bolumler">Yönet</ButtonLink>} />
+                <CardBody className="space-y-3 text-sm">
+                  {departments.data?.map((d) => (
+                    <div key={d._id} className="flex items-center justify-between gap-3">
+                      <span className="text-ink">{d.name}</span>
+                      {d.head ? <span className="text-muted">{d.head.user.name} {d.head.user.surname}</span> : <Badge tone="gold">Başkan atanmadı</Badge>}
+                    </div>
+                  ))}
+                  {departments.data?.length === 0 && <p className="text-muted">Henüz bölüm yok.</p>}
+                </CardBody>
+              </Card>
+            )}
+            <RecentActivity to="/yonetim/islem-kayitlari" />
+          </div>
+        </>
       )}
     </>
   );

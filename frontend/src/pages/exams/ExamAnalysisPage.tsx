@@ -1,6 +1,6 @@
-import { FilePen, GitCompareArrows, Link2 } from 'lucide-react';
+import { FilePen, Link2 } from 'lucide-react';
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Badge } from '../../components/ui/Badge';
 import { ButtonLink } from '../../components/ui/Button';
@@ -13,17 +13,20 @@ import { EVALUATION_LABELS, examPath } from '../../lib/exams';
 import { useExam } from '../../services/examService';
 import { useStatistics } from '../../services/phase4Service';
 import type { AdvancedAnalysis } from '../../types/phase4';
+import { Tabs } from '../../components/ui/Tabs';
 import { EvaluationPanel } from '../phase4/EvaluationPanel';
-import { fmtCell, fmtPct, ReportButtons } from '../phase4/common';
+import { fmtCell, fmtPct } from '../phase4/common';
+import { PapersPanel } from '../reports/PapersPanel';
+import { SubmitReportCard } from '../reports/SubmitReportCard';
 
 const TABS = [
-  { id: 'sinif', label: 'Sınıf' },
+  { id: 'sinif', label: 'Genel Başarı' },
   { id: 'soru', label: 'Sorular' },
-  { id: 'acik', label: 'Açık Uçlu' },
   { id: 'cikti', label: 'Öğrenme Çıktıları' },
   { id: 'ogrenci', label: 'Öğrenciler' },
-  { id: 'degerlendirme', label: 'Değerlendirme' },
-  { id: 'rapor', label: 'Raporlar' },
+  { id: 'kagit', label: 'Sınav Kâğıtları' },
+  { id: 'degerlendirme', label: 'Değerlendirme Metni' },
+  { id: 'rapor', label: 'Rapor' },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
@@ -77,7 +80,7 @@ function QuestionTab({ a }: { a: AdvancedAnalysis }) {
   if (!mc.length) return <Card><EmptyState title="Çoktan seçmeli soru yok" /></Card>;
   return (
     <Card>
-      <CardHeader title="Soru bazlı analiz" description="Soru numaraları A kitapçığına göredir." actions={a.coverage?.partial ? <Badge tone="gold">Kısmi Analiz · {a.coverage.label}</Badge> : undefined} />
+      <CardHeader title="Çoktan seçmeli sorular" description="Soru numaraları ve şıklar A kitapçığına göredir." actions={a.coverage?.partial ? <Badge tone="gold">Kısmi Analiz · {a.coverage.label}</Badge> : undefined} />
       <div className="overflow-x-auto">
         <Table>
           <THead><TR><TH>Soru</TH><TH>Öğrenci</TH><TH>Doğru</TH><TH>Yanlış</TH><TH>Boş</TH><TH>Geçersiz</TH><TH>A</TH><TH>B</TH><TH>C</TH><TH>D</TH><TH>E</TH><TH>Ort. puan</TH><TH>Güçlük p</TH><TH>Ayırt edicilik D</TH><TH>Çıktılar</TH></TR></THead>
@@ -100,7 +103,9 @@ function QuestionTab({ a }: { a: AdvancedAnalysis }) {
           </TBody>
         </Table>
       </div>
+      {a.questions.some((q) => q.optionNote) && <CardBody className="pb-0 text-sm text-gold-700">{[...new Set(a.questions.map((q) => q.optionNote).filter(Boolean))].join(' ')}</CardBody>}
       <CardBody className="space-y-1 text-xs text-muted">
+        <p>{a.methods.optionDistribution}</p>
         <p>{a.methods.difficulty}</p>
         <p>{a.methods.discrimination}</p>
       </CardBody>
@@ -113,7 +118,7 @@ function OpenTab({ a, examId }: { a: AdvancedAnalysis; examId: string }) {
   if (!open.length) return <Card><EmptyState title="Açık uçlu soru yok" /></Card>;
   return (
     <Card>
-      <CardHeader title="Açık uçlu sorular" actions={<ButtonLink size="sm" variant="secondary" to={`/sinavlar/${examId}/acik-uclu-puanlama`}>Puanlama ve AI Puan Önerisi</ButtonLink>} />
+      <CardHeader title="Açık uçlu sorular" actions={<ButtonLink size="sm" variant="secondary" to={`/sinavlar/${examId}/acik-uclu-puanlama`}>Puanlama</ButtonLink>} />
       <Table>
         <THead><TR><TH>Soru</TH><TH>Maks. puan</TH><TH>Ortalama</TH><TH>Puanlanan</TH><TH>Eksik puanlama</TH>{open[0].scoreDistribution?.map((b) => <TH key={b.range}>{b.range}</TH>)}<TH>Çıktılar</TH></TR></THead>
         <TBody>
@@ -140,7 +145,7 @@ function OutcomeTab({ a, examId }: { a: AdvancedAnalysis; examId: string }) {
   if (!a.outcomes.length) return <Card><EmptyState title="Öğrenme çıktısı tanımlı değil" /></Card>;
   return (
     <div className="space-y-4">
-      <div className="flex justify-end"><ButtonLink to={`/sinavlar/${examId}/ogrenme-ciktisi-eslestir`} variant="secondary" icon={<Link2 className="size-4" />}>Eşleştirmeyi Düzenle / AI ile Eşleştir</ButtonLink></div>
+      <div className="flex justify-end"><ButtonLink to={`/sinavlar/${examId}/ogrenme-ciktisi-eslestir`} variant="secondary" icon={<Link2 className="size-4" />}>Eşleştirmeyi Düzenle</ButtonLink></div>
       {a.outcomes.map((o) => (
         <Card key={o.code}>
           <CardHeader
@@ -189,11 +194,10 @@ function CoverageBanner({ a, examId }: { a: AdvancedAnalysis; examId: string }) 
 function StudentTab({ a }: { a: AdvancedAnalysis }) {
   const [sel, setSel] = useState<string | null>(null);
   const s = a.students.find((x) => x.studentId === sel);
-  const rep = Object.entries(a.representatives) as [keyof AdvancedAnalysis['representatives'], string | null][];
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
       <Card>
-        <CardHeader title="Öğrenciler" description={`Temsili kâğıtlar: ${rep.map(([k, id]) => `${{ yuksek: 'yüksek', orta: 'orta', dusuk: 'düşük' }[k]} ${a.students.find((x) => x.studentId === id)?.studentNumber ?? '—'}`).join(' · ')}`} />
+        <CardHeader title="Öğrenciler" />
         <div className="max-h-[70vh] overflow-auto">
           <Table>
             <THead><TR><TH>Numara</TH><TH>Ad Soyad</TH><TH>Kitapçık</TH><TH>Puan</TH></TR></THead>
@@ -201,7 +205,7 @@ function StudentTab({ a }: { a: AdvancedAnalysis }) {
               {a.students.map((x) => (
                 <TR key={x.studentId} onClick={() => setSel(x.studentId)} className={`cursor-pointer ${sel === x.studentId ? 'bg-gold-50' : ''}`}>
                   <TD className="tabular-nums">{x.studentNumber}</TD>
-                  <TD>{x.fullName} {Object.values(a.representatives).includes(x.studentId) && <Badge tone="gold">Temsili</Badge>}</TD>
+                  <TD>{x.fullName}</TD>
                   <TD>{x.bookletType ?? '—'}</TD>
                   <TD className="tabular-nums">{x.attended ? fmtCell(x.finalScore) : <span className="text-xs text-muted">{x.attendanceLabel ?? 'Girmedi'}</span>}</TD>
                 </TR>
@@ -244,38 +248,14 @@ function StudentTab({ a }: { a: AdvancedAnalysis }) {
   );
 }
 
-function ReportsTab({ examId, courseId }: { examId: string; courseId: string }) {
-  const rows: { type: Parameters<typeof ReportButtons>[0]['type']; label: string; scope: { examId?: string; courseId?: string; anonymize?: boolean } }[] = [
-    { type: 'SINAV_BASARI', label: 'Sınav Başarı Raporu', scope: { examId } },
-    { type: 'SORU_ANALIZ', label: 'Soru Bazlı Analiz Raporu', scope: { examId } },
-    { type: 'OGRENME_CIKTISI', label: 'Öğrenme Çıktısı Raporu', scope: { examId } },
-    { type: 'OGRENCI_PERFORMANS', label: 'Öğrenci Performans Raporu', scope: { examId } },
-    { type: 'OGRENCI_PERFORMANS', label: 'Öğrenci Performans Raporu (anonim)', scope: { examId, anonymize: true } },
-    { type: 'DONEM_DEGERLENDIRME', label: 'Dönem Değerlendirme Raporu', scope: { courseId } },
-    { type: 'MUDEK', label: 'MÜDEK Değerlendirme Raporu', scope: { courseId } },
-    { type: 'IYILESTIRME', label: 'İyileştirme Raporu', scope: { courseId } },
-  ];
-  return (
-    <Card>
-      <CardHeader title="Raporlar" description="Dosyalar bu sayfadaki değerlerle aynı hesaplama servisinden üretilir. Önizleme için Raporlar sayfasını kullanın." actions={<ButtonLink size="sm" variant="secondary" to={`/raporlar?examId=${examId}&courseId=${courseId}`}>Rapor Önizleme</ButtonLink>} />
-      <CardBody className="space-y-3">
-        {rows.map((r) => (
-          <div key={r.label} className="flex flex-wrap items-center justify-between gap-2 border-b border-line/60 pb-3">
-            <span className="font-medium text-ink">{r.label}</span>
-            <ReportButtons type={r.type} scope={r.scope} />
-          </div>
-        ))}
-      </CardBody>
-    </Card>
-  );
-}
-
 /** /sinavlar/:examId/analiz — advanced analysis from the shared backend statistics service. */
 export function ExamAnalysisPage() {
   const { examId = '' } = useParams();
   const exam = useExam(examId);
   const stats = useStatistics(examId);
-  const [tab, setTab] = useState<TabId>('sinif');
+  const [params, setParams] = useSearchParams();
+  const tab = (TABS.find((t) => t.id === params.get('sekme'))?.id ?? 'sinif') as TabId;
+  const setTab = (id: TabId) => setParams(id === 'sinif' ? {} : { sekme: id }, { replace: true });
 
   if (exam.isLoading || stats.isLoading) return <LoadingState label="Analiz hazırlanıyor..." />;
   if (exam.error || stats.error || !exam.data || !stats.data) {
@@ -291,41 +271,39 @@ export function ExamAnalysisPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: 'Derslerim', to: '/dersler' }, { label: e.course.courseCode, to: `/dersler/${e.course._id}` }, { label: `${e.label} — Analiz` }]}
-        title={`${e.course.courseCode} · ${e.label} — Analiz`}
+        breadcrumbs={[{ label: 'Derslerim', to: '/dersler' }, { label: e.course.courseCode, to: `/dersler/${e.course._id}` }, { label: `${e.label} sonuçları` }]}
+        title={`${e.course.courseCode} ${e.label} sonuçları`}
         description={
           <span className="flex flex-wrap items-center gap-2">
             <Badge tone="dark">{EVALUATION_LABELS[e.evaluationType]}</Badge>
             {e.status === 'COMPLETED' ? <Badge tone="success">Tamamlandı</Badge> : <Badge tone="gold">Değerlendirme tamamlanmadı</Badge>}
-            <span>Maksimum puan {fmtCell(a.classLevel.maxScore)} · {a.questions.length} soru · {a.outcomes.length} öğrenme çıktısı</span>
+            <span>{a.questions.length} soru, en yüksek {fmtCell(a.classLevel.maxScore)} puan</span>
           </span>
         }
         actions={
           <div className="flex flex-wrap gap-2">
-            <ButtonLink to={`/dersler/${e.course._id}/donem-karsilastirmasi`} variant="secondary" icon={<GitCompareArrows className="size-4" />}>Dönem Karşılaştırması</ButtonLink>
             <ButtonLink to={examPath(e._id)} variant="secondary" icon={<FilePen className="size-4" />}>Sınavı Düzenle</ButtonLink>
           </div>
         }
       />
-      <div role="tablist" aria-label="Analiz bölümleri" className="mb-4 flex flex-wrap gap-1 rounded-lg border border-line bg-white p-1">
-        {TABS.map((t) => (
-          <button key={t.id} role="tab" type="button" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={`rounded-md px-3 py-1.5 text-sm font-medium ${tab === t.id ? 'bg-ink text-white' : 'text-ink-700 hover:bg-ink/5'}`}>
-            {t.label}
-          </button>
-        ))}
-      </div>
-      {tab !== 'rapor' && tab !== 'degerlendirme' && tab !== 'sinif' && <CoverageBanner a={a} examId={examId} />}
-      {a.classLevel.graded === 0 && tab !== 'rapor' && tab !== 'degerlendirme' ? (
+      <Tabs<TabId> className="mb-6" label="Sonuç bölümleri" value={tab} onChange={setTab} items={[...TABS]} />
+      {(tab === 'soru' || tab === 'cikti') && <CoverageBanner a={a} examId={examId} />}
+      {a.classLevel.graded === 0 && tab !== 'rapor' && tab !== 'degerlendirme' && tab !== 'kagit' ? (
         <Card><EmptyState title="Henüz puanlanmış öğrenci yok" description="Sınav adımları tamamlandığında sonuçlar burada gösterilir." /></Card>
       ) : (
         <>
           {tab === 'sinif' && <ClassTab a={a} />}
-          {tab === 'soru' && <QuestionTab a={a} />}
-          {tab === 'acik' && <OpenTab a={a} examId={examId} />}
+          {tab === 'soru' && <div className="space-y-6">{a.questions.some((q) => q.type === 'COKTAN_SECMELI') && <QuestionTab a={a} />}{a.questions.some((q) => q.type === 'ACIK_UCLU') && <OpenTab a={a} examId={examId} />}</div>}
           {tab === 'cikti' && <OutcomeTab a={a} examId={examId} />}
           {tab === 'ogrenci' && <StudentTab a={a} />}
           {tab === 'degerlendirme' && <EvaluationPanel examId={examId} writable={e.access?.writable !== false} />}
-          {tab === 'rapor' && <ReportsTab examId={examId} courseId={e.course._id} />}
+          {tab === 'kagit' && <PapersPanel examId={examId} />}
+          {tab === 'rapor' && (
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+              <SubmitReportCard type="SINAV_DEGERLENDIRME" examId={examId} courseId={e.course._id} title={`${e.label} raporu`} canSend={e.access?.assignmentRole === 'SORUMLU'} blocked={e.status === 'COMPLETED' ? undefined : 'Raporu göndermek için önce sınav değerlendirmesini tamamlayın.'} />
+              <Card className="self-start p-5 text-sm"><p className="font-medium text-ink">Başka bir rapor mu gerekiyor?</p><p className="mt-1 text-muted">Soru analizi, çıktı raporu ve öğrenci sonuçlarını ayrı ayrı indirebilirsiniz.</p><ButtonLink size="sm" variant="secondary" className="mt-3" to={`/raporlar?sekme=indir&examId=${examId}&courseId=${e.course._id}`}>Tüm Raporlar</ButtonLink></Card>
+            </div>
+          )}
         </>
       )}
     </>

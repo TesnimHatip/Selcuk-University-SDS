@@ -1,4 +1,4 @@
-import { AlertTriangle, Ban, CheckCircle2, FileKey2, Keyboard, Plus, Save, ScanLine, Search, Sparkles, Trash2 } from 'lucide-react';
+import { AlertTriangle, Ban, CheckCircle2, FileSearch, Keyboard, Plus, Save, ScanLine, Search, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Badge } from '../../../components/ui/Badge';
 import { Button, ButtonLink, IconButton } from '../../../components/ui/Button';
@@ -12,7 +12,8 @@ import { cn } from '../../../lib/cn';
 import { CANCEL_POLICY_LABELS, bookletCodes, distributePoints, formatScore } from '../../../lib/exams';
 import { examService, useExamCache, type AnswerKeyPayload } from '../../../services/examService';
 import type { CancelPolicy, Exam, OpticalRecord } from '../../../types';
-import { CanonicalMapPanel } from '../components/CanonicalMapPanel';
+import { Notice } from '../../../components/ui/Notice';
+import { CanonicalMapPanel, GenerateBooklets } from '../components/CanonicalMapPanel';
 import { AnswerKeyHistory } from '../components/AnswerKeyHistory';
 import { StepFooter } from '../components/StepFooter';
 import type { StepProps } from './types';
@@ -77,6 +78,15 @@ export function AnswerKeyStep({ exam, onBack, onNext }: StepProps) {
   const [keys, setKeys] = useState<Record<string, KeyItem[]>>(init.keys);
   const [active, setActive] = useState('A');
   const [saving, setSaving] = useState<'draft' | 'next' | null>(null);
+  /** The server changed the keys (mapping or generated booklets): show exactly what was saved. */
+  const adopt = (updated: Exam) => {
+    cache.setExam(updated);
+    cache.invalidateMatching();
+    const next = initialState(updated);
+    setKeys(next.keys);
+    setBookletCount(next.bookletCount);
+    setCancelled(updated.cancelledQuestions ?? []);
+  };
   const [opticalOpen, setOpticalOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
 
@@ -137,7 +147,7 @@ export function AnswerKeyStep({ exam, onBack, onNext }: StepProps) {
     const list: string[] = [];
     if (cancelled.some((q) => q > qCount)) list.push('İptal edilen soru numaraları soru sayısından büyük olamaz.');
     if (cancelled.length > 0 && codes.length > 1 && codes.some((c) => c !== 'A' && !exam.canonicalMap.some((m) => m.booklet === c && m.positions.length === qCount)))
-      list.push('Çok kitapçıklı sınavda soru iptal etmeden önce aşağıdaki "Kitapçık Soru Eşlemesi"ni tamamlayıp kaydedin.');
+      list.push('Soru iptal etmeden önce kitapçık eşlemesini tamamlayıp kaydedin.');
     if (mixed && (openScores.length === 0 || openScores.some((n) => !(n > 0)))) list.push('Karma sınavda en az bir açık uçlu soru ve her soru için 0’dan büyük puan girilmelidir.');
     for (const code of codes) {
       const key = keyOf(code);
@@ -193,49 +203,45 @@ export function AnswerKeyStep({ exam, onBack, onNext }: StepProps) {
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-white px-4 py-3 text-sm">
-        <Sparkles className="size-4 text-gold-700" />
-        <span className="text-ink-700">Soru belgesi yüklendiyse cevap anahtarını belgeden okutup inceleyebilirsiniz.</span>
-        <ButtonLink size="sm" variant="secondary" className="ml-auto" to={`/sinavlar/${exam._id}/cevap-anahtari-kontrolu`}>AI Cevap Anahtarı Kontrolü</ButtonLink>
-      </div>
-      {exam.answerKeyCandidates.length > 0 && (
-        <Card className="mb-6 border-gold-300">
-          <CardHeader
-            title="Optik dosyada cevap anahtarı adayı bulundu"
-            description="Bu satırlar öğrenci sayılmadı. Bir adayı kitapçığın cevap anahtarına aktarabilirsiniz."
-          />
-          <CardBody className="space-y-2">
-            {exam.answerKeyCandidates.map((c) => (
-              <div key={c.lineNumber} className="flex flex-wrap items-center gap-3 text-sm">
-                <FileKey2 className="size-4 text-gold-700" />
-                <span className="text-muted">Satır {c.lineNumber}</span>
-                <Badge>Kitapçık {c.bookletType || '?'}</Badge>
-                <span className="font-mono text-xs tracking-wider">{c.answers.map((a) => a || '·').join('')}</span>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={!validCounts || (!!c.bookletType && !codes.includes(c.bookletType))}
-                  onClick={() => {
-                    const code = c.bookletType && codes.includes(c.bookletType) ? c.bookletType : activeCode;
+      <section aria-labelledby="yontem" className="mb-6">
+        <h3 id="yontem" className="mb-3 text-sm font-semibold text-ink">Cevap anahtarını nasıl gireceksiniz?</h3>
+        <div className="grid gap-3 md:grid-cols-3">
+          <Card className="flex flex-col gap-3 p-4">
+            <p className="flex items-center gap-2 font-medium text-ink"><FileSearch className="size-5 text-gold-700" /> Soru kitapçığından</p>
+            <p className="flex-1 text-sm text-muted">{exam.files.question ? 'Kalın, vurgulu veya “Cevap: B” diye yazılmış şıklar okunur; siz onaylarsınız.' : 'Önce 1. adımda soru kitapçığını PDF veya Word olarak yükleyin.'}</p>
+            <ButtonLink size="sm" variant={exam.files.question ? 'primary' : 'secondary'} to={exam.files.question ? `/sinavlar/${exam._id}/cevap-anahtari-kontrolu` : `/sinavlar/${exam._id}?adim=1`}>{exam.files.question ? 'Belgeden Oku' : 'Kitapçığı Yükle'}</ButtonLink>
+          </Card>
+          <Card className="flex flex-col gap-3 p-4">
+            <p className="flex items-center gap-2 font-medium text-ink"><ScanLine className="size-5 text-gold-700" /> Optik anahtar kaydından</p>
+            <p className="flex-1 text-sm text-muted">{exam.answerKeyCandidates.length ? `Dosyada ${exam.answerKeyCandidates.length} cevap anahtarı satırı bulundu.` : 'Optik dosyadaki bir kaydı cevap anahtarı olarak seçin.'}</p>
+            <div className="flex flex-wrap gap-2">
+              {exam.answerKeyCandidates.map((c) => {
+                const code = c.bookletType && codes.includes(c.bookletType) ? c.bookletType : activeCode;
+                return (
+                  <Button key={c.lineNumber} size="sm" disabled={!validCounts || (!!c.bookletType && !codes.includes(c.bookletType))} title={`${c.lineNumber}. satır: ${c.answers.map((a) => a || '·').join('')}`} onClick={() => {
                     fillFromAnswers(code, c.answers);
                     setActive(code);
-                    setSource('optik dosyadaki cevap anahtarı adayı satırı');
+                    setSource('optik dosyadaki cevap anahtarı satırı');
                     setSourceType('OPTIK_ADAY');
-                    toast.info(`Kitapçık ${code} cevapları ${c.lineNumber}. satırdan alındı.`, 'Kontrol edip kaydettiğinizde onaylanmış olur.');
-                  }}
-                >
-                  Kitapçık {c.bookletType && codes.includes(c.bookletType) ? c.bookletType : activeCode} anahtarı olarak kullan
-                </Button>
-              </div>
-            ))}
-          </CardBody>
-        </Card>
-      )}
+                    toast.info(`Kitapçık ${code} anahtarı ${c.lineNumber}. satırdan dolduruldu.`, 'Kontrol edip kaydedin.');
+                  }}>Kitapçık {c.bookletType || code} satırını kullan</Button>
+                );
+              })}
+              <Button size="sm" variant="secondary" disabled={exam.opticalRecords.length === 0} onClick={() => setOpticalOpen(true)}>Kayıt Seç</Button>
+            </div>
+          </Card>
+          <Card className="flex flex-col gap-3 p-4">
+            <p className="flex items-center gap-2 font-medium text-ink"><Keyboard className="size-5 text-gold-700" /> Elle</p>
+            <p className="flex-1 text-sm text-muted">Aşağıdaki tabloda şıkları işaretleyin veya cevapları tek satırda yazın.</p>
+            <Button size="sm" variant="secondary" className="self-start" onClick={() => setManualOpen(true)}>Tek Satırda Yaz</Button>
+          </Card>
+        </div>
+      </section>
       <Card>
-        <CardHeader title="Sınav Bilgileri" description="Kitapçık sayısı dinamiktir; her kitapçık için ayrı bir cevap anahtarı tutulur." />
+        <CardHeader title="Sınav bilgileri" />
         <CardBody className="grid gap-4 sm:grid-cols-3">
           <TextField
-            label={mixed ? 'Çoktan Seçmeli Bölüm Puanı' : 'Maksimum Puan'}
+            label={mixed ? 'Çoktan seçmeli bölümün puanı' : 'En yüksek puan'}
             type="number"
             min={1}
             max={1000}
@@ -244,7 +250,7 @@ export function AnswerKeyStep({ exam, onBack, onNext }: StepProps) {
             error={maxScore >= 1 && maxScore <= 1000 ? undefined : '1 ile 1000 arasında olmalıdır.'}
           />
           <TextField
-            label="Soru Sayısı"
+            label="Soru sayısı"
             type="number"
             min={1}
             max={MAX_QUESTIONS}
@@ -254,7 +260,7 @@ export function AnswerKeyStep({ exam, onBack, onNext }: StepProps) {
             error={Number.isInteger(questionCount) && questionCount >= 1 && questionCount <= MAX_QUESTIONS ? undefined : `1 ile ${MAX_QUESTIONS} arasında tam sayı olmalıdır.`}
           />
           <TextField
-            label="Kitapçık Sayısı"
+            label="Kitapçık sayısı"
             type="number"
             min={1}
             max={MAX_BOOKLETS}
@@ -267,15 +273,15 @@ export function AnswerKeyStep({ exam, onBack, onNext }: StepProps) {
             <label className="flex cursor-pointer items-start gap-3">
               <input type="checkbox" className="mt-0.5 size-4 accent-ink" checked={distributeEvenly} onChange={(e) => setDistributeEvenly(e.target.checked)} />
               <span>
-                <span className="block text-sm font-medium text-ink">Puanları Dinamik Dağıt</span>
-                <span className="block text-xs text-muted">Maksimum puan sorulara eşit dağıtılır. Kapatırsanız her sorunun puanını ayrı girebilirsiniz.</span>
+                <span className="block text-sm font-medium text-ink">Puanları eşit dağıt</span>
+                <span className="block text-xs text-muted">Kapatırsanız her sorunun puanını ayrı girersiniz.</span>
               </span>
             </label>
             <label className="flex cursor-pointer items-start gap-3">
               <input type="checkbox" className="mt-0.5 size-4 accent-ink" checked={allowMultiple} onChange={(e) => setAllowMultiple(e.target.checked)} />
               <span>
                 <span className="block text-sm font-medium text-ink">Birden fazla şıkkı doğru kabul et</span>
-                <span className="block text-xs text-muted">Bir soruda birden çok şık doğru sayılabilir (ör. 7. soru için B ve C).</span>
+                <span className="block text-xs text-muted">Örneğin 7. soruda hem B hem C doğru sayılabilir.</span>
               </span>
             </label>
           </div>
@@ -308,12 +314,7 @@ export function AnswerKeyStep({ exam, onBack, onNext }: StepProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
-            <Button size="sm" variant="secondary" icon={<ScanLine className="size-4" />} onClick={() => setOpticalOpen(true)} disabled={exam.opticalRecords.length === 0}>
-              Optikten Seç
-            </Button>
-            <Button size="sm" variant="secondary" icon={<Keyboard className="size-4" />} onClick={() => setManualOpen(true)}>
-              Manuel Giriş
-            </Button>
+            <span className="text-sm text-muted">Kitapçık {activeCode} için doğru şıkları işaretleyin.</span>
             <span className={cn('ml-auto text-sm font-medium tabular-nums', Math.abs(keyTotal - maxScore) > 0.01 ? 'text-danger' : 'text-success')}>
               Puan toplamı: {formatScore(keyTotal)} / {formatScore(maxScore)}
             </span>
@@ -364,8 +365,8 @@ export function AnswerKeyStep({ exam, onBack, onNext }: StepProps) {
       {validCounts && (
         <Card className="mt-6">
           <CardHeader
-            title="İptal Edilen Sorular"
-            description="Soru numaraları Kitapçık A sırasına göredir; diğer kitapçıklarda karşılık gelen soru, kitapçık soru eşlemesiyle bulunur."
+            title="İptal edilen sorular"
+            description={codes.length > 1 ? 'A kitapçığındaki numarayı yazın; diğer kitapçıklardaki karşılığı eşlemeden bulunur.' : undefined}
           />
           <CardBody className="flex flex-wrap items-end gap-3">
             <div className="flex flex-wrap gap-1">
@@ -399,7 +400,7 @@ export function AnswerKeyStep({ exam, onBack, onNext }: StepProps) {
                 setCancelInput('');
               }}
             >
-              Soruyu İptal Et
+              Ekle
             </Button>
             <SelectField label="İptal soru kuralı" value={cancelPolicy} onChange={(e) => setCancelPolicy(e.target.value as CancelPolicy)} containerClassName="min-w-72 flex-1">
               {(Object.keys(CANCEL_POLICY_LABELS) as CancelPolicy[]).map((p) => <option key={p} value={p}>{CANCEL_POLICY_LABELS[p]}</option>)}
@@ -411,7 +412,7 @@ export function AnswerKeyStep({ exam, onBack, onNext }: StepProps) {
       {mixed && (
         <Card className="mt-6">
           <CardHeader
-            title="Açık Uçlu Sorular"
+            title="Açık uçlu sorular"
             description={`Açık uçlu sorular çoktan seçmeli sorulardan sonra numaralanır (${qCount + 1}. sorudan başlar). Toplam sınav puanı = ${formatScore(maxScore)} + ${formatScore(openScores.reduce((s, n) => s + (n || 0), 0))}.`}
           />
           <CardBody className="space-y-2">
@@ -430,20 +431,24 @@ export function AnswerKeyStep({ exam, onBack, onNext }: StepProps) {
         </Card>
       )}
 
-      {exam.bookletCount > 1 && exam.booklets.length === exam.bookletCount && exam.questionCount && (
-        <CanonicalMapPanel exam={exam} onSaved={(updated) => cache.setExam(updated)} />
+      {exam.bookletCount > 1 && exam.booklets.length === exam.bookletCount && exam.questionCount ? (
+        <CanonicalMapPanel exam={exam} onSaved={adopt} />
+      ) : (
+        bookletCount > 1 && <Notice className="mt-6">Kitapçık eşlemesi için önce bu sayfayı “Taslak Kaydet” ile kaydedin. B, C… anahtarlarını boş bırakabilirsiniz; eşlemeden oluşturulabilir.</Notice>
       )}
+      <GenerateBooklets exam={exam} onSaved={adopt} />
 
       <Card className="mt-6">
         <CardBody className="flex flex-wrap items-end gap-3">
           {reasonRequired && (
             <TextField
               containerClassName="min-w-72 flex-1"
-              label="Değişiklik gerekçesi (zorunlu)"
+              label="Değişiklik gerekçesi"
+              required
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               maxLength={300}
-              hint="Onaylanmış cevap anahtarı değiştirildiğinde eski ve yeni sürüm, gerekçe ve işlemi yapan kişi saklanır."
+              hint="Onaylanmış anahtar değişirse önceki sürüm ve gerekçe saklanır."
             />
           )}
           <AnswerKeyHistory examId={exam._id} />
@@ -533,7 +538,7 @@ function OpticalPickerDialog({
       open={open}
       onClose={onClose}
       size="lg"
-      title={`Optikten Seç · Kitapçık ${booklet}`}
+      title={`Optik kayıt seç (kitapçık ${booklet})`}
       description="Cevap anahtarı olarak kullanılacak optik kaydı seçin."
     >
       <TextField aria-label="Kayıt ara" placeholder="Öğrenci no veya ad ile ara" icon={<Search className="size-4" />} value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -578,8 +583,8 @@ function ManualEntryDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title={`Manuel Giriş · Kitapçık ${booklet}`}
-      description={`Doğru cevapları soru sırasıyla yazın (${options.join(', ')}). Boş bırakmak istediğiniz sorular için "-" kullanın. Birden fazla doğru şıkkı soru tablosundan işaretleyebilirsiniz.`}
+      title={`Cevapları yaz (kitapçık ${booklet})`}
+      description={`Doğru şıkları soru sırasıyla yazın (${options.join(', ')}). Boş bırakmak için - kullanın.`}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>

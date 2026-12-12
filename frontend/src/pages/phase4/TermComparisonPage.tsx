@@ -25,9 +25,9 @@ export function TermComparisonPage() {
     <>
       <PageHeader
         breadcrumbs={[{ label: 'Derslerim', to: '/dersler' }, { label: course.code, to: `/dersler/${courseId}` }, { label: 'Dönem Karşılaştırması' }]}
-        title={`Dönem Karşılaştırması — ${course.code}`}
+        title="Dönem Karşılaştırması"
         description="Aynı dersin farklı dönemleri. Kural veya ÖÇ tanımı farklı dönemler işaretlenir."
-        actions={<ButtonLink to="/iyilestirme" variant="secondary">Sürekli İyileştirme</ButtonLink>}
+        actions={<ButtonLink to={`/dersler/${courseId}?sekme=iyilestirme`} variant="secondary">İyileştirme Kayıtları</ButtonLink>}
       />
       {rows.length < 2 && <Card className="mb-4"><EmptyState title="Karşılaştırılacak başka dönem yok" description="Bu dersin yalnızca bir dönem kaydı bulunuyor." /></Card>}
       <Card>

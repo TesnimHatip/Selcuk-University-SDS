@@ -12,7 +12,6 @@ import { useToast } from '../../context/ToastContext';
 import { api, getErrorMessage, unwrap } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
 import { fullName } from '../../lib/roles';
-import { adminCrumbs } from './AdminLayout';
 
 interface ErrorLogEntry {
   _id: string;
@@ -59,7 +58,6 @@ export function ErrorLogsPage() {
       <PageHeader
         title="Hata Kayıtları"
         description="Sunucu hataları ve reddedilen erişim denemeleri (365 gün saklanır)."
-        breadcrumbs={adminCrumbs('Hata Kayıtları')}
         actions={data && <Badge tone={data.openErrors ? 'danger' : 'success'}>{data.openErrors} çözülmemiş sunucu hatası</Badge>}
       />
       <Card>

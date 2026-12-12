@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, FileSearch, Pencil, RefreshCw, Sparkles, X } from 'lucide-react';
+import { Check, FileSearch, Pencil, Sparkles, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Badge } from '../../components/ui/Badge';
@@ -21,7 +21,8 @@ import { AiStatusNotice, SourceBadge } from './common';
 import { RichQuestionText } from './RichContent';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
-const METHOD: Record<QuestionExtraction['method'], string> = { METIN: 'Belge metni (yapay zekâ kullanılmadı)', METIN_VE_AI: 'Belge metni + yapay zekâ', AI_BELGE: 'Yapay zekâ belge okuması (taranmış belge)' };
+const METHOD: Record<QuestionExtraction['method'], string> = { METIN: 'Belgeden okundu, yapay zekâ kullanılmadı', METIN_VE_AI: 'Belgeden okundu, yapay zekâ ile kontrol edildi', AI_BELGE: 'Taranmış belge yapay zekâ ile okundu' };
+const FLAGS: Record<string, string> = { MATEMATIK: 'Matematik', KOD: 'Kod', TABLO: 'Tablo', GORSEL_REFERANSI: 'Görsele atıf', GORSEL: 'Görsel', DENKLEM: 'Denklem' };
 const STATUS: Record<ExtractedQuestion['status'], { label: string; tone: 'success' | 'gold' | 'danger' }> = {
   OKUNDU: { label: 'Okundu', tone: 'success' },
   BELIRSIZ: { label: 'Belirsiz', tone: 'gold' },
@@ -29,9 +30,9 @@ const STATUS: Record<ExtractedQuestion['status'], { label: string; tone: 'succes
 };
 
 type Row = ExtractedQuestion & { confirmed: boolean };
-const risky = (o: ExtractedQuestion) => o.status !== 'OKUNDU' || o.answerSource === 'AI_ONERI' || o.pointsSource === 'AI_ONERI' || (o.format === 'COKTAN_SECMELI' && o.answer.length === 0);
+const risky = (o: ExtractedQuestion) => o.status !== 'OKUNDU' || o.answerSource === 'AI_ONERI' || o.answerSource === 'AI_BELGE' || o.pointsSource === 'AI_ONERI' || (o.format === 'COKTAN_SECMELI' && o.answer.length === 0);
 
-/** /sinavlar/:examId/cevap-anahtari-kontrolu — "AI Cevap Anahtarı Kontrolü". */
+/** /sinavlar/:examId/cevap-anahtari-kontrolu — answers found in the question document, for approval. */
 export function AnswerKeyReviewPage() {
   const { examId = '' } = useParams();
   const toast = useToast();
@@ -46,6 +47,8 @@ export function AnswerKeyReviewPage() {
   const [maxScore, setMaxScore] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [solve, setSolve] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectNote, setRejectNote] = useState('');
 
@@ -67,10 +70,11 @@ export function AnswerKeyReviewPage() {
     qc.invalidateQueries({ queryKey: p4Keys.extractions(examId) });
     qc.invalidateQueries({ queryKey: examKeys.detail(examId) });
   };
-  const run = async (useAi: boolean) => {
+  const run = async (useAi: boolean, allowInference = false) => {
     setBusy(useAi ? 'ai' : 'read');
     try {
-      const ex = await p4.extract(examId, useAi);
+      const ex = await p4.extract(examId, useAi, allowInference);
+      setAiOpen(false);
       toast.success(`${ex.items.length} soru okundu.`, ex.warnings[0]);
       refresh();
     } catch (err) {
@@ -118,31 +122,30 @@ export function AnswerKeyReviewPage() {
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: 'Derslerim', to: '/dersler' }, { label: e.course.courseCode, to: `/dersler/${e.course._id}` }, { label: e.label, to: examPath(examId) }, { label: 'AI Cevap Anahtarı Kontrolü' }]}
-        title="AI Cevap Anahtarı Kontrolü"
-        description="Belgeden okunan sorular ve cevaplar. Onaylamadan cevap anahtarı değişmez."
-        actions={<ButtonLink to={examPath(examId, 2)} variant="secondary">Cevap Anahtarı Adımına Dön</ButtonLink>}
+        breadcrumbs={[{ label: 'Derslerim', to: '/dersler' }, { label: e.course.courseCode, to: `/dersler/${e.course._id}` }, { label: e.label, to: examPath(examId) }, { label: 'Belgeden cevap anahtarı' }]}
+        title="Belgeden Cevap Anahtarı"
+        description="Kitapçıkta yazılı veya işaretli cevaplar okunur. Siz onaylamadan cevap anahtarı değişmez."
+        actions={<ButtonLink to={examPath(examId, 2)} variant="secondary">Cevap Anahtarına Dön</ButtonLink>}
       />
       <div className="space-y-4">
-        <AiStatusNotice />
         <Card>
           <CardBody className="flex flex-wrap items-center gap-3">
             {e.files.question ? (
               <p className="text-sm text-ink-700">
-                Soru belgesi: <strong className="text-ink">{e.files.question.originalName}</strong> · {formatDateTime(e.files.question.uploadedAt)}{' '}
+                Kitapçık: <strong className="text-ink">{e.files.question.originalName}</strong> · {formatDateTime(e.files.question.uploadedAt)}{' '}
                 <button type="button" className="ml-1 text-gold-700 underline" onClick={() => examService.downloadQuestionFile(examId, e.files.question!.originalName).catch((err) => toast.error('İndirilemedi.', getErrorMessage(err)))}>
-                  Özgün belgeyi indir
+                  Belgeyi indir
                 </button>
               </p>
             ) : (
-              <p className="text-sm text-muted">Bu sınav için soru belgesi yüklenmemiş. Önce 1. adımda “Soru Dosyası Yükle” ile PDF veya DOCX yükleyin.</p>
+              <p className="text-sm text-muted">Bu sınav için soru kitapçığı yüklenmemiş. 1. adımda PDF veya Word olarak yükleyin.</p>
             )}
             <div className="ml-auto flex flex-wrap gap-2">
-              <Button variant="secondary" icon={<FileSearch className="size-4" />} loading={busy === 'read'} disabled={!e.files.question || !writable || !!busy} onClick={() => run(false)}>
-                Belgeyi Oku
+              <Button variant={pending ? 'secondary' : 'primary'} icon={<FileSearch className="size-4" />} loading={busy === 'read'} disabled={!e.files.question || !writable || !!busy} onClick={() => run(false)}>
+                {pending ? 'Yeniden Oku' : 'Belgeyi Oku'}
               </Button>
-              <Button icon={<RefreshCw className="size-4" />} loading={busy === 'ai'} disabled={!e.files.question || !writable || !ai.data?.available || !!busy} onClick={() => run(true)} title={ai.data?.available ? undefined : ai.data?.reason}>
-                Tekrar Analiz Et (Yapay Zekâ)
+              <Button variant="ghost" icon={<Sparkles className="size-4" />} disabled={!e.files.question || !writable || !ai.data?.available || !!busy} onClick={() => { setSolve(false); setAiOpen(true); }} title={ai.data?.available ? undefined : ai.data?.reason}>
+                Yapay Zekâ ile Kontrol Et
               </Button>
             </div>
           </CardBody>
@@ -150,13 +153,13 @@ export function AnswerKeyReviewPage() {
 
         {!pending ? (
           <Card>
-            <EmptyState icon={<Sparkles className="size-6" />} title="İncelenmeyi bekleyen okuma sonucu yok" description="“Belgeyi Oku” ile soru belgesini okutun. Sonuç burada incelemeniz için gösterilir." />
+            <EmptyState icon={<Sparkles className="size-6" />} title="Onay bekleyen okuma yok" description="“Belgeyi Oku” dediğinizde bulunan sorular ve cevaplar burada listelenir." />
           </Card>
         ) : (
           <Card>
             <CardHeader
-              title={`Okuma sonucu — ${pending.items.length} soru`}
-              description={`${METHOD[pending.method]}${pending.model ? ` · model: ${pending.model}` : ''} · ${formatDateTime(pending.createdAt)}${pending.textLayer ? '' : ' · metin katmanı yok'}`}
+              title={`${pending.items.length} soru okundu, ${pending.items.filter((i) => i.answer.length).length} sorunun cevabı bulundu`}
+              description={`${METHOD[pending.method]}, ${formatDateTime(pending.createdAt)}`}
               actions={
                 <Button size="sm" variant={editing ? 'dark' : 'secondary'} icon={<Pencil className="size-4" />} onClick={() => setEditing((x) => !x)} disabled={!writable}>
                   {editing ? 'Düzenlemeyi Bitir' : 'Düzenle'}
@@ -176,10 +179,10 @@ export function AnswerKeyReviewPage() {
                       <Badge tone={STATUS[orig.status].tone}>{STATUS[orig.status].label}</Badge>
                       <span className="text-xs text-muted">Cevap:</span> <SourceBadge source={orig.answerSource} />
                       <span className="text-xs text-muted">Puan:</span> <SourceBadge source={orig.pointsSource} />
-                      {orig.contentFlags.map((f) => <Badge key={f}>{f}</Badge>)}
+                      {orig.contentFlags.map((f) => <Badge key={f}>{FLAGS[f] ?? f}</Badge>)}
                       <label className="ml-auto flex items-center gap-2 text-sm">
                         <input type="checkbox" checked={r.confirmed} disabled={!writable} onChange={(ev) => update(i, { confirmed: ev.target.checked })} />
-                        Kontrol ettim
+                        Doğru
                       </label>
                     </div>
                     {editing ? (
@@ -232,7 +235,7 @@ export function AnswerKeyReviewPage() {
                               disabled={!writable}
                               aria-pressed={on}
                               onClick={() => update(i, { answer: on ? r.answer.filter((x) => x !== L) : [...r.answer, L].sort() })}
-                              className={`size-8 rounded-md border text-sm font-semibold ${on ? 'border-ink bg-ink text-white' : 'border-line bg-white text-ink-700 hover:bg-page'}`}
+                              className={`size-9 rounded-md border text-sm font-semibold ${on ? 'border-ink bg-ink text-gold-400' : 'border-line bg-white text-ink-700 hover:bg-page'}`}
                             >
                               {L}
                             </button>
@@ -251,10 +254,10 @@ export function AnswerKeyReviewPage() {
                 {reasonRequired && <TextField label="Değişiklik gerekçesi (zorunlu)" value={reason} onChange={(ev) => setReason(ev.target.value)} hint="Onaylanmış bir cevap anahtarı değişeceği için gerekçe saklanır." />}
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
-                {unconfirmed > 0 && <span className="mr-auto text-sm text-gold-700">{unconfirmed} soru henüz kontrol edilmedi.</span>}
+                {unconfirmed > 0 && <span className="mr-auto text-sm text-gold-700">{unconfirmed} soruyu “Doğru” diye işaretlemeniz gerekiyor.</span>}
                 <Button variant="danger" icon={<X className="size-4" />} disabled={!writable || !!busy} onClick={() => setRejectOpen(true)}>Reddet</Button>
                 <Button variant="success" icon={<Check className="size-4" />} loading={busy === 'approve'} disabled={!writable || !!busy || unconfirmed > 0 || (reasonRequired && reason.trim().length < 3) || (!allPoints && !maxScore)} onClick={approve}>
-                  Onayla
+                  Anahtarı Onayla
                 </Button>
               </div>
             </CardBody>
@@ -263,7 +266,7 @@ export function AnswerKeyReviewPage() {
 
         {!!list.data?.filter((x) => x.status !== 'BEKLIYOR').length && (
           <Card>
-            <CardHeader title="Geçmiş okumalar" description="Kaynak belge, yöntem, model ve kararlar saklanır." />
+            <CardHeader title="Önceki okumalar" />
             <CardBody className="space-y-2 text-sm">
               {list.data.filter((x) => x.status !== 'BEKLIYOR').map((x) => (
                 <div key={x._id} className="flex flex-wrap items-center gap-2 border-b border-line/60 pb-2">
@@ -278,6 +281,20 @@ export function AnswerKeyReviewPage() {
           </Card>
         )}
       </div>
+      <Dialog
+        open={aiOpen}
+        onClose={() => setAiOpen(false)}
+        title="Yapay zekâ ile kontrol et"
+        busy={busy === 'ai'}
+        footer={<><Button variant="secondary" onClick={() => setAiOpen(false)}>Vazgeç</Button><Button loading={busy === 'ai'} onClick={() => run(true, solve)}>Belgeyi Gönder</Button></>}
+      >
+        <div className="space-y-4 text-sm text-ink-700">
+          <AiStatusNotice />
+          <p>Kitapçığın metni dış hizmete gönderilir. E-posta, uzun numara ve adınız otomatik gizlenir, ancak soru metni hizmet tarafından görülür. Gizli kalması gereken sorular için bu adımı kullanmayın.</p>
+          <p>Yapay zekâ yalnızca belgede yazılı veya işaretli cevapları arar.</p>
+          <label className="flex items-start gap-3 rounded-lg border border-line p-3"><input type="checkbox" className="mt-0.5 size-4 accent-ink" checked={solve} onChange={(ev) => setSolve(ev.target.checked)} /><span className="text-ink">Cevabı bulunmayan soruları çözüp öneri de versin<span className="block text-muted">Öneriler “Yapay zekânın çözümü” olarak işaretlenir ve tek tek onay ister.</span></span></label>
+        </div>
+      </Dialog>
       <Dialog open={rejectOpen} onClose={() => setRejectOpen(false)} title="Okuma sonucunu reddet" busy={busy === 'reject'} footer={<><Button variant="secondary" onClick={() => setRejectOpen(false)}>Vazgeç</Button><Button variant="danger" loading={busy === 'reject'} onClick={reject}>Reddet</Button></>}>
         <TextAreaField label="Not (isteğe bağlı)" value={rejectNote} onChange={(ev) => setRejectNote(ev.target.value)} />
       </Dialog>

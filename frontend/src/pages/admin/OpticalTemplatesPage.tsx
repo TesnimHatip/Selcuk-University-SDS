@@ -1,125 +1,271 @@
-import { Eye, Pencil, Plus, ScanLine } from 'lucide-react';
-import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowLeft, Download, Eye, FileUp, Pencil, Plus, ScanLine } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardBody, CardHeader } from '../../components/ui/Card';
 import { Dialog } from '../../components/ui/Dialog';
-import { NumberField, SelectField, TextAreaField, TextField } from '../../components/ui/FormControls';
+import { NumberField, SelectField, TextField } from '../../components/ui/FormControls';
+import { Notice } from '../../components/ui/Notice';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/States';
 import { TBody, TD, TH, THead, TR, Table } from '../../components/ui/Table';
 import { useToast } from '../../context/ToastContext';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { getErrorMessage } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
 import { fullName } from '../../lib/roles';
 import { adminService, useAdminMutation, useOpticalTemplates, type TemplateInput, type TemplatePreview } from '../../services/adminService';
 import type { FieldRange, OpticalField, OpticalTemplate } from '../../types';
-import { adminCrumbs } from './AdminLayout';
 
-const FIELDS: { key: OpticalField; label: string; optional: boolean }[] = [
-  { key: 'studentNumber', label: 'Öğrenci numarası', optional: false },
-  { key: 'studentName', label: 'Ad soyad', optional: true },
-  { key: 'bookletType', label: 'Kitapçık', optional: true },
-  { key: 'examType', label: 'Sınav türü / kodu', optional: true },
-  { key: 'answers', label: 'Cevaplar', optional: false },
+/** Same colours as on the drawn form (templateFormService.ts). */
+const FIELDS: { key: OpticalField; label: string; optional: boolean; color: string; unit: string }[] = [
+  { key: 'studentNumber', label: 'Öğrenci numarası', optional: false, color: '#2563EB', unit: 'hane' },
+  { key: 'studentName', label: 'Ad soyad', optional: true, color: '#7C3AED', unit: 'harf' },
+  { key: 'bookletType', label: 'Kitapçık', optional: true, color: '#C2410C', unit: 'sütun' },
+  { key: 'examType', label: 'Sınav kodu', optional: true, color: '#0F766E', unit: 'hane' },
+  { key: 'answers', label: 'Cevaplar', optional: false, color: '#A16207', unit: 'soru' },
 ];
-
-function overlaps(fields: TemplateInput['fields']): string | null {
-  const entries = FIELDS.map((f) => [f.label, fields[f.key]] as const).filter((e): e is [string, FieldRange] => !!e[1]);
-  for (let i = 0; i < entries.length; i++) {
-    const [la, a] = entries[i];
-    if (a.endIndex < a.startIndex) return `${la}: bitiş sütunu başlangıçtan küçük olamaz.`;
-    for (let j = i + 1; j < entries.length; j++) {
-      const [lb, b] = entries[j];
-      if (a.startIndex <= b.endIndex && b.startIndex <= a.endIndex) return `${la} ve ${lb} alanlarının sütun aralıkları çakışıyor.`;
-    }
-  }
-  return null;
-}
+const widthOf = (r: FieldRange | null) => (r && Number.isFinite(r.endIndex - r.startIndex) ? r.endIndex - r.startIndex + 1 : 0);
 
 const emptyTemplate = (): TemplateInput => ({
   name: '',
   description: '',
   encoding: 'windows-1254',
-  fields: {
-    studentNumber: { startIndex: 1, endIndex: 10 },
-    studentName: { startIndex: 11, endIndex: 35 },
-    bookletType: { startIndex: 36, endIndex: 36 },
-    examType: null,
-    answers: { startIndex: 38, endIndex: 137 },
-  },
-  answerKeyRule: { enabled: false, studentNumberPattern: '^0+$' },
+  fields: { studentNumber: { startIndex: 1, endIndex: 10 }, studentName: { startIndex: 11, endIndex: 35 }, bookletType: { startIndex: 36, endIndex: 36 }, examType: null, answers: { startIndex: 37, endIndex: 136 } },
+  answerKeyRule: { enabled: true, studentNumberPattern: '^0+$' },
+  form: { optionCount: 5, bookletCount: 4 },
   isDefault: false,
   isActive: true,
   note: '',
 });
-
 function fromTemplate(t: OpticalTemplate): TemplateInput {
   const v = t.versions.find((x) => x.version === t.currentVersion) ?? t.versions[t.versions.length - 1];
-  return { name: t.name, description: t.description ?? '', encoding: v.encoding, fields: { ...v.fields }, answerKeyRule: { ...v.answerKeyRule }, isDefault: t.isDefault, isActive: t.isActive, note: '' };
+  return { name: t.name, description: t.description ?? '', encoding: v.encoding, fields: { ...v.fields }, answerKeyRule: { ...v.answerKeyRule }, form: v.form ?? { optionCount: 5, bookletCount: 4 }, isDefault: t.isDefault, isActive: t.isActive, note: '' };
+}
+
+/** The reader file's line as a coloured ruler, with real lines below it once a sample file is chosen. */
+function ColumnRuler({ fields, active, onHover, lines }: { fields: TemplateInput['fields']; active: OpticalField | null; onHover: (f: OpticalField | null) => void; lines: string[] }) {
+  const last = Math.max(10, ...FIELDS.map((f) => fields[f.key]?.endIndex ?? 0).filter(Number.isFinite));
+  const owner = (col: number) => FIELDS.filter((f) => { const r = fields[f.key]; return r && col >= r.startIndex && col <= r.endIndex; });
+  const columns = Array.from({ length: Math.min(last, 400) }, (_, i) => i + 1);
+  return (
+    <div className="overflow-x-auto pb-2">
+      <div className="inline-block min-w-full font-mono text-[11px] leading-none">
+        <div className="flex text-muted" aria-hidden>
+          {columns.map((c) => <span key={c} className="w-3 shrink-0 text-center">{c % 10 === 0 ? <span className="relative -left-1">{c}</span> : c % 5 === 0 ? '·' : ''}</span>)}
+        </div>
+        <div className="mt-1 flex" role="img" aria-label={FIELDS.filter((f) => fields[f.key]).map((f) => `${f.label} sütun ${fields[f.key]!.startIndex}–${fields[f.key]!.endIndex}`).join(', ')}>
+          {columns.map((c) => {
+            const o = owner(c);
+            const clash = o.length > 1;
+            return <span key={c} title={`${c}. sütun: ${o.map((x) => x.label).join(' + ') || 'okunmuyor'}`} onMouseEnter={() => onHover(o[0]?.key ?? null)} onMouseLeave={() => onHover(null)} className="h-6 w-3 shrink-0 border-r border-white/40" style={{ background: clash ? '#B91C1C' : o[0]?.color ?? '#E5E7EB', opacity: active && o[0]?.key !== active ? 0.35 : 1 }} />;
+          })}
+        </div>
+        {lines.map((line, n) => (
+          <div key={n} className="mt-1 flex whitespace-pre">
+            {columns.map((c) => {
+              const o = owner(c);
+              return <span key={c} className="flex h-5 w-3 shrink-0 items-center justify-center" style={{ color: o[0]?.color ?? '#9CA3AF', fontWeight: o.length ? 600 : 400, background: o.length > 1 ? '#FEE2E2' : undefined, opacity: active && o[0]?.key !== active ? 0.35 : 1 }}>{line[c - 1] ?? ''}</span>;
+            })}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Drawn form; the parts of the active field stand out. */
+function FormDrawing({ svg, active }: { svg: string; active: OpticalField | null }) {
+  return (
+    <div className="overflow-hidden rounded-lg border border-line bg-white">
+      {active && <style>{`.form-drawing [data-f]{opacity:.22} .form-drawing [data-f="${active}"]{opacity:1}`}</style>}
+      {/* The drawing is produced by our own backend from numbers; its texts are escaped there. */}
+      <div className="form-drawing [&_svg]:h-auto [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
+    </div>
+  );
+}
+
+function TemplateEditor({ id, initial, onClose }: { id?: string; initial: TemplateInput; onClose: () => void }) {
+  const toast = useToast();
+  const [draft, setDraft] = useState(initial);
+  const [active, setActive] = useState<OpticalField | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [lines, setLines] = useState<string[]>([]);
+  const [reading, setReading] = useState<TemplatePreview | null>(null);
+  const [busy, setBusy] = useState(false);
+  const save = useAdminMutation((v: TemplateInput) => adminService.saveTemplate({ ...v, note: v.note?.trim() || undefined }, id));
+  const setField = (key: OpticalField, range: FieldRange | null) => {
+    setDraft((d) => ({ ...d, fields: { ...d.fields, [key]: range } }));
+    setReading(null);
+  };
+  const form = draft.form ?? { optionCount: 5, bookletCount: 4 };
+
+  const complete = FIELDS.every((f) => { const r = draft.fields[f.key]; return !r || (Number.isInteger(r.startIndex) && Number.isInteger(r.endIndex) && r.startIndex >= 1 && r.endIndex >= r.startIndex && r.endIndex <= 1000); }) && Number.isInteger(form.optionCount) && form.optionCount >= 2 && form.optionCount <= 5 && Number.isInteger(form.bookletCount) && form.bookletCount >= 0 && form.bookletCount <= 26;
+  const drawn = useDebouncedValue(useMemo(() => JSON.stringify({ name: draft.name, fields: draft.fields, form }), [draft.name, draft.fields, form]), 250);
+  const drawing = useQuery({ queryKey: ['admin', 'template-drawing', drawn], queryFn: () => adminService.illustrateTemplate(JSON.parse(drawn)), enabled: complete, placeholderData: (p) => p, staleTime: Infinity });
+
+  const chooseFile = async (f: File | null) => {
+    setFile(f);
+    setReading(null);
+    if (!f) return setLines([]);
+    const text = new TextDecoder(draft.encoding === 'utf-8' ? 'utf-8' : 'windows-1254').decode(await f.slice(0, 20000).arrayBuffer());
+    setLines(text.split(/\r\n|\r|\n/).filter((l) => l.trim()).slice(0, 4));
+  };
+  const read = async () => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      setReading(await adminService.previewTemplate(file, { encoding: draft.encoding, fields: draft.fields, answerKeyRule: draft.answerKeyRule }));
+    } catch (err) {
+      toast.error('Dosya okunamadı.', getErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const submit = async () => {
+    try {
+      const r = await save.mutateAsync({ ...draft, form });
+      toast.success(r.versionCreated === false ? 'Şablon bilgileri güncellendi.' : `Şablon kaydedildi (sürüm ${r.template.currentVersion}).`);
+      onClose();
+    } catch (err) {
+      toast.error('Şablon kaydedilemedi.', getErrorMessage(err));
+    }
+  };
+  const errors = drawing.data?.errors ?? [];
+
+  return (
+    <>
+      <PageHeader
+        title={id ? draft.name || 'Şablonu Düzenle' : 'Yeni Optik Şablon'}
+        description="Değişiklikler sağdaki çizimde hemen görünür. Kaydedilen düzen yeni sürüm olur; eski sınavlar kendi sürümünü korur."
+        actions={
+          <>
+            <Button variant="secondary" icon={<ArrowLeft className="size-4" />} onClick={onClose}>Vazgeç</Button>
+            <Button loading={save.isPending} disabled={!complete || errors.length > 0 || draft.name.trim().length < 2} onClick={submit}>Şablonu Kaydet</Button>
+          </>
+        }
+      />
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+        <div className="min-w-0 space-y-6">
+          <Card>
+            <CardHeader title="Alanlar" description="Okuyucu dosyasındaki sütun numaraları (1’den başlar)." />
+            <CardBody className="space-y-3">
+              {FIELDS.map((f) => {
+                const r = draft.fields[f.key];
+                return (
+                  <div key={f.key} onMouseEnter={() => setActive(f.key)} onMouseLeave={() => setActive(null)} onFocus={() => setActive(f.key)} onBlur={() => setActive(null)} className="grid items-start gap-x-3 gap-y-2 rounded-lg px-2 py-1.5 hover:bg-page sm:grid-cols-[11rem_7rem_7rem_1fr]">
+                    <span className="flex items-center gap-2 pt-2 text-sm font-medium text-ink"><span className="size-3 rounded-sm" style={{ background: f.color }} aria-hidden />{f.label}</span>
+                    {r ? (
+                      <>
+                        <NumberField aria-label={`${f.label} ilk sütun`} rules={{ label: 'İlk sütun', required: true, integer: true, min: 1, max: 1000 }} value={r.startIndex} onValueChange={(v) => setField(f.key, { ...r, startIndex: v ?? Number.NaN })} />
+                        <NumberField aria-label={`${f.label} son sütun`} rules={{ label: 'Son sütun', required: true, integer: true, min: Number.isFinite(r.startIndex) ? r.startIndex : 1, max: 1000 }} value={r.endIndex} onValueChange={(v) => setField(f.key, { ...r, endIndex: v ?? Number.NaN })} />
+                        <span className="flex items-center justify-between gap-2 pt-2 text-sm text-muted">{widthOf(r)} {f.unit}{f.optional && <button type="button" className="text-sm text-ink-700 underline" onClick={() => setField(f.key, null)}>Kaldır</button>}</span>
+                      </>
+                    ) : (
+                      <Button size="sm" variant="secondary" className="justify-self-start" icon={<Plus className="size-4" />} onClick={() => { const free = Math.max(0, ...FIELDS.map((x) => draft.fields[x.key]?.endIndex ?? 0).filter(Number.isFinite)) + 1; setField(f.key, { startIndex: free, endIndex: free }); }}>Formda var</Button>
+                    )}
+                  </div>
+                );
+              })}
+            </CardBody>
+            <CardBody className="border-t border-line">
+              <ColumnRuler fields={draft.fields} active={active} onHover={setActive} lines={lines} />
+              {errors.map((e) => <Notice key={e} tone="danger" className="mt-3">{e}</Notice>)}
+              {!errors.length && drawing.data?.warnings.map((w) => <Notice key={w} tone="warning" className="mt-3">{w}</Notice>)}
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Form bilgileri" />
+            <CardBody className="grid gap-4 sm:grid-cols-2">
+              <TextField label="Şablon adı" required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+              <TextField label="Form başlığı (isteğe bağlı)" value={form.title ?? ''} maxLength={100} onChange={(e) => setDraft({ ...draft, form: { ...form, title: e.target.value } })} />
+              <NumberField label="Şık sayısı" rules={{ label: 'Şık sayısı', required: true, integer: true, min: 2, max: 5 }} value={form.optionCount} onValueChange={(v) => setDraft({ ...draft, form: { ...form, optionCount: v ?? Number.NaN } })} />
+              <NumberField label="Formdaki kitapçık kodu sayısı" hint="4 ise A, B, C, D" rules={{ label: 'Kitapçık sayısı', required: true, integer: true, min: 0, max: 26 }} value={form.bookletCount} onValueChange={(v) => setDraft({ ...draft, form: { ...form, bookletCount: v ?? Number.NaN } })} />
+              <TextField label="Açıklama" value={draft.description ?? ''} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
+              <TextField label="Sürüm notu" value={draft.note ?? ''} maxLength={300} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
+              <div className="space-y-3 text-sm text-ink sm:col-span-2">
+                <label className="flex items-start gap-3"><input type="checkbox" className="mt-0.5 size-4 accent-ink" checked={draft.answerKeyRule.enabled} onChange={(e) => setDraft({ ...draft, answerKeyRule: { ...draft.answerKeyRule, enabled: e.target.checked } })} /><span>Numarası yalnızca sıfır olan satırı cevap anahtarı adayı say<span className="block text-muted">Aday, öğretim elemanı onaylamadan kullanılmaz.</span></span></label>
+                <label className="flex items-center gap-3"><input type="checkbox" className="size-4 accent-ink" checked={!!draft.isDefault} onChange={(e) => setDraft({ ...draft, isDefault: e.target.checked })} />Yeni sınavlarda varsayılan olsun</label>
+                <label className="flex items-center gap-3"><input type="checkbox" className="size-4 accent-ink" checked={draft.isActive !== false} onChange={(e) => setDraft({ ...draft, isActive: e.target.checked })} />Kullanımda</label>
+                <details>
+                  <summary className="cursor-pointer text-ink-700">Gelişmiş ayarlar</summary>
+                  <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                    <SelectField label="Karakter kodlaması" value={draft.encoding} onChange={(e) => setDraft({ ...draft, encoding: e.target.value as TemplateInput['encoding'] })}><option value="windows-1254">Windows-1254 (Türkçe)</option><option value="utf-8">UTF-8</option></SelectField>
+                    <TextField label="Cevap anahtarı satırı kuralı" disabled={!draft.answerKeyRule.enabled} value={draft.answerKeyRule.studentNumberPattern} onChange={(e) => setDraft({ ...draft, answerKeyRule: { ...draft.answerKeyRule, studentNumberPattern: e.target.value } })} hint="Numara alanına uygulanan düzenli ifade" />
+                  </div>
+                </details>
+              </div>
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Örnek dosyayla dene" description="Dosya kaydedilmez; satırları yukarıdaki cetvelde, okuma sonucu burada görünür." />
+            <CardBody>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-line bg-white px-4 text-sm font-medium text-ink hover:bg-page focus-within:outline-2 focus-within:outline-gold-500"><FileUp className="size-4" />{file ? file.name : 'TXT dosyası seç'}<input type="file" accept=".txt" className="sr-only" onChange={(e) => void chooseFile(e.target.files?.[0] ?? null)} /></label>
+                <Button variant="dark" disabled={!file || !complete || errors.length > 0} loading={busy} onClick={read}>Dosyayı Oku</Button>
+              </div>
+              {reading && !reading.ok && <Notice tone="danger" className="mt-4">{reading.message}</Notice>}
+              {reading?.ok && (
+                <div className="mt-4 space-y-3 text-sm">
+                  <p className="text-ink">{reading.recordCount} öğrenci satırı, en fazla {reading.maxAnswerCount} cevap{reading.answerKeyCandidates?.length ? `, ${reading.answerKeyCandidates.length} cevap anahtarı adayı` : ''}.</p>
+                  {reading.encoding !== reading.configuredEncoding && <Notice tone="warning">{reading.encodingNote}</Notice>}
+                  {reading.warnings?.map((w) => <Notice key={w} tone="warning">{w}</Notice>)}
+                  <Table className="text-xs">
+                    <THead><TR><TH>Numara</TH><TH>Ad soyad</TH><TH>Kitapçık</TH><TH>Kod</TH><TH>Cevaplar</TH></TR></THead>
+                    <TBody>{reading.sample?.slice(0, 6).map((r) => <TR key={r.lineNumber}><TD className="font-mono">{r.studentNumber}</TD><TD>{r.studentName}</TD><TD>{r.bookletType}</TD><TD>{r.examTypeCode}</TD><TD className="font-mono tracking-wider">{r.answers.map((a) => a || '·').join('')}</TD></TR>)}</TBody>
+                  </Table>
+                </div>
+              )}
+            </CardBody>
+          </Card>
+        </div>
+
+        <div className="min-w-0 xl:sticky xl:top-24 xl:self-start">
+          <h2 className="mb-2 text-sm font-semibold text-ink">Formun görünümü</h2>
+          {drawing.data ? <FormDrawing svg={drawing.data.svg} active={active} /> : drawing.error ? <Card><ErrorState error={drawing.error} /></Card> : <Card><LoadingState /></Card>}
+          <p className="mt-2 text-xs text-muted">Temsili çizimdir. Alanın üzerine gelince formdaki yeri belirginleşir.</p>
+        </div>
+      </div>
+    </>
+  );
 }
 
 export function OpticalTemplatesPage() {
   const toast = useToast();
   const { data, isLoading, error, refetch } = useOpticalTemplates();
-  const [editing, setEditing] = useState<{ id?: string; draft: TemplateInput } | null>(null);
-  const [history, setHistory] = useState<OpticalTemplate | null>(null);
-  const [previewFile, setPreviewFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<TemplatePreview | null>(null);
-  const [previewing, setPreviewing] = useState(false);
-  const save = useAdminMutation((v: { id?: string; draft: TemplateInput }) => adminService.saveTemplate({ ...v.draft, note: v.draft.note?.trim() || undefined }, v.id));
+  const [editing, setEditing] = useState<{ id?: string; initial: TemplateInput } | null>(null);
+  const [view, setView] = useState<{ template: OpticalTemplate; version: number } | null>(null);
+  const shown = useQuery({ queryKey: ['admin', 'template-form', view?.template._id, view?.version], queryFn: () => adminService.templateForm(view!.template._id, view!.version), enabled: !!view });
 
-  const draft = editing?.draft;
-  const overlapError = draft ? overlaps(draft.fields) : null;
-  const update = (patch: Partial<TemplateInput>) => setEditing((e) => e && { ...e, draft: { ...e.draft, ...patch } });
-  const setField = (key: OpticalField, range: FieldRange | null) => setEditing((e) => e && { ...e, draft: { ...e.draft, fields: { ...e.draft.fields, [key]: range } } });
+  if (editing) return <TemplateEditor id={editing.id} initial={editing.initial} onClose={() => setEditing(null)} />;
 
-  const runPreview = async () => {
-    if (!draft || !previewFile) return;
-    setPreviewing(true);
-    try {
-      setPreview(await adminService.previewTemplate(previewFile, { encoding: draft.encoding, fields: draft.fields, answerKeyRule: draft.answerKeyRule }));
-    } catch (err) {
-      toast.error('Önizleme yapılamadı.', getErrorMessage(err));
-    } finally {
-      setPreviewing(false);
-    }
-  };
-
+  const download = (t: OpticalTemplate, version: number) => adminService.templateFormPdf(t._id, version).catch((e) => toast.error('Form indirilemedi.', getErrorMessage(e)));
   return (
     <>
-      <PageHeader
-        title="Optik Form Şablonları"
-        description="Optik okuyucu dosyalarının sütun düzeni. Alan düzeni değişince yeni sürüm oluşur; sınavlar kendi sürümünü korur."
-        breadcrumbs={adminCrumbs('Optik Form Şablonları')}
-        actions={<Button icon={<Plus className="size-4" />} onClick={() => { setEditing({ draft: emptyTemplate() }); setPreview(null); }}>Yeni Şablon</Button>}
-      />
+      <PageHeader title="Optik Form Şablonları" description="Optik okuyucu dosyalarının hangi sütununda ne olduğunu tanımlar." actions={<Button icon={<Plus className="size-4" />} onClick={() => setEditing({ initial: emptyTemplate() })}>Yeni Şablon</Button>} />
       <Card>
         {isLoading && <LoadingState />}
         {error && <ErrorState error={error} onRetry={() => refetch()} />}
-        {data && data.length === 0 && <EmptyState icon={<ScanLine className="size-6" />} title="Henüz optik şablon yok" description="Sınavlar, şablon tanımlanana kadar sistem ayarlarındaki düzenle okunur." />}
+        {data && data.length === 0 && <EmptyState icon={<ScanLine className="size-6" />} title="Henüz şablon yok" description="İlk şablonu ekleyin; formun çizimini düzenlerken görürsünüz." action={<Button onClick={() => setEditing({ initial: emptyTemplate() })}>Yeni Şablon</Button>} />}
         {data && data.length > 0 && (
           <Table>
-            <THead><TR><TH>Şablon</TH><TH>Sürüm</TH><TH>Cevap anahtarı satırı</TH><TH>Durum</TH><TH className="text-right">İşlem</TH></TR></THead>
+            <THead><TR><TH>Şablon</TH><TH>Soru</TH><TH>Sürüm</TH><TH>Durum</TH><TH className="text-right">İşlemler</TH></TR></THead>
             <TBody>
               {data.map((t) => {
                 const v = t.versions.find((x) => x.version === t.currentVersion);
                 return (
                   <TR key={t._id}>
-                    <TD>
-                      <div className="font-semibold text-ink">{t.name}</div>
-                      {t.description && <div className="text-xs text-muted">{t.description}</div>}
-                    </TD>
-                    <TD><span className="font-semibold">v{t.currentVersion}</span> <span className="text-xs text-muted">geçerli · {t.versions.length} sürüm</span></TD>
-                    <TD className="text-xs">{v?.answerKeyRule.enabled ? `Açık (numara: ${v.answerKeyRule.studentNumberPattern})` : 'Kapalı'}</TD>
-                    <TD className="space-x-1">
-                      {t.isDefault && <Badge tone="gold">Varsayılan</Badge>}
-                      <Badge tone={t.isActive ? 'success' : 'neutral'}>{t.isActive ? 'Aktif' : 'Pasif'}</Badge>
-                    </TD>
-                    <TD className="space-x-2 text-right">
-                      <Button size="sm" variant="ghost" icon={<Eye className="size-4" />} onClick={() => setHistory(t)}>Sürümler</Button>
-                      <Button size="sm" variant="secondary" icon={<Pencil className="size-4" />} onClick={() => { setEditing({ id: t._id, draft: fromTemplate(t) }); setPreview(null); }}>Düzenle</Button>
-                    </TD>
+                    <TD><span className="font-semibold text-ink">{t.name}</span>{t.description && <span className="block max-w-md text-xs text-muted">{t.description}</span>}</TD>
+                    <TD className="tabular-nums">{v ? widthOf(v.fields.answers) : '—'}</TD>
+                    <TD className="tabular-nums">{t.currentVersion}</TD>
+                    <TD><span className="flex flex-wrap gap-1">{t.isDefault && <Badge tone="gold">Varsayılan</Badge>}<Badge tone={t.isActive ? 'success' : 'neutral'}>{t.isActive ? 'Kullanımda' : 'Kullanılmıyor'}</Badge></span></TD>
+                    <TD><div className="flex flex-wrap justify-end gap-2">
+                      <Button size="sm" variant="secondary" icon={<Eye className="size-4" />} onClick={() => setView({ template: t, version: t.currentVersion })}>Önizle</Button>
+                      <Button size="sm" variant="ghost" icon={<Pencil className="size-4" />} onClick={() => setEditing({ id: t._id, initial: fromTemplate(t) })}>Düzenle</Button>
+                    </div></TD>
                   </TR>
                 );
               })}
@@ -129,151 +275,30 @@ export function OpticalTemplatesPage() {
       </Card>
 
       <Dialog
-        open={!!editing}
-        onClose={() => setEditing(null)}
+        open={!!view}
+        onClose={() => setView(null)}
         size="lg"
-        title={editing?.id ? 'Şablonu Düzenle (yeni sürüm)' : 'Yeni Optik Şablon'}
-        busy={save.isPending}
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setEditing(null)}>Vazgeç</Button>
-            <Button
-              loading={save.isPending}
-              disabled={!!overlapError || !draft?.name.trim()}
-              onClick={async () => {
-                try {
-                  const r = await save.mutateAsync(editing!);
-                  toast.success(r.versionCreated === false ? 'Şablon bilgileri güncellendi.' : `Optik şablon kaydedildi (v${r.template.currentVersion}).`, r.versionCreated === false ? 'Alan düzeni değişmediği için yeni sürüm oluşturulmadı.' : undefined);
-                  setEditing(null);
-                } catch (err) {
-                  toast.error('Şablon kaydedilemedi.', getErrorMessage(err));
-                }
-              }}
-            >
-              Kaydet
-            </Button>
-          </>
-        }
+        title={view?.template.name ?? ''}
+        footer={view && <><Button variant="secondary" onClick={() => setView(null)}>Kapat</Button><Button icon={<Download className="size-4" />} onClick={() => download(view.template, view.version)}>PDF İndir</Button></>}
       >
-        {draft && (
-          <div className="space-y-5">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <TextField label="Şablon adı" value={draft.name} onChange={(e) => update({ name: e.target.value })} required />
-              <SelectField label="Karakter kodlaması (UTF-8 değilse)" value={draft.encoding} onChange={(e) => update({ encoding: e.target.value as TemplateInput['encoding'] })}>
-                <option value="windows-1254">Windows-1254 (Türkçe)</option>
-                <option value="utf-8">UTF-8</option>
-              </SelectField>
-            </div>
-            <TextField label="Açıklama" value={draft.description ?? ''} onChange={(e) => update({ description: e.target.value })} />
-            <div>
-              <h3 className="mb-2 text-sm font-semibold text-ink">Alan konumları (1'den başlayan sütun numaraları, uçlar dahil)</h3>
-              <div className="space-y-2">
-                {FIELDS.map((f) => {
-                  const r = draft.fields[f.key];
-                  return (
-                    <div key={f.key} className="flex flex-wrap items-center gap-2">
-                      <span className="w-40 text-sm text-ink">{f.label}</span>
-                      {f.optional && (
-                        <label className="flex items-center gap-1 text-xs text-muted">
-                          <input type="checkbox" checked={!!r} onChange={(e) => setField(f.key, e.target.checked ? { startIndex: 1, endIndex: 1 } : null)} /> Var
-                        </label>
-                      )}
-                      {r && (
-                        <>
-                          <NumberField aria-label={`${f.label} başlangıç`} containerClassName="w-28" rules={{ label: 'Başlangıç', required: true, integer: true, min: 1, max: 2000 }} value={r.startIndex} onValueChange={(v) => setField(f.key, { ...r, startIndex: v ?? Number.NaN })} />
-                          <span className="text-muted">–</span>
-                          <NumberField aria-label={`${f.label} bitiş`} containerClassName="w-28" rules={{ label: 'Bitiş', required: true, integer: true, min: Number.isFinite(r.startIndex) ? r.startIndex : 1, max: 2000 }} value={r.endIndex} onValueChange={(v) => setField(f.key, { ...r, endIndex: v ?? Number.NaN })} />
-                          {f.key === 'answers' && Number.isFinite(r.endIndex - r.startIndex) && <span className="text-xs text-muted">{r.endIndex - r.startIndex + 1} soru</span>}
-                        </>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-              {overlapError && <p className="mt-2 text-xs font-medium text-danger">{overlapError}</p>}
-            </div>
-            <div className="rounded-lg border border-line p-3">
-              <label className="flex items-center gap-2 text-sm text-ink">
-                <input type="checkbox" checked={draft.answerKeyRule.enabled} onChange={(e) => update({ answerKeyRule: { ...draft.answerKeyRule, enabled: e.target.checked } })} />
-                Cevap anahtarı satırlarını ayır
-              </label>
-              <p className="mt-1 text-xs text-muted">Öğrenci numarası bu kurala uyan satırlar öğrenci sayılmaz; öğretim elemanına "cevap anahtarı adayı" olarak gösterilir ve onaylanmadan kullanılmaz.</p>
-              {draft.answerKeyRule.enabled && (
-                <TextField className="mt-2" label="Öğrenci numarası kuralı (düzenli ifade)" value={draft.answerKeyRule.studentNumberPattern} onChange={(e) => update({ answerKeyRule: { ...draft.answerKeyRule, studentNumberPattern: e.target.value } })} hint="Örnek: ^0+$ (yalnızca sıfırlardan oluşan numaralar)" />
-              )}
-            </div>
-            <div className="flex flex-wrap gap-4 text-sm text-ink">
-              <label className="flex items-center gap-2"><input type="checkbox" checked={!!draft.isDefault} onChange={(e) => update({ isDefault: e.target.checked })} /> Varsayılan şablon</label>
-              <label className="flex items-center gap-2"><input type="checkbox" checked={draft.isActive !== false} onChange={(e) => update({ isActive: e.target.checked })} /> Aktif</label>
-            </div>
-            <TextAreaField label="Sürüm notu" value={draft.note ?? ''} onChange={(e) => update({ note: e.target.value })} maxLength={300} />
-
-            <div className="rounded-lg border border-gold-200 bg-gold-50/40 p-3">
-              <h3 className="text-sm font-semibold text-ink">Ayrıştırma önizlemesi</h3>
-              <p className="text-xs text-muted">Örnek bir optik .txt dosyası seçin; dosya kaydedilmez, yalnızca bu ayarlarla nasıl okunacağı gösterilir.</p>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <input type="file" accept=".txt" onChange={(e) => setPreviewFile(e.target.files?.[0] ?? null)} className="text-sm" />
-                <Button size="sm" variant="dark" disabled={!previewFile || !!overlapError} loading={previewing} onClick={runPreview}>Önizle</Button>
-              </div>
-              {preview && !preview.ok && <p className="mt-2 text-sm text-danger">{preview.message} (satır sayısı {preview.lineCount}, en uzun satır {preview.maxLineLength} karakter)</p>}
-              {preview?.ok && (
-                <div className="mt-3 space-y-2 text-sm">
-                  <p>
-                    {preview.recordCount} öğrenci kaydı · en fazla {preview.maxAnswerCount} cevap · okunan kodlama {preview.encoding} · en uzun satır {preview.maxLineLength} karakter
-                    {preview.answerKeyCandidates?.length ? ` · ${preview.answerKeyCandidates.length} cevap anahtarı adayı` : ''}
-                  </p>
-                  {preview.encodingNote && <p className={preview.encoding === preview.configuredEncoding ? 'text-xs text-muted' : 'text-xs font-medium text-gold-700'}>{preview.encodingNote}</p>}
-                  {preview.answerKeyCandidates?.map((c) => (
-                    <p key={c.lineNumber} className="font-mono text-xs">Satır {c.lineNumber}: anahtar adayı, kitapçık {c.bookletType || '?'} — {c.answers.map((a) => a || '·').join('')}</p>
-                  ))}
-                  <Table className="min-w-0 text-xs">
-                    <THead><TR><TH>Satır</TH><TH>Numara</TH><TH>Ad soyad</TH><TH>Kit.</TH><TH>Kod</TH><TH>Cevaplar</TH></TR></THead>
-                    <TBody>
-                      {preview.sample?.slice(0, 8).map((r) => (
-                        <TR key={r.lineNumber}>
-                          <TD>{r.lineNumber}</TD><TD className="font-mono">{r.studentNumber}</TD><TD>{r.studentName}</TD><TD>{r.bookletType}</TD><TD>{r.examTypeCode}</TD>
-                          <TD className="font-mono">{r.answers.map((a) => a || '·').join('')}</TD>
-                        </TR>
-                      ))}
-                    </TBody>
-                  </Table>
-                  {preview.warnings?.map((w) => <p key={w} className="text-xs text-danger">{w}</p>)}
-                </div>
-              )}
-            </div>
+        {view && (
+          <div className="space-y-4">
+            <SelectField label="Sürüm" value={view.version} onChange={(e) => setView({ ...view, version: Number(e.target.value) })}>
+              {view.template.versions.slice().reverse().map((v) => <option key={v.version} value={v.version}>Sürüm {v.version}{v.version === view.template.currentVersion ? ' (geçerli)' : ''}, {formatDateTime(v.createdAt)}{typeof v.createdBy === 'object' ? `, ${fullName(v.createdBy)}` : ''}</option>)}
+            </SelectField>
+            {shown.isLoading && <LoadingState />}
+            {shown.error && <ErrorState error={shown.error} />}
+            {shown.data && (
+              <>
+                <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-700">
+                  {FIELDS.map((f) => { const r = view.template.versions.find((v) => v.version === view.version)?.fields[f.key]; return r && <li key={f.key} className="flex items-center gap-1.5"><span className="size-3 rounded-sm" style={{ background: f.color }} aria-hidden />{f.label}: {r.startIndex}–{r.endIndex}</li>; })}
+                </ul>
+                <FormDrawing svg={shown.data.svg} active={null} />
+              </>
+            )}
           </div>
         )}
       </Dialog>
-
-      <Dialog open={!!history} onClose={() => setHistory(null)} size="lg" title={`${history?.name ?? ''} — Sürüm geçmişi`}>
-        <div className="space-y-3">
-          {history?.versions.slice().reverse().map((v) => (
-            <Card key={v.version}>
-              <CardBody className="space-y-1 text-sm">
-                <div className="flex items-center gap-2">
-                  <Badge tone={v.version === history.currentVersion ? 'gold' : 'neutral'}>v{v.version}</Badge>
-                  <span className="text-xs text-muted">{formatDateTime(v.createdAt)} · {typeof v.createdBy === 'object' ? fullName(v.createdBy) : ''}</span>
-                </div>
-                <p className="font-mono text-xs">
-                  {FIELDS.map((f) => {
-                    const r = v.fields[f.key];
-                    return `${f.label}: ${r ? `${r.startIndex}-${r.endIndex}` : 'yok'}`;
-                  }).join(' · ')}
-                </p>
-                <p className="text-xs text-muted">Kodlama: {v.encoding} · Anahtar satırı: {v.answerKeyRule.enabled ? v.answerKeyRule.studentNumberPattern : 'kapalı'}{v.note ? ` · Not: ${v.note}` : ''}</p>
-              </CardBody>
-            </Card>
-          ))}
-        </div>
-      </Dialog>
-      <Card className="mt-6">
-        <CardHeader title="Örnek: Teknoloji Fakültesi optik çıktısı" />
-        <CardBody className="text-sm text-ink-700">
-          Hocanın örnek dosyasında öğrenci numarası 1–9, kitapçık 21, ad soyad 22–42 ve cevaplar 43–67. sütunlardadır (25 soru). 19. sütunda bir
-          kod bulunur; anlamı belgede tanımlı olmadığı için yalnızca "Sınav türü / kodu" alanına okunur, puanlamada kullanılmaz. Numarası 000000000 olan
-          satırlar cevap anahtarı adayıdır.
-        </CardBody>
-      </Card>
     </>
   );
 }

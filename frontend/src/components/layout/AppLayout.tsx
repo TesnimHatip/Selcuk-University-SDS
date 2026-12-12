@@ -1,27 +1,21 @@
-import { Archive, BookOpen, Building2, CalendarDays, ChevronDown, FileBarChart, KeyRound, Library, LogOut, Menu, Settings2, TrendingUp, X } from 'lucide-react';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { BookOpenText, ChevronDown, CircleHelp, KeyRound, LogOut, Menu, Route as RouteIcon, X } from 'lucide-react';
+import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/cn';
-import { ROLE_LABELS, fullName, initials, isDean, isDepartmentHead } from '../../lib/roles';
+import { ROLE_LABELS, fullName, initials } from '../../lib/roles';
+import { usePeriods } from '../../services/courseService';
+import type { User } from '../../types';
 import { ErrorBoundary } from '../routing/ErrorBoundary';
+import { QuickTour } from '../tour/QuickTour';
 import { BrandLogo, BrandTitle } from '../ui/BrandLogo';
 import { LoadingState } from '../ui/States';
-import { DEAN_PANEL_PAGES, ManagementSideNav } from './ManagementNav';
+import { isActive, modeFor, modeHome, navigationFor, storedMode, type WorkMode } from './navigation';
 
-interface NavItem {
-  to: string;
-  label: string;
-  icon: typeof BookOpen;
-  activeWhen?: () => boolean;
-}
-
-function UserMenu() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
+/** Small accessible dropdown used in the header. */
+function HeaderMenu({ label, trigger, children }: { label: string; trigger: ReactNode; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-
   useEffect(() => {
     if (!open) return;
     const onClick = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
@@ -33,177 +27,190 @@ function UserMenu() {
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
-
-  if (!user) return null;
-
   return (
     <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        className="flex items-center gap-2.5 rounded-lg py-1.5 pr-2 pl-1.5 hover:bg-ink/5"
-      >
-        <span className="flex size-8 items-center justify-center rounded-full bg-ink text-xs font-semibold text-gold-400">
-          {initials(user)}
-        </span>
-        <span className="hidden text-left leading-tight md:block">
-          <span className="block text-sm font-medium text-ink">{fullName(user)}</span>
-          <span className="block text-xs text-muted">{ROLE_LABELS[user.role]}</span>
-        </span>
-        <ChevronDown className="size-4 text-muted" />
+      <button type="button" aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex h-10 items-center gap-2 rounded-lg px-2 text-ink-700 hover:bg-ink/5">
+        {trigger}
+        <ChevronDown className="hidden size-4 text-muted sm:block" />
       </button>
-
       {open && (
-        <div
-          role="menu"
-          className="animate-fade-in absolute right-0 z-40 mt-2 w-64 overflow-hidden rounded-xl border border-line bg-white shadow-raised"
-        >
-          <div className="border-b border-line px-4 py-3">
-            <p className="truncate text-sm font-semibold text-ink">{fullName(user)}</p>
-            <p className="truncate text-xs text-muted">{user.email}</p>
-          </div>
-          <button
-            role="menuitem"
-            type="button"
-            onClick={() => {
-              setOpen(false);
-              navigate('/sifre-degistir');
-            }}
-            className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm text-ink-700 hover:bg-page"
-          >
-            <KeyRound className="size-4" /> Şifre Değiştir
-          </button>
-          <button
-            role="menuitem"
-            type="button"
-            onClick={() => {
-              setOpen(false);
-              logout();
-              navigate('/giris', { replace: true });
-            }}
-            className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm text-danger hover:bg-danger-soft"
-          >
-            <LogOut className="size-4" /> Çıkış Yap
-          </button>
+        <div role="menu" className="animate-fade-in absolute right-0 z-40 mt-1 w-64 overflow-hidden rounded-xl border border-line bg-white py-1 shadow-raised">
+          {children(() => setOpen(false))}
         </div>
       )}
     </div>
   );
 }
+const menuItem = 'flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm text-ink-700 hover:bg-page';
+
+/** "Bölüm Yönetimi | Öğretim Elemanı": two separate workspaces, one visible at a time. */
+function ModeSwitch({ user, mode }: { user: User; mode: WorkMode }) {
+  const navigate = useNavigate();
+  const labels: [WorkMode, string][] = [
+    ['yonetim', user.role === 'BOLUM_BASKANI' ? 'Bölüm Yönetimi' : 'Dekanlık Yönetimi'],
+    ['ders', 'Öğretim Elemanı'],
+  ];
+  return (
+    <div role="group" aria-label="Çalışma modu" data-tour="mod" className="flex rounded-lg border border-line bg-page p-1">
+      {labels.map(([m, label]) => (
+        <button
+          key={m}
+          type="button"
+          aria-pressed={mode === m}
+          onClick={() => {
+            storedMode.set(m);
+            if (mode !== m) navigate(modeHome(user, m));
+          }}
+          className={cn('rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors', mode === m ? 'bg-gold-500 text-ink shadow-card' : 'text-ink-700 hover:text-ink')}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function SideNavigation({ user, mode, path }: { user: User; mode: WorkMode; path: string }) {
+  return (
+    <nav aria-label="Ana menü" className="flex-1 overflow-y-auto px-3 py-4">
+      {navigationFor(user, mode).map((group, i) => (
+        <div key={group.title ?? i} className={i ? 'mt-6' : undefined}>
+          {group.title && <p className="mb-1.5 px-3 text-xs font-medium text-white/55">{group.title}</p>}
+          <ul className="space-y-0.5">
+            {group.items.map((item) => {
+              const active = isActive(item, path);
+              return (
+                <li key={item.to}>
+                  <NavLink
+                    to={item.to}
+                    data-tour={item.tour}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-gold-400',
+                      active ? 'bg-gold-500 text-ink' : 'text-white/80 hover:bg-white/10 hover:text-white',
+                    )}
+                  >
+                    <item.icon className="size-4.5 shrink-0" aria-hidden />
+                    <span>{item.label}</span>
+                  </NavLink>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
 
 export function AppLayout() {
-  const { user } = useAuth();
-  const location = useLocation();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [tour, setTour] = useState<'auto' | 'replay' | null>('auto');
+  useEffect(() => setMenuOpen(false), [pathname]);
 
-  useEffect(() => setMobileOpen(false), [location.pathname]);
+  // A dean normally has no courses; the teaching workspace is offered only when there are some.
+  const periods = usePeriods(user?.role === 'DEKANLIK');
+  if (!user) return null;
+  const mode = modeFor(user, pathname);
+  const teaches = user.role === 'BOLUM_BASKANI' || (user.role === 'DEKANLIK' && !!periods.data && (periods.data.legacyYears.length > 0 || periods.data.terms.some((t) => t.totalCount > 0)));
+  const scope = user.role === 'DEKANLIK' && mode === 'yonetim' ? 'Dekanlık' : user.role === 'BILGI_ISLEM' ? 'Bilgi İşlem' : mode === 'yonetim' ? 'Bölüm Başkanlığı' : user.role === 'YARDIMCI_OGRETIM_ELEMANI' ? 'Yardımcı Öğretim Elemanı' : 'Öğretim Elemanı';
 
-  const path = location.pathname;
-  const dean = isDean(user);
-  const items: NavItem[] = [];
-  if (dean) {
-    // The dean works entirely inside the management panel; its side navigation lists every function.
-    items.push({ to: '/yonetim', label: 'Yönetim Paneli', icon: Settings2, activeWhen: () => path !== '/sifre-degistir' });
-  } else {
-    if (isDepartmentHead(user)) {
-      items.push({
-        to: '/bolum',
-        label: 'Bölüm Yönetimi',
-        icon: Building2,
-        activeWhen: () => path.startsWith('/bolum') || path.startsWith('/yonetim'),
-      });
-    }
-    // Anyone may be assigned to a course (as responsible instructor or assistant).
-    items.push({ to: '/akademik-yil', label: 'Dönemler', icon: CalendarDays });
-    items.push({ to: '/dersler', label: 'Derslerim', icon: BookOpen });
-    items.push({ to: '/raporlar', label: 'Raporlar', icon: FileBarChart });
-    items.push({ to: '/iyilestirme', label: 'Sürekli İyileştirme', icon: TrendingUp });
-    items.push({ to: '/soru-bankasi', label: 'Soru Bankası', icon: Library });
-    items.push({ to: '/arsiv', label: 'Arşiv', icon: Archive });
-  }
-  const withDeanNav = dean && DEAN_PANEL_PAGES.includes(path);
-
-  const linkClass = (item: NavItem) => ({ isActive }: { isActive: boolean }) =>
-    cn(
-      'relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-      (item.activeWhen ? item.activeWhen() : isActive) ? 'bg-gold-50 text-ink' : 'text-ink-700 hover:bg-ink/5 hover:text-ink',
-    );
+  const sidebar = (
+    <>
+      <Link to={modeHome(user, mode)} className="flex items-center gap-3 border-b border-white/10 px-5 py-4" aria-label="Ana sayfa">
+        <BrandLogo size={38} inverted />
+        <BrandTitle inverted compact />
+      </Link>
+      <p className="px-6 pt-4 text-xs text-gold-400">{scope}</p>
+      <SideNavigation user={user} mode={mode} path={pathname} />
+      <p className="border-t border-white/10 px-6 py-3 text-xs text-white/55">Bitirme projesi · {new Date().getFullYear()}</p>
+    </>
+  );
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
-        <div className="h-1 bg-gold-500" />
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
-          <Link to="/" className="flex min-w-0 items-center gap-3" aria-label="Ana sayfa">
-            <BrandLogo size={40} />
-            <BrandTitle compact />
-          </Link>
-
-          <nav aria-label="Ana menü" className="ml-6 hidden items-center gap-1 lg:flex">
-            {items.map((item) => (
-              <NavLink key={item.to} to={item.to} className={linkClass(item)}>
-                <item.icon className="size-4" />
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
-
-          <div className="ml-auto flex items-center gap-1">
-            <UserMenu />
-            <button
-              type="button"
-              onClick={() => setMobileOpen((v) => !v)}
-              className="rounded-lg p-2 text-ink-700 hover:bg-ink/5 lg:hidden"
-              aria-label={mobileOpen ? 'Menüyü kapat' : 'Menüyü aç'}
-              aria-expanded={mobileOpen}
-            >
-              {mobileOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+    <div className="min-h-screen lg:pl-64">
+      <a href="#icerik" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2">
+        İçeriğe geç
+      </a>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-ink lg:flex print:hidden">{sidebar}</aside>
+      {menuOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <div className="animate-fade-in absolute inset-0 bg-ink/60" onClick={() => setMenuOpen(false)} aria-hidden />
+          <aside className="relative flex h-full w-72 max-w-[85vw] flex-col bg-ink" aria-label="Menü">
+            <button type="button" aria-label="Menüyü kapat" onClick={() => setMenuOpen(false)} className="absolute top-4 right-3 rounded-lg p-2 text-white/80 hover:bg-white/10">
+              <X className="size-5" />
             </button>
+            {sidebar}
+          </aside>
+        </div>
+      )}
+
+      <header className="sticky top-0 z-20 border-b border-line bg-white print:hidden">
+        <div className="flex h-16 items-center gap-2 px-3 sm:px-6 lg:px-8">
+          <button type="button" aria-label="Menüyü aç" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)} className="rounded-lg p-2 text-ink-700 hover:bg-ink/5 lg:hidden">
+            <Menu className="size-5" />
+          </button>
+          <div className="hidden sm:block">{teaches && <ModeSwitch user={user} mode={mode} />}</div>
+          <div className="ml-auto flex items-center gap-1">
+            <HeaderMenu label="Yardım" trigger={<><CircleHelp className="size-5" /><span data-tour="yardim" className="hidden text-sm font-medium md:block">Yardım</span></>}>
+              {(close) => (
+                <>
+                  <button role="menuitem" type="button" className={menuItem} onClick={() => { close(); setTour('replay'); }}><RouteIcon className="size-4" /> Hızlı Tur</button>
+                  <button role="menuitem" type="button" className={menuItem} onClick={() => { close(); navigate('/kilavuz'); }}><BookOpenText className="size-4" /> Kullanım Kılavuzu</button>
+                </>
+              )}
+            </HeaderMenu>
+            <HeaderMenu
+              label="Hesap menüsü"
+              trigger={
+                <>
+                  <span className="flex size-8 items-center justify-center rounded-full bg-ink text-xs font-semibold text-gold-400">{initials(user)}</span>
+                  <span className="hidden text-left leading-tight md:block">
+                    <span className="block text-sm font-medium text-ink">{fullName(user)}</span>
+                    <span className="block text-xs text-muted">{ROLE_LABELS[user.role]}</span>
+                  </span>
+                </>
+              }
+            >
+              {(close) => (
+                <>
+                  <div className="border-b border-line px-4 pt-2 pb-3">
+                    <p className="truncate text-sm font-semibold text-ink">{fullName(user)}</p>
+                    <p className="truncate text-xs text-muted">{user.email}</p>
+                  </div>
+                  <button role="menuitem" type="button" className={menuItem} onClick={() => { close(); navigate('/sifre-degistir'); }}><KeyRound className="size-4" /> Şifre Değiştir</button>
+                  <button
+                    role="menuitem"
+                    type="button"
+                    className={cn(menuItem, 'text-danger hover:bg-danger-soft')}
+                    onClick={async () => {
+                      close();
+                      await logout();
+                      navigate('/giris', { replace: true });
+                    }}
+                  >
+                    <LogOut className="size-4" /> Çıkış Yap
+                  </button>
+                </>
+              )}
+            </HeaderMenu>
           </div>
         </div>
-
-        {mobileOpen && (
-          <nav aria-label="Mobil menü" className="border-t border-line bg-white px-4 py-3 lg:hidden">
-            <div className="flex flex-col gap-1">
-              {items.map((item) => (
-                <NavLink key={item.to} to={item.to} className={linkClass(item)}>
-                  <item.icon className="size-4" />
-                  {item.label}
-                </NavLink>
-              ))}
-            </div>
-          </nav>
-        )}
+        {teaches && <div className="border-t border-line px-3 py-2 sm:hidden"><ModeSwitch user={user} mode={mode} /></div>}
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
+      <main id="icerik" className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         {/* Keyed by path so navigating away recovers from a failed screen. */}
-        <ErrorBoundary key={location.pathname}>
-          {withDeanNav ? (
-            <div className="flex flex-col gap-8 lg:flex-row">
-              <ManagementSideNav user={user} />
-              <section className="min-w-0 flex-1">
-                <Suspense fallback={<LoadingState />}>
-                  <Outlet />
-                </Suspense>
-              </section>
-            </div>
-          ) : (
-            <Suspense fallback={<LoadingState />}>
-              <Outlet />
-            </Suspense>
-          )}
+        <ErrorBoundary key={pathname}>
+          <Suspense fallback={<LoadingState />}>
+            <Outlet />
+          </Suspense>
         </ErrorBoundary>
       </main>
-
-      <footer className="border-t border-line bg-white">
-        <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-4 text-xs text-muted sm:flex-row sm:justify-between sm:px-6 lg:px-8">
-          <span>© {new Date().getFullYear()} Selçuk Üniversitesi</span>
-          <span>Sınav Değerlendirme Sistemi</span>
-        </div>
-      </footer>
+      {tour && <QuickTour key={`${user.role}-${mode}-${tour}`} user={user} mode={mode} auto={tour === 'auto'} canSwitch={teaches} openMenu={setMenuOpen} onClose={() => setTour(null)} />}
     </div>
   );
 }

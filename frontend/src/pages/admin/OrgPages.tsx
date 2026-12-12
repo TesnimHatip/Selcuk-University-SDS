@@ -1,9 +1,9 @@
-import { Building, CalendarPlus, Link2, Pencil, Plus, UserCog } from 'lucide-react';
-import { useMemo, useState, type FormEvent } from 'react';
+import { Building, CalendarPlus, Pencil, Plus } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
-import { Card, CardBody, CardHeader } from '../../components/ui/Card';
-import { ConfirmDialog, Dialog } from '../../components/ui/Dialog';
+import { Card } from '../../components/ui/Card';
+import { Dialog } from '../../components/ui/Dialog';
 import { SelectField, TextAreaField, TextField } from '../../components/ui/FormControls';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/States';
@@ -11,18 +11,9 @@ import { TBody, TD, TH, THead, TR, Table } from '../../components/ui/Table';
 import { useToast } from '../../context/ToastContext';
 import { getErrorMessage } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
-import { ROLE_LABELS, SEASON_LABELS, TERM_STATUS_LABELS, TERM_STATUS_TONE, fullName, termName } from '../../lib/roles';
-import {
-  adminService,
-  useAdminMutation,
-  useDepartments,
-  useFaculties,
-  useLegacyCourses,
-  useTerms,
-  useUsers,
-} from '../../services/adminService';
-import type { AcademicTerm, Department, Faculty, TermSeason, TermStatus } from '../../types';
-import { adminCrumbs } from './AdminLayout';
+import { SEASON_LABELS, TERM_STATUS_LABELS, TERM_STATUS_TONE, fullName, termName } from '../../lib/roles';
+import { adminService, useAdminMutation, useFaculties, useTerms } from '../../services/adminService';
+import type { AcademicTerm, Faculty, TermSeason, TermStatus } from '../../types';
 
 // ------------------------------------------------------------------ Fakülte Yönetimi
 
@@ -53,9 +44,8 @@ export function FacultiesPage() {
   return (
     <>
       <PageHeader
-        title="Fakülte Yönetimi"
-        description="Sistem ilk olarak Teknoloji Fakültesi için kurulmuştur; yapı birden fazla fakülteyi destekler."
-        breadcrumbs={adminCrumbs('Fakülte Yönetimi')}
+        title="Fakülteler"
+        description="Bölümleri, kuralları ve kullanıcıları her fakültenin kendi dekanlığı yönetir."
         actions={<Button icon={<Plus className="size-4" />} onClick={() => open('new')}>Yeni Fakülte</Button>}
       />
       <Card>
@@ -99,200 +89,6 @@ export function FacultiesPage() {
           <TextField label="Fakülte adı" value={name} onChange={(e) => setName(e.target.value)} required />
         </form>
       </Dialog>
-    </>
-  );
-}
-
-// ------------------------------------------------------------------ Bölüm Yönetimi
-
-export function DepartmentsPage() {
-  const toast = useToast();
-  const faculties = useFaculties();
-  const { data, isLoading, error, refetch } = useDepartments();
-  const [editing, setEditing] = useState<Department | 'new' | null>(null);
-  const [form, setForm] = useState({ faculty: '', code: '', name: '', isActive: true });
-  const save = useAdminMutation((v: typeof form & { id?: string }) => adminService.saveDepartment({ faculty: v.faculty, code: v.code, name: v.name, isActive: v.isActive }, v.id));
-
-  const open = (d: Department | 'new') => {
-    setEditing(d);
-    setForm(d === 'new' ? { faculty: faculties.data?.[0]?._id ?? '', code: '', name: '', isActive: true } : { faculty: d.faculty._id, code: d.code, name: d.name, isActive: d.isActive });
-  };
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    try {
-      await save.mutateAsync({ ...form, id: editing && editing !== 'new' ? editing._id : undefined });
-      toast.success('Bölüm kaydedildi.');
-      setEditing(null);
-    } catch (err) {
-      toast.error('Bölüm kaydedilemedi.', getErrorMessage(err));
-    }
-  };
-
-  return (
-    <>
-      <PageHeader
-        title="Bölüm Yönetimi"
-        description="Fakültelere bağlı bölümleri tanımlayın. Bölüm başkanı ataması ayrı ekrandan yapılır."
-        breadcrumbs={adminCrumbs('Bölüm Yönetimi')}
-        actions={<Button icon={<Plus className="size-4" />} onClick={() => open('new')} disabled={!faculties.data?.length}>Yeni Bölüm</Button>}
-      />
-      <Card>
-        {isLoading && <LoadingState />}
-        {error && <ErrorState error={error} onRetry={() => refetch()} />}
-        {data && data.length === 0 && <EmptyState icon={<Building className="size-6" />} title="Henüz bölüm tanımlanmadı" description="Önce bir fakülte oluşturun, ardından bölümleri ekleyin." />}
-        {data && data.length > 0 && (
-          <Table>
-            <THead>
-              <TR><TH>Fakülte</TH><TH>Kod</TH><TH>Bölüm</TH><TH>Bölüm Başkanı</TH><TH>Durum</TH><TH className="text-right">İşlem</TH></TR>
-            </THead>
-            <TBody>
-              {data.map((d) => (
-                <TR key={d._id}>
-                  <TD>{d.faculty?.name}</TD>
-                  <TD className="font-semibold text-ink">{d.code}</TD>
-                  <TD>{d.name}</TD>
-                  <TD>{d.head ? fullName(d.head.user) : <span className="text-muted">Atanmadı</span>}</TD>
-                  <TD><Badge tone={d.isActive ? 'success' : 'neutral'}>{d.isActive ? 'Aktif' : 'Pasif'}</Badge></TD>
-                  <TD className="text-right">
-                    <Button size="sm" variant="ghost" icon={<Pencil className="size-4" />} onClick={() => open(d)}>Düzenle</Button>
-                  </TD>
-                </TR>
-              ))}
-            </TBody>
-          </Table>
-        )}
-      </Card>
-      <Dialog
-        open={!!editing}
-        onClose={() => setEditing(null)}
-        title={editing === 'new' ? 'Yeni Bölüm' : 'Bölümü Düzenle'}
-        busy={save.isPending}
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setEditing(null)}>Vazgeç</Button>
-            <Button type="submit" form="department-form" loading={save.isPending}>Kaydet</Button>
-          </>
-        }
-      >
-        <form id="department-form" onSubmit={submit} className="space-y-4">
-          <SelectField label="Fakülte" value={form.faculty} onChange={(e) => setForm({ ...form, faculty: e.target.value })} required>
-            {faculties.data?.map((f) => <option key={f._id} value={f._id}>{f.name}</option>)}
-          </SelectField>
-          <TextField label="Bölüm kodu" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} required maxLength={10} />
-          <TextField label="Bölüm adı" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-          <label className="flex items-center gap-2 text-sm text-ink">
-            <input type="checkbox" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Bölüm aktif
-          </label>
-        </form>
-      </Dialog>
-    </>
-  );
-}
-
-// ------------------------------------------------------------------ Bölüm Başkanı Atama
-
-export function DepartmentHeadsPage() {
-  const toast = useToast();
-  const { data, isLoading, error, refetch } = useDepartments();
-  const users = useUsers({ status: 'aktif' });
-  const [target, setTarget] = useState<Department | null>(null);
-  const [ending, setEnding] = useState<Department | null>(null);
-  const [userId, setUserId] = useState('');
-  const [note, setNote] = useState('');
-  const assign = useAdminMutation((v: { departmentId: string; userId: string; note?: string }) => adminService.assignHead(v.departmentId, v.userId, v.note));
-  const end = useAdminMutation((v: { departmentId: string }) => adminService.endHead(v.departmentId));
-
-  const candidates = useMemo(
-    () => (users.data ?? []).filter((u) => u.role !== 'YARDIMCI_OGRETIM_ELEMANI'),
-    [users.data],
-  );
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!target) return;
-    try {
-      await assign.mutateAsync({ departmentId: target._id, userId, note: note.trim() || undefined });
-      toast.success('Bölüm başkanı atandı.', 'Kullanıcının bir sonraki isteğinde bölüm yetkileri geçerli olur.');
-      setTarget(null);
-    } catch (err) {
-      toast.error('Atama yapılamadı.', getErrorMessage(err));
-    }
-  };
-
-  return (
-    <>
-      <PageHeader
-        title="Bölüm Başkanı Atama"
-        description="Bölüm Başkanlığı yetkisi yalnızca atandığı bölümde geçerlidir. Önceki başkanlıklar geçmişte saklanır."
-        breadcrumbs={adminCrumbs('Bölüm Başkanı Atama')}
-      />
-      <Card>
-        {isLoading && <LoadingState />}
-        {error && <ErrorState error={error} onRetry={() => refetch()} />}
-        {data && data.length === 0 && <EmptyState icon={<UserCog className="size-6" />} title="Önce bölüm tanımlayın" />}
-        {data && data.length > 0 && (
-          <Table>
-            <THead>
-              <TR><TH>Bölüm</TH><TH>Mevcut Başkan</TH><TH>Atanma</TH><TH className="text-right">İşlem</TH></TR>
-            </THead>
-            <TBody>
-              {data.map((d) => (
-                <TR key={d._id}>
-                  <TD><span className="font-semibold text-ink">{d.code}</span> · {d.name}</TD>
-                  <TD>{d.head ? fullName(d.head.user) : <span className="text-muted">Atanmadı</span>}</TD>
-                  <TD>{d.head ? formatDateTime(d.head.assignedAt) : '—'}</TD>
-                  <TD className="space-x-2 text-right">
-                    <Button size="sm" variant="secondary" onClick={() => { setTarget(d); setUserId(''); setNote(''); }}>
-                      {d.head ? 'Başkanı Değiştir' : 'Başkan Ata'}
-                    </Button>
-                    {d.head && (
-                      <Button size="sm" variant="ghost" onClick={() => setEnding(d)}>Başkanlığı Sonlandır</Button>
-                    )}
-                  </TD>
-                </TR>
-              ))}
-            </TBody>
-          </Table>
-        )}
-      </Card>
-      <Dialog
-        open={!!target}
-        onClose={() => setTarget(null)}
-        title={`${target?.name ?? ''} — Bölüm Başkanı Ata`}
-        busy={assign.isPending}
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setTarget(null)}>Vazgeç</Button>
-            <Button type="submit" form="head-form" loading={assign.isPending} disabled={!userId}>Ata</Button>
-          </>
-        }
-      >
-        <form id="head-form" onSubmit={submit} className="space-y-4">
-          <SelectField label="Kullanıcı" value={userId} onChange={(e) => setUserId(e.target.value)} required>
-            <option value="">Seçiniz</option>
-            {candidates.map((u) => <option key={u._id} value={u._id}>{fullName(u)} — {ROLE_LABELS[u.role]}</option>)}
-          </SelectField>
-          <TextAreaField label="Not (isteğe bağlı)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />
-        </form>
-      </Dialog>
-      <ConfirmDialog
-        open={!!ending}
-        title="Bölüm başkanlığını sonlandır"
-        description={`${ending?.head ? fullName(ending.head.user) : ''} için ${ending?.name ?? ''} bölüm başkanlığı sona erecek. Bu kişi başka bölüm başkanlığı yoksa Öğretim Elemanı rolüne döner.`}
-        confirmLabel="Sonlandır"
-        tone="danger"
-        loading={end.isPending}
-        onClose={() => setEnding(null)}
-        onConfirm={async () => {
-          try {
-            await end.mutateAsync({ departmentId: ending!._id });
-            toast.success('Bölüm başkanlığı sonlandırıldı.');
-            setEnding(null);
-          } catch (err) {
-            toast.error('İşlem yapılamadı.', getErrorMessage(err));
-          }
-        }}
-      />
     </>
   );
 }
@@ -342,8 +138,7 @@ export function TermsPage() {
     <>
       <PageHeader
         title="Akademik Dönemler"
-        description="Güz ve bahar dönemlerini açın, kapatın ve arşivleyin. Durum değişiklikleri işlem kaydına yazılır."
-        breadcrumbs={adminCrumbs('Akademik Dönemler')}
+        description="Sınav işlemleri yalnızca açık dönemde yapılır."
         actions={<Button icon={<CalendarPlus className="size-4" />} onClick={() => { setCreating(true); setYear(''); }}>Yeni Dönem</Button>}
       />
       <Card>
@@ -384,7 +179,7 @@ export function TermsPage() {
         open={creating}
         onClose={() => setCreating(false)}
         title="Yeni Akademik Dönem"
-        description="Dönem taslak olarak oluşturulur; bölüm başkanları dersleri açtıktan sonra dönemi açabilirsiniz."
+        description="Dönem taslak olarak eklenir. Hazır olduğunda “Dönemi Aç” ile kullanıma açarsınız."
         busy={create.isPending}
         footer={
           <>
@@ -436,84 +231,3 @@ export function TermsPage() {
   );
 }
 
-// ------------------------------------------------------------------ Eski Kayıt Eşleştirme
-
-export function LegacyMappingPage() {
-  const toast = useToast();
-  const { data, isLoading, error, refetch } = useLegacyCourses();
-  const terms = useTerms();
-  const departments = useDepartments();
-  const [choice, setChoice] = useState<Record<string, { termId: string; departmentId: string }>>({});
-  const map = useAdminMutation((v: { id: string; termId: string; departmentId: string }) => adminService.mapLegacyCourse(v.id, v.termId, v.departmentId));
-
-  return (
-    <>
-      <PageHeader
-        title="Eski Kayıt Eşleştirme"
-        description="Dönemi veya bölümü bilinmeyen eski dersleri doğru döneme ve bölüme bağlayın."
-        breadcrumbs={adminCrumbs('Eski Kayıt Eşleştirme')}
-      />
-      <Card>
-        {isLoading && <LoadingState />}
-        {error && <ErrorState error={error} onRetry={() => refetch()} />}
-        {data && data.length === 0 && <EmptyState icon={<Link2 className="size-6" />} title="Eşleştirilmemiş eski kayıt yok" />}
-        {data && data.length > 0 && (
-          <Table>
-            <THead>
-              <TR><TH>Ders</TH><TH>Akademik Yıl</TH><TH>Öğretim Elemanları</TH><TH>Dönem</TH><TH>Bölüm</TH><TH className="text-right">İşlem</TH></TR>
-            </THead>
-            <TBody>
-              {data.map((c) => {
-                const yearTerms = terms.data?.terms.filter((t) => t.academicYear === c.academicYear) ?? [];
-                const sel = choice[c._id] ?? { termId: '', departmentId: '' };
-                return (
-                  <TR key={c._id}>
-                    <TD><span className="font-semibold text-ink">{c.courseCode}</span> · {c.courseName}</TD>
-                    <TD>{c.academicYear}</TD>
-                    <TD className="text-xs">{c.instructors.map(fullName).join(', ') || '—'}</TD>
-                    <TD>
-                      <SelectField aria-label="Dönem" value={sel.termId} onChange={(e) => setChoice({ ...choice, [c._id]: { ...sel, termId: e.target.value } })}>
-                        <option value="">{yearTerms.length ? 'Dönem seçin' : 'Bu yıl için dönem yok'}</option>
-                        {yearTerms.map((t) => <option key={t._id} value={t._id}>{SEASON_LABELS[t.season]}</option>)}
-                      </SelectField>
-                    </TD>
-                    <TD>
-                      <SelectField aria-label="Bölüm" value={sel.departmentId} onChange={(e) => setChoice({ ...choice, [c._id]: { ...sel, departmentId: e.target.value } })}>
-                        <option value="">Bölüm seçin</option>
-                        {departments.data?.map((d) => <option key={d._id} value={d._id}>{d.name}</option>)}
-                      </SelectField>
-                    </TD>
-                    <TD className="text-right">
-                      <Button
-                        size="sm"
-                        disabled={!sel.termId || !sel.departmentId}
-                        loading={map.isPending && map.variables?.id === c._id}
-                        onClick={async () => {
-                          try {
-                            await map.mutateAsync({ id: c._id, ...sel });
-                            toast.success(`${c.courseCode} eşleştirildi.`);
-                          } catch (err) {
-                            toast.error('Eşleştirilemedi.', getErrorMessage(err));
-                          }
-                        }}
-                      >
-                        Eşleştir
-                      </Button>
-                    </TD>
-                  </TR>
-                );
-              })}
-            </TBody>
-          </Table>
-        )}
-      </Card>
-      <Card className="mt-6">
-        <CardHeader title="Bilgi" />
-        <CardBody className="text-sm text-ink-700">
-          Bir akademik yıl için dönem yoksa önce "Akademik Dönemler" ekranından ilgili dönemi oluşturun. Eşleştirilene kadar eski dersler
-          atanmış öğretim elemanlarınca kullanılmaya devam eder.
-        </CardBody>
-      </Card>
-    </>
-  );
-}

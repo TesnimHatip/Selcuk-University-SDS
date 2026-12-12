@@ -107,11 +107,19 @@ export interface AnswerKeyRule {
   studentNumberPattern: string;
 }
 
+/** Printed form shown in the template editor. */
+export interface OpticalPrintForm {
+  optionCount: number;
+  bookletCount: number;
+  title?: string;
+}
+
 export interface OpticalTemplateVersion {
   version: number;
   encoding: 'windows-1254' | 'utf-8';
   fields: { studentNumber: FieldRange; studentName: FieldRange | null; bookletType: FieldRange | null; examType: FieldRange | null; answers: FieldRange };
   answerKeyRule: AnswerKeyRule;
+  form?: OpticalPrintForm | null;
   note?: string;
   createdBy: { name: string; surname: string } | string;
   createdAt: string;
@@ -132,8 +140,23 @@ export interface PolicyComponent {
   weight: number;
 }
 
+/** Nested weights: group share of the term score and the components inside the group (each 100 in total). */
+export interface PolicyGroup {
+  code?: string;
+  label: string;
+  weight: number;
+  components: PolicyComponent[];
+}
+export interface BonusRule {
+  enabled: boolean;
+  maxPoints: number;
+  description?: string;
+}
+
 export interface InstitutionPolicy {
   _id: string;
+  groups?: PolicyGroup[];
+  bonusRule?: BonusRule | null;
   version: number;
   effectiveTerm: TermRef | null;
   components: PolicyComponent[];
@@ -149,6 +172,8 @@ export interface InstitutionPolicy {
 
 export interface ResolvedPolicy {
   components: PolicyComponent[];
+  groups?: PolicyGroup[];
+  bonusRule?: BonusRule | null;
   makeupReplacesFinal: boolean;
   passingScore: number;
   minFinalScore: number | null;
@@ -162,6 +187,8 @@ export interface OfferingPolicyVersion {
   _id: string;
   version: number;
   components: PolicyComponent[];
+  groups?: PolicyGroup[];
+  bonusRule?: BonusRule | null;
   makeupReplacesFinal: boolean;
   note?: string;
   createdBy?: { name: string; surname: string };
@@ -171,7 +198,10 @@ export interface OfferingPolicyVersion {
 export interface TermStudentResult {
   studentNumber: string;
   fullName: string;
-  components: { examType: ExamType; weight: number; score: number | null; note?: string }[];
+  components: { examType: ExamType; weight: number; score: number | null; note?: string; group?: string; contribution?: number }[];
+  groups?: { code: string; label: string; weight: number; score: number; contribution: number }[];
+  weightedScore?: number | null;
+  bonus?: number;
   termScore: number | null;
   letter: string | null;
   coefficient: number | null;
@@ -182,7 +212,7 @@ export interface TermStudentResult {
 export interface TermEvaluationResponse {
   finalized: null | {
     _id: string;
-    policy: { components: PolicyComponent[]; makeupReplacesFinal: boolean; passingScore: number; minFinalScore: number | null; letterGrades: LetterGrade[]; kurumVersion: number | null; dersVersion: number | null };
+    policy: { components: PolicyComponent[]; groups?: PolicyGroup[]; bonusRule?: BonusRule | null; makeupReplacesFinal: boolean; passingScore: number; minFinalScore: number | null; letterGrades: LetterGrade[]; kurumVersion: number | null; dersVersion: number | null };
     results: TermStudentResult[];
     finalizedBy: { name: string; surname: string };
     finalizedAt: string;

@@ -11,12 +11,12 @@ interface DialogProps {
   description?: ReactNode;
   children?: ReactNode;
   footer?: ReactNode;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   /** Prevents closing with Escape / backdrop while a request is running. */
   busy?: boolean;
 }
 
-const sizes = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl' };
+const sizes = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-5xl' };
 
 export function Dialog({ open, onClose, title, description, children, footer, size = 'md', busy }: DialogProps) {
   const titleId = useId();
@@ -69,7 +69,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4">
-      <div className="animate-fade-in absolute inset-0 bg-ink/50" onClick={() => !busy && onClose()} aria-hidden />
+      <div className="animate-fade-in absolute inset-0 bg-ink/60" onClick={() => !busy && onClose()} aria-hidden />
       <div
         ref={panelRef}
         role="dialog"

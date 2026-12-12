@@ -17,7 +17,7 @@ export interface Decision {
   note?: string;
 }
 
-export type ItemSource = 'BELGE' | 'AI_ONERI' | 'OGRETIM_ELEMANI' | 'YOK';
+export type ItemSource = 'BELGE' | 'BELGE_ISARET' | 'AI_BELGE' | 'AI_ONERI' | 'OGRETIM_ELEMANI' | 'YOK';
 export interface ExtractedQuestion {
   question: number;
   text: string;
@@ -105,6 +105,7 @@ export interface QuestionStat {
   blankPct: number | null;
   invalidPct: number | null;
   optionDistribution: Record<string, number> | null;
+  optionNote?: string;
   correctAnswers: ({ booklet: string; position: number; accepted: string[] } | null)[] | null;
   avgEarned: number | null;
   difficulty: number | null;
@@ -222,15 +223,81 @@ export interface ScoreSuggestion {
   createdAt: string;
 }
 
-export type ReportType = 'SINAV_BASARI' | 'OGRENCI_PERFORMANS' | 'SORU_ANALIZ' | 'OGRENME_CIKTISI' | 'DONEM_DEGERLENDIRME' | 'IYILESTIRME' | 'BOLUM' | 'FAKULTE' | 'MUDEK';
+export type ReportType = 'SINAV_DEGERLENDIRME' | 'SINAV_BASARI' | 'OGRENCI_PERFORMANS' | 'SORU_ANALIZ' | 'OGRENME_CIKTISI' | 'DONEM_DEGERLENDIRME' | 'IYILESTIRME' | 'BOLUM' | 'FAKULTE' | 'MUDEK';
 export type ReportCell = string | number | null;
+/** One marked optical sheet ("sınav kâğıdı"); `svg` is drawn by the backend. */
+export interface PaperView {
+  studentId: string;
+  group: 'EN_IYI' | 'ORTA' | 'EN_ZAYIF' | 'SECILEN';
+  studentNumber: string;
+  fullName: string;
+  booklet: string | null;
+  score: number | null;
+  maxScore: number | null;
+  correct: number;
+  wrong: number;
+  blank: number;
+  invalid: number;
+  source: 'TARAMA' | 'YENIDEN_OLUSTURULDU';
+  svg?: string;
+}
+export interface PaperCounts {
+  high: number;
+  middle: number;
+  low: number;
+}
+
+export type SubmissionStatus = 'TASLAK' | 'GONDERILDI' | 'REVIZYON_ISTENDI';
+export interface ReportSubmission {
+  _id: string;
+  type: ReportType;
+  title: string;
+  course: { _id: string; courseCode: string; courseName: string };
+  exam: string | null;
+  examLabel: string | null;
+  department: string;
+  term: { _id: string; academicYear: string; season: 'GUZ' | 'BAHAR' } | null;
+  status: SubmissionStatus;
+  statusLabel: string;
+  currentVersion: number;
+  revision: { version: number; reason: string; byName: string; at: string } | null;
+  versions: { version: number; submittedByName: string; submittedAt: string; viewedAt: string | null; includeIdentities: boolean; note: string | null; summary: { students: number; mean: number | null; passingRate: number | null } }[];
+  history: { status: SubmissionStatus; label: string; version: number; byName: string; at: string; note: string | null }[];
+  draft?: { papers: PaperCounts; includeIdentities: boolean; note?: string };
+  draftUpdatedAt?: string;
+  viewer?: 'STAFF' | 'HEAD';
+  updatedAt: string;
+}
+export interface SubmissionInput {
+  type: ReportType;
+  examId?: string;
+  courseId?: string;
+  papers?: PaperCounts;
+  includeIdentities?: boolean;
+  note?: string;
+}
+
+export interface MappingSuggestion {
+  booklet: string;
+  fileName: string;
+  rows: { question: number; position: number | null; options: string | null; status: 'KESIN' | 'BENZER' | 'YOK'; note?: string }[];
+  markedAnswers: { position: number; accepted: string[] }[];
+  warnings: string[];
+}
+export interface GeneratedBooklets {
+  seed: string;
+  bookletCount: number;
+  booklets: { code: string; positions: number[]; options: string[]; answers: string[][] }[];
+  warnings: string[];
+}
+
 export interface ReportModel {
   type: ReportType;
   title: string;
   header: [string, string][];
   anonymized: boolean;
   generatedAt: string;
-  sections: { heading: string; paragraphs?: string[]; kv?: [string, ReportCell][]; table?: { columns: string[]; rows: ReportCell[][] } }[];
+  sections: { heading: string; paragraphs?: string[]; kv?: [string, ReportCell][]; table?: { columns: string[]; rows: ReportCell[][] }; papers?: PaperView[] }[];
   notes: string[];
 }
 export interface ReportScope {
@@ -240,6 +307,9 @@ export interface ReportScope {
   facultyId?: string;
   termId?: string;
   anonymize?: boolean;
+  high?: number;
+  middle?: number;
+  low?: number;
 }
 export interface ArchivedReport {
   _id: string;

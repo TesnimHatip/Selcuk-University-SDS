@@ -65,8 +65,8 @@ export const examService = {
     unwrap<ExamResponse>(api.post(`/exams/${id}/steps/${step}/complete`)).then((d) => d.exam),
   saveAnswerKey: (id: string, payload: AnswerKeyPayload) =>
     unwrap<ExamResponse>(api.put(`/exams/${id}/answer-key`, payload)).then((d) => d.exam),
-  saveCanonicalMap: (id: string, mappings: CanonicalMapping[], reason?: string) =>
-    unwrap<ExamResponse>(api.put(`/exams/${id}/canonical-map`, { mappings, ...(reason ? { reason } : {}) })).then((d) => d.exam),
+  saveCanonicalMap: (id: string, mappings: CanonicalMapping[], options: { reason?: string; deriveKeys?: boolean } = {}) =>
+    unwrap<ExamResponse>(api.put(`/exams/${id}/canonical-map`, { mappings, ...options })).then((d) => d.exam),
   downloadQuestionFile: async (id: string, fileName: string) => {
     const response = await api.get(`/exams/${id}/files/question`, { responseType: 'blob' });
     const url = URL.createObjectURL(response.data as Blob);

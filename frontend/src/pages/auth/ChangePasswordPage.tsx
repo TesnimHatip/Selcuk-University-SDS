@@ -134,8 +134,8 @@ export function ChangePasswordPage() {
           <Button
             variant="ghost"
             className="w-full"
-            onClick={() => {
-              logout();
+            onClick={async () => {
+              await logout();
               navigate('/giris', { replace: true });
             }}
           >

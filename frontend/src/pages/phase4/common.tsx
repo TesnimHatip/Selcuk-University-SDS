@@ -49,17 +49,19 @@ export function AiStatusNotice({ needStudentData = false, children }: { needStud
       {data.testFixture ? (
         <span><strong>Test ortamı:</strong> yapay zekâ yanıtları gerçek bir modelden değil, otomatik testlerin sahte sunucusundan gelir.</span>
       ) : (
-        <span>Yapay zekâ: {data.provider} / {data.model}. Öneriler öğretim elemanı onayı olmadan hiçbir kayda yansımaz.</span>
+        <span>Yapay zekâ açık ({data.model}). Öneriler siz onaylamadan hiçbir kayda yansımaz.</span>
       )}
     </div>
   );
 }
 
 const SOURCE: Record<ItemSource, { label: string; tone: 'success' | 'gold' | 'dark' | 'neutral' }> = {
-  BELGE: { label: 'Belgeden', tone: 'success' },
-  AI_ONERI: { label: 'Yapay zekâ önerisi', tone: 'gold' },
+  BELGE: { label: 'Belgede yazılı', tone: 'success' },
+  BELGE_ISARET: { label: 'Belgede işaretli', tone: 'success' },
+  AI_BELGE: { label: 'Yapay zekâ belgede buldu', tone: 'gold' },
+  AI_ONERI: { label: 'Yapay zekânın çözümü', tone: 'gold' },
   OGRETIM_ELEMANI: { label: 'Öğretim elemanı', tone: 'dark' },
-  YOK: { label: 'Yok', tone: 'neutral' },
+  YOK: { label: 'Belgede yok', tone: 'neutral' },
 };
 export const SourceBadge = ({ source }: { source: ItemSource }) => <Badge tone={SOURCE[source].tone}>{SOURCE[source].label}</Badge>;
 
@@ -101,14 +103,14 @@ export function ReportButtons({ type, scope, compact }: { type: ReportType; scop
       ))}
       {!compact && (
         <Button size="sm" variant="ghost" icon={<Archive className="size-4" />} onClick={() => setArchiveOpen(true)}>
-          Raporu Arşive Kaydet
+          Arşive Kaydet
         </Button>
       )}
       <Dialog
         open={archiveOpen}
         onClose={() => setArchiveOpen(false)}
-        title="Raporu Arşive Kaydet"
-        description="Raporun şu anki değerleri onaylı olarak saklanır; sonraki kural değişiklikleri arşivdeki raporu değiştirmez."
+        title="Raporu arşive kaydet"
+        description="Bugünkü değerler saklanır; sonraki değişiklikler bu kopyayı etkilemez."
         busy={busy === 'archive'}
         footer={
           <>
@@ -172,6 +174,11 @@ export function ReportPreview({ model }: { model: ReportModel }) {
           {s.paragraphs?.map((p) => (
             <p key={p} className="mt-2 text-sm text-ink-700">{p}</p>
           ))}
+          {!!s.papers?.length && (
+            <ul className="mt-4 grid gap-4 md:grid-cols-2">
+              {s.papers.map((p) => p.svg && <li key={p.studentId}><img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(p.svg)}`} alt={`${p.fullName}: puan ${fmtCell(p.score)}, ${p.correct} doğru, ${p.wrong + p.invalid} yanlış, ${p.blank} boş`} className="w-full rounded-lg border border-line" /></li>)}
+            </ul>
+          )}
         </Card>
       ))}
     </div>

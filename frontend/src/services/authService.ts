@@ -10,6 +10,8 @@ export const authService = {
   login: (email: string, password: string) =>
     unwrap<SessionResponse>(api.post('/auth/login', { email, password })),
 
+  logout: () => unwrap<null>(api.post('/auth/logout', null, { timeout: 5000 })),
+
   me: () => unwrap<{ user: User }>(api.get('/auth/me')),
 
   changePassword: (body: { currentPassword: string; newPassword: string; confirmPassword: string }) =>

@@ -8,7 +8,7 @@ import { examLabel } from '../../lib/exams';
 import { formatDateTime } from '../../lib/format';
 import { TERM_STATUS_LABELS, fullName, termName } from '../../lib/roles';
 import { useCompletion } from '../../services/departmentService';
-import { departmentCrumbs, useDepartmentContext } from './DepartmentLayout';
+import { useDepartmentContext } from './DepartmentLayout';
 import { useTermSelection } from './OfferingsPage';
 
 /** Bölüm Başkanlığı monitoring: exam progress per offering (no student-level data). */
@@ -20,9 +20,8 @@ export function CompletionPage() {
   return (
     <>
       <PageHeader
-        title="Sınav Tamamlanma Takibi"
-        description="Bölümünüzdeki ders açılışlarının sınav değerlendirme durumu. Öğrenci notları bu ekranda gösterilmez."
-        breadcrumbs={departmentCrumbs(department, 'Sınav Tamamlanma Takibi')}
+        title="Sınav Takibi"
+        description="Derslerin sınav değerlendirme durumu. Not ve öğrenci bilgisi gösterilmez."
       />
       <Card>
         <div className="border-b border-line p-4">

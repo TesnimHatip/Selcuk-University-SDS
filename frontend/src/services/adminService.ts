@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, unwrap } from '../lib/api';
+import { downloadFrom } from './phase4Service';
 import type {
   AcademicTerm,
   AdminOverview,
-  AuditLogEntry,
   CancelPolicy,
   Course,
   Department,
@@ -13,7 +13,9 @@ import type {
   OpticalTemplate,
   OpticalTemplateVersion,
   PasswordResetRequest,
+  BonusRule,
   PolicyComponent,
+  PolicyGroup,
   ResetRequestStatus,
   Role,
   SystemSettings,
@@ -36,6 +38,7 @@ export interface UserInput {
   personnelNumber: string;
   role?: Role;
   department?: string | null;
+  faculty?: string | null;
 }
 
 export interface TemplateInput {
@@ -44,6 +47,7 @@ export interface TemplateInput {
   encoding: OpticalTemplateVersion['encoding'];
   fields: OpticalTemplateVersion['fields'];
   answerKeyRule: OpticalTemplateVersion['answerKeyRule'];
+  form?: OpticalTemplateVersion['form'];
   isDefault?: boolean;
   isActive?: boolean;
   note?: string;
@@ -51,7 +55,9 @@ export interface TemplateInput {
 
 export interface InstitutionPolicyInput {
   effectiveTermId: string | null;
-  components: PolicyComponent[];
+  components?: PolicyComponent[];
+  groups?: PolicyGroup[];
+  bonusRule?: BonusRule | null;
   makeupReplacesFinal: boolean;
   passingScore: number;
   minFinalScore: number | null;
@@ -72,7 +78,6 @@ export const adminKeys = {
   settings: ['admin', 'settings'] as const,
   templates: ['admin', 'optical-templates'] as const,
   policies: ['admin', 'policies'] as const,
-  audit: (f: object) => ['admin', 'audit', f] as const,
   legacy: ['admin', 'legacy-courses'] as const,
   faculties: ['admin', 'org', 'faculties'] as const,
   departments: (all: boolean) => ['admin', 'org', 'departments', all] as const,
@@ -122,13 +127,13 @@ export const adminService = {
     return unwrap<{ preview: TemplatePreview }>(api.post('/admin/optical-templates/preview', form)).then((d) => d.preview);
   },
 
+  /** Drawing and checks of an unsaved layout. */
+  illustrateTemplate: (body: { name: string; fields: TemplateInput['fields']; form: TemplateInput['form'] }) => unwrap<TemplateDrawing>(api.post('/admin/optical-templates/illustration', body)),
+  templateForm: (id: string, version: number) => unwrap<TemplateDrawing>(api.get(`/admin/optical-templates/${id}/form`, { params: { format: 'svg', version } })),
+  templateFormPdf: (id: string, version: number) => downloadFrom(`/admin/optical-templates/${id}/form`, { format: 'pdf', version }, `optik-form-v${version}.pdf`),
+
   policies: () => unwrap<{ policies: InstitutionPolicy[] }>(api.get('/admin/assessment-policies')).then((d) => d.policies),
   savePolicy: (input: InstitutionPolicyInput) => unwrap<{ policy: InstitutionPolicy }>(api.post('/admin/assessment-policies', input)),
-
-  auditLogs: (f: { action?: string; departmentId?: string; page?: number }) =>
-    unwrap<{ logs: AuditLogEntry[]; total: number; page: number; pageSize: number }>(
-      api.get('/admin/audit-logs', { params: clean({ ...f, page: f.page ? String(f.page) : undefined }) }),
-    ),
 
   // organisation (reads are under /org, writes under /admin)
   faculties: () => unwrap<{ faculties: Faculty[] }>(api.get('/org/faculties')).then((d) => d.faculties),
@@ -147,6 +152,12 @@ export const adminService = {
   legacyCourses: () => unwrap<{ courses: Course[] }>(api.get('/admin/legacy-courses')).then((d) => d.courses),
   mapLegacyCourse: (id: string, termId: string, departmentId: string) => unwrap(api.post(`/admin/legacy-courses/${id}/map`, { termId, departmentId })),
 };
+
+export interface TemplateDrawing {
+  svg: string;
+  errors: string[];
+  warnings: string[];
+}
 
 export interface TemplatePreview {
   ok: boolean;
@@ -177,8 +188,6 @@ export const useAdminCourses = (termId?: string, search?: string) =>
 export const useSystemSettings = () => useQuery({ queryKey: adminKeys.settings, queryFn: adminService.settings });
 export const useOpticalTemplates = () => useQuery({ queryKey: adminKeys.templates, queryFn: adminService.templates });
 export const usePolicies = () => useQuery({ queryKey: adminKeys.policies, queryFn: adminService.policies });
-export const useAuditLogs = (f: { action?: string; departmentId?: string; page?: number }) =>
-  useQuery({ queryKey: adminKeys.audit(f), queryFn: () => adminService.auditLogs(f), placeholderData: (p) => p });
 export const useLegacyCourses = () => useQuery({ queryKey: adminKeys.legacy, queryFn: adminService.legacyCourses });
 export const useFaculties = () => useQuery({ queryKey: adminKeys.faculties, queryFn: adminService.faculties });
 export const useDepartments = (all = false) => useQuery({ queryKey: adminKeys.departments(all), queryFn: () => adminService.departments(all) });

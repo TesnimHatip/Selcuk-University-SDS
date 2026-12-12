@@ -100,18 +100,15 @@ export function ExamWizardPage() {
     <>
       <PageHeader
         breadcrumbs={[
-          { label: 'Dönemler', to: '/akademik-yil' },
           { label: 'Derslerim', to: '/dersler' },
           { label: exam.course.courseCode, to: `/dersler/${exam.course._id}` },
           { label: exam.label },
         ]}
-        eyebrow={`${exam.course.courseCode} · ${exam.course.courseName}`}
-        title={exam.label}
+        title={`${exam.course.courseCode} ${exam.label}`}
         description={
           <span className="flex flex-wrap items-center gap-2">
             <Badge tone="dark">{EVALUATION_LABELS[exam.evaluationType]}</Badge>
             {exam.status === 'COMPLETED' ? <Badge tone="success">Tamamlandı</Badge> : <Badge tone="gold">Devam ediyor</Badge>}
-            <span className="text-sm">İlerlemeniz otomatik olarak kaydedilir; daha sonra kaldığınız yerden devam edebilirsiniz.</span>
           </span>
         }
         actions={
@@ -126,7 +123,7 @@ export function ExamWizardPage() {
       {!writable && (
         <div className="mb-6 flex items-start gap-3 rounded-xl border border-gold-300 bg-gold-50 px-4 py-3 text-sm text-ink">
           <ShieldAlert className="mt-0.5 size-4 shrink-0" />
-          {exam.access?.readOnlyReason} Kaydetme işlemleri sunucu tarafından reddedilir.
+          {exam.access?.readOnlyReason}
         </div>
       )}
 

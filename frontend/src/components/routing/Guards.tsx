@@ -16,7 +16,7 @@ function UnreachableScreen() {
         message="Oturumunuz doğrulanamadı. İnternet bağlantınızı veya sunucunun çalıştığını kontrol edip tekrar deneyin."
         onRetry={retrySession}
         action={
-          <Button variant="ghost" onClick={logout}>
+          <Button variant="ghost" onClick={() => void logout()}>
             Çıkış Yap
           </Button>
         }

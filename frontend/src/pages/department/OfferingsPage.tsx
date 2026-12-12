@@ -1,7 +1,7 @@
-import { Scale, Users } from 'lucide-react';
+import { Link2, Scale, Users } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Badge } from '../../components/ui/Badge';
-import { Button } from '../../components/ui/Button';
+import { Button, ButtonLink } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
 import { Dialog } from '../../components/ui/Dialog';
 import { SelectField, TextAreaField } from '../../components/ui/FormControls';
@@ -10,7 +10,6 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/ui/States
 import { TBody, TD, TH, THead, TR, Table } from '../../components/ui/Table';
 import { useToast } from '../../context/ToastContext';
 import { getErrorMessage } from '../../lib/api';
-import { EXAM_LABELS } from '../../lib/exams';
 import { ROLE_LABELS, TERM_STATUS_LABELS, fullName, termName } from '../../lib/roles';
 import { useTerms } from '../../services/adminService';
 import {
@@ -21,9 +20,9 @@ import {
   useOfferingPolicy,
   useOfferings,
 } from '../../services/departmentService';
-import type { OfferingRow, OfferingStatus, PolicyComponent } from '../../types';
-import { ComponentsEditor } from '../admin/PoliciesPage';
-import { departmentCrumbs, useDepartmentContext } from './DepartmentLayout';
+import type { OfferingRow, OfferingStatus } from '../../types';
+import { PlanEditor, PlanSummary, draftOf, planBody, planProblems, type PlanDraft } from '../../components/PlanEditor';
+import { useDepartmentContext } from './DepartmentLayout';
 
 export function useTermSelection() {
   const terms = useTerms();
@@ -67,9 +66,9 @@ export function OfferingsPage() {
   return (
     <>
       <PageHeader
-        title="Ders Açma / Kapatma"
-        description="Bu dönem açılacak dersleri seçin. Pasif dersler silinmez."
-        breadcrumbs={departmentCrumbs(department, 'Ders Açma / Kapatma')}
+        title="Ders Açma ve Görevlendirme"
+        description="Bu dönem açılacak dersleri seçin ve öğretim elemanı atayın. Kapatılan dersin kayıtları silinmez."
+        actions={<ButtonLink variant="ghost" size="sm" icon={<Link2 className="size-4" />} to="/bolum/eski-kayitlar">Eski Ders Kayıtları</ButtonLink>}
       />
       <Card>
         <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
@@ -84,10 +83,10 @@ export function OfferingsPage() {
           </SelectField>
           <span className="ml-auto text-sm text-muted">{activeCount} / {data?.length ?? 0} ders bu dönem aktif</span>
         </div>
-        {locked && <div className="border-b border-line bg-page px-4 py-2 text-sm text-ink-700">Bu dönem {TERM_STATUS_LABELS[term!.status].toLocaleLowerCase('tr-TR')}; ders açma/kapatma yapılamaz.</div>}
+        {locked && <div role="status" className="border-b border-line bg-gold-50 px-4 py-2 text-sm text-ink">Bu dönem {TERM_STATUS_LABELS[term!.status].toLocaleLowerCase('tr-TR')}; ders açma/kapatma yapılamaz.</div>}
         {(isLoading || terms.isLoading) && <LoadingState />}
         {error && <ErrorState error={error} onRetry={() => refetch()} />}
-        {data && data.length === 0 && <EmptyState title="Katalogda ders yok" description="Önce Bologna Dersleri ekranından dersleri içe aktarın." />}
+        {data && data.length === 0 && <EmptyState title="Katalogda ders yok" description="Önce Bologna derslerini içe aktarın." action={<ButtonLink to="/bolum/bologna">Bologna Dersleri</ButtonLink>} />}
         {data && data.length > 0 && (
           <Table>
             <THead><TR><TH>Kod</TH><TH>Ders</TH><TH>Yarıyıl</TH><TH>Tür</TH><TH>AKTS</TH><TH>Durum</TH><TH>Öğretim Elemanları</TH><TH className="text-right">İşlem</TH></TR></THead>
@@ -104,7 +103,7 @@ export function OfferingsPage() {
                     <TD>
                       <Badge tone={active ? 'success' : 'neutral'}>{r.offering ? (active ? 'Aktif' : 'Pasif') : 'Açılmadı'}</Badge>
                     </TD>
-                    <TD className="text-xs">{r.offering?.instructors.map(fullName).join(', ') || '—'}</TD>
+                    <TD className="text-sm">{r.offering?.instructors.length ? r.offering.instructors.map(fullName).join(', ') : active ? <Badge tone="gold">Atanmadı</Badge> : '—'}</TD>
                     <TD className="space-x-1 text-right whitespace-nowrap">
                       <Button
                         size="sm"
@@ -122,7 +121,7 @@ export function OfferingsPage() {
                       >
                         {active ? 'Kapat' : 'Aç'}
                       </Button>
-                      <Button size="sm" variant="ghost" icon={<Users className="size-4" />} disabled={!r.offering} onClick={() => setAssignRow(r)}>Ata</Button>
+                      <Button size="sm" variant="ghost" icon={<Users className="size-4" />} disabled={!r.offering} onClick={() => setAssignRow(r)}>Görevlendir</Button>
                       <Button size="sm" variant="ghost" icon={<Scale className="size-4" />} disabled={!r.offering} onClick={() => setPlanRow(r)}>Plan</Button>
                     </TD>
                   </TR>
@@ -206,15 +205,13 @@ function PlanDialog({ row, onClose }: { row: OfferingRow | null; onClose: () => 
   const toast = useToast();
   const courseId = row?.offering?._id ?? null;
   const policy = useOfferingPolicy(department._id, courseId);
-  const [components, setComponents] = useState<PolicyComponent[]>([]);
-  const [makeup, setMakeup] = useState(true);
+  const [draft, setDraft] = useState<PlanDraft | null>(null);
   const [note, setNote] = useState('');
-  const save = useDepartmentMutation(() => departmentService.savePolicy(department._id, courseId!, { components, makeupReplacesFinal: makeup, note: note.trim() || undefined }));
+  const save = useDepartmentMutation(() => departmentService.savePolicy(department._id, courseId!, { ...planBody(draft!), note: note.trim() || undefined }));
 
   useEffect(() => {
     if (policy.data) {
-      setComponents(policy.data.policy.components.map((c) => ({ ...c })));
-      setMakeup(policy.data.policy.makeupReplacesFinal);
+      setDraft(draftOf(policy.data.policy));
       setNote('');
     }
   }, [policy.data]);
@@ -224,14 +221,15 @@ function PlanDialog({ row, onClose }: { row: OfferingRow | null; onClose: () => 
       open={!!row}
       onClose={onClose}
       size="lg"
-      title={`${row?.definition.code ?? ''} — Değerlendirme Planı`}
-      description="Dönem sonu notundaki bileşen ağırlıkları. Yeni plan kesinleşmiş sonuçları değiştirmez."
+      title={`${row?.definition.code ?? ''} değerlendirme planı`}
+      description="Yeni plan yeni sürüm olur; kesinleşmiş dönem notları değişmez."
       busy={save.isPending}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Vazgeç</Button>
           <Button
             loading={save.isPending}
+            disabled={!draft || planProblems(draft).length > 0}
             onClick={async () => {
               try {
                 await save.mutateAsync(undefined);
@@ -248,21 +246,15 @@ function PlanDialog({ row, onClose }: { row: OfferingRow | null; onClose: () => 
       }
     >
       {policy.isLoading && <LoadingState />}
-      {policy.data && (
-        <div className="space-y-4">
-          <p className="text-xs text-muted">
-            {policy.data.policy.ders ? `Derse özel plan sürüm ${policy.data.policy.ders.version} kullanılıyor.` : 'Şu an kurum varsayılanı kullanılıyor.'} Kurum kuralı: sürüm{' '}
-            {policy.data.policy.kurum.version ?? '—'} (geçme notu {policy.data.policy.passingScore}).
-          </p>
-          <ComponentsEditor value={components} onChange={setComponents} />
-          <label className="flex items-center gap-2 text-sm text-ink">
-            <input type="checkbox" checked={makeup} onChange={(e) => setMakeup(e.target.checked)} /> Bütünleme notu finalin yerine geçer
-          </label>
-          <TextAreaField label="Not" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />
+      {policy.data && draft && (
+        <div className="space-y-5">
+          <PlanEditor value={draft} onChange={setDraft} />
+          <TextAreaField label="Not (isteğe bağlı)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />
           {policy.data.history.length > 0 && (
-            <div className="text-xs text-muted">
-              Geçmiş: {policy.data.history.map((h) => `v${h.version} (${h.components.map((c) => `${EXAM_LABELS[c.examType]} %${c.weight}`).join(', ')})`).join(' · ')}
-            </div>
+            <details className="text-sm">
+              <summary className="cursor-pointer text-ink-700">Önceki sürümler ({policy.data.history.length})</summary>
+              <div className="mt-3 space-y-4">{policy.data.history.map((h) => <div key={h._id}><p className="mb-1 text-muted">Sürüm {h.version}</p><PlanSummary plan={h} /></div>)}</div>
+            </details>
           )}
         </div>
       )}

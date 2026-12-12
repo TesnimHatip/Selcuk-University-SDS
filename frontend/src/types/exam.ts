@@ -108,6 +108,8 @@ export interface AnswerKeyCandidate {
 export interface CanonicalMapping {
   booklet: string;
   positions: number[];
+  /** Per question of booklet A: letters printed in this booklet for A, B, C… (null: not defined). */
+  options?: string[] | null;
 }
 
 export interface Exam {

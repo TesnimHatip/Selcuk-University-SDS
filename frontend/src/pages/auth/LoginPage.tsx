@@ -89,7 +89,7 @@ export function LoginPage() {
       </form>
 
       <p className="mt-10 text-center text-xs text-muted">
-        Hesabınız yoksa bölüm sistem yöneticinizle iletişime geçin.
+        Hesabınız yoksa bölüm başkanlığınıza başvurun.
       </p>
     </AuthLayout>
   );
