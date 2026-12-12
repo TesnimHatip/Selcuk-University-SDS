@@ -96,7 +96,7 @@ export function PoliciesPage() {
             </div>
             <div>
               <h3 className="mb-2 text-sm font-semibold text-ink">Harf notu aralıkları</h3>
-              <Table className="min-w-0">
+              <Table className="min-w-0!">
                 <THead><TR><TH>Harf</TH><TH>Alt sınır</TH><TH>Katsayı</TH><TH /></TR></THead>
                 <TBody>
                   {draft.letterGrades.map((l, i) => (
@@ -129,7 +129,7 @@ export function PoliciesPage() {
       {data && (
         <Card>
           <CardHeader title="Kurallar" />
-          <Table>
+          <Table className="min-w-0!">
             <THead>
               <TR><TH>Sürüm</TH><TH>Yürürlük</TH><TH>Ağırlıklar</TH><TH>Geçme notu</TH><TH>Kaydeden</TH></TR>
             </THead>

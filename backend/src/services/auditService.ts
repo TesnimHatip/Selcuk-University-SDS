@@ -59,7 +59,7 @@ export const AUDIT_ACTIONS = {
   OMR_IMPORTED: 'Optik form görüntüleri sınava aktarıldı',
   OUTCOME_MAPPING_SAVED: 'Soru–öğrenme çıktısı eşleştirmesi kaydedildi',
   OUTCOME_SUGGESTION_DECIDED: 'Öğrenme çıktısı eşleştirme önerisi karara bağlandı',
-  AI_EVALUATION_DECIDED: 'Yapay zekâ değerlendirmesi karara bağlandı',
+  AI_EVALUATION_DECIDED: 'Değerlendirme metni kaydedildi',
   RUBRIC_SAVED: 'Puanlama anahtarı (rubrik) kaydedildi',
   SCORE_SUGGESTION_DECIDED: 'Puan önerisi karara bağlandı',
   REPORT_ARCHIVED: 'Rapor arşive kaydedildi',

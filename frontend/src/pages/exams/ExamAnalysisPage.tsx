@@ -199,7 +199,7 @@ function StudentTab({ a }: { a: AdvancedAnalysis }) {
       <Card className="min-w-0">
         <CardHeader title="Öğrenciler" />
         <div className="relative max-h-[70vh] overflow-auto">
-          <Table className="min-w-0">
+          <Table className="min-w-0!">
             <THead><TR><TH>Numara</TH><TH>Ad Soyad</TH><TH>Kitapçık</TH><TH>Puan</TH></TR></THead>
             <TBody>
               {a.students.map((x) => (

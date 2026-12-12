@@ -101,8 +101,8 @@ export function AuditLogPage() {
         }
       />
       <Card>
-        <div className="grid gap-3 border-b border-line p-4 sm:grid-cols-2 lg:grid-cols-6">
-          <TextField aria-label="Ara" placeholder="Kişi veya işlem ara" icon={<Search className="size-4" />} value={f.q} onChange={(e) => set({ q: e.target.value })} containerClassName="lg:col-span-2" />
+        <div className="grid gap-3 border-b border-line p-4 sm:grid-cols-2 xl:grid-cols-6">
+          <TextField aria-label="Ara" placeholder="Kişi veya işlem ara" icon={<Search className="size-4" />} value={f.q} onChange={(e) => set({ q: e.target.value })} containerClassName="xl:col-span-2" />
           <SelectField aria-label="İşlem türü" value={f.category} onChange={(e) => set({ category: e.target.value })}>
             <option value="">Tüm işlemler</option>
             {options.data?.categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
@@ -112,10 +112,10 @@ export function AuditLogPage() {
             <option value="BASARILI">Başarılı</option>
             <option value="BASARISIZ">Başarısız</option>
           </SelectField>
-          <TextField aria-label="Başlangıç tarihi" title="Başlangıç tarihi" type="date" value={f.from} max={f.to || undefined} onChange={(e) => set({ from: e.target.value })} />
-          <TextField aria-label="Bitiş tarihi" title="Bitiş tarihi" type="date" value={f.to} min={f.from || undefined} onChange={(e) => set({ to: e.target.value })} />
+          <TextField icon={<span className="text-xs">İlk</span>} aria-label="Başlangıç tarihi" title="Başlangıç tarihi" type="date" value={f.from} max={f.to || undefined} onChange={(e) => set({ from: e.target.value })} />
+          <TextField icon={<span className="text-xs">Son</span>} aria-label="Bitiş tarihi" title="Bitiş tarihi" type="date" value={f.to} min={f.from || undefined} onChange={(e) => set({ to: e.target.value })} />
           {isDean(user) && !teaching && (
-            <SelectField aria-label="Bölüm" value={f.departmentId} onChange={(e) => set({ departmentId: e.target.value })} containerClassName="lg:col-span-2">
+            <SelectField aria-label="Bölüm" value={f.departmentId} onChange={(e) => set({ departmentId: e.target.value })} containerClassName="xl:col-span-2">
               <option value="">Tüm bölümler</option>
               {departments.data?.map((d) => <option key={d._id} value={d._id}>{d.name}</option>)}
             </SelectField>

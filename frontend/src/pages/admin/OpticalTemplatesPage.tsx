@@ -154,7 +154,7 @@ function TemplateEditor({ id, initial, onClose }: { id?: string; initial: Templa
               {FIELDS.map((f) => {
                 const r = draft.fields[f.key];
                 return (
-                  <div key={f.key} onMouseEnter={() => setActive(f.key)} onMouseLeave={() => setActive(null)} onFocus={() => setActive(f.key)} onBlur={() => setActive(null)} className="grid items-start gap-x-3 gap-y-2 rounded-lg px-2 py-1.5 hover:bg-page sm:grid-cols-[11rem_7rem_7rem_1fr]">
+                  <div key={f.key} onMouseEnter={() => setActive(f.key)} onMouseLeave={() => setActive(null)} onFocus={() => setActive(f.key)} onBlur={() => setActive(null)} className="grid items-start gap-x-3 gap-y-2 rounded-lg px-2 py-1.5 hover:bg-page sm:grid-cols-[minmax(0,1fr)_5.5rem_5.5rem_7.5rem]">
                     <span className="flex items-center gap-2 pt-2 text-sm font-medium text-ink"><span className="size-3 rounded-sm" style={{ background: f.color }} aria-hidden />{f.label}</span>
                     {r ? (
                       <>

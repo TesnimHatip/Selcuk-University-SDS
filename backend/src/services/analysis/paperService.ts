@@ -158,17 +158,21 @@ function scoreBox(m: PaperModel, x: number, y: number): Shape[] {
   ];
 }
 
-const COLS = 4;
-/** Position of an answer bubble on the redrawn sheet. */
+/** Position of an answer bubble on the redrawn sheet. Short exams use one wide column with larger bubbles. */
 function sheetGeometry(m: PaperModel) {
   const n = Math.max(1, ...m.answers.map((a) => a.question));
-  const perColumn = Math.max(25, Math.ceil(n / COLS));
+  const cols = n <= 20 ? 1 : n <= 50 ? 2 : n <= 75 ? 3 : 4;
+  const perColumn = cols === 1 ? Math.max(10, n) : Math.max(25, Math.ceil(n / cols));
   const top = 470;
-  const dy = Math.min(44, (SHEET.height - top - 190) / perColumn);
-  const r = Math.min(14, dy * 0.36);
-  const colW = (SHEET.width - 120) / COLS;
+  const dy = Math.min(cols === 1 ? 58 : 44, (SHEET.height - top - 190) / perColumn);
+  const r = Math.min(cols === 1 ? 19 : 14, dy * 0.36);
+  const colW = (SHEET.width - 120) / cols;
+  const step = Math.min(cols === 1 ? 50 : 34, (colW - 118) / 5);
+  const first = 48 + r;
+  /** Row up to the mark and the points; kept next to the bubbles on wide columns. */
+  const rowW = Math.min(colW - 14, first + 4 * step + r + 90);
   const at = (q: number) => ({ col: Math.floor((q - 1) / perColumn), row: (q - 1) % perColumn });
-  return { n, r, dy, top, colW, xOf: (q: number, i: number) => 60 + at(q).col * colW + 62 + i * Math.min(34, (colW - 110) / 5), yOf: (q: number) => top + at(q).row * dy, startOf: (q: number) => 60 + at(q).col * colW, perColumn };
+  return { n, r, dy, top, colW, rowW, scale: r / 14, xOf: (q: number, i: number) => 60 + at(q).col * colW + first + i * step, yOf: (q: number) => top + at(q).row * dy, startOf: (q: number) => 60 + at(q).col * colW, perColumn };
 }
 
 /** Sheet redrawn from the optical reader record. */
@@ -223,14 +227,14 @@ export function paperShapes(m: PaperModel): Shape[] {
     const letters = ANSWER_OPTIONS.slice(0, m.optionCount) as unknown as string[];
     for (let c = 0; c * g.perColumn < g.n; c++) {
       const q = c * g.perColumn + 1;
-      letters.forEach((l, i) => text(g.xOf(q, i), g.top - 30, l, 16, { anchor: 'middle', bold: true }));
+      letters.forEach((l, i) => text(g.xOf(q, i), g.top - 32, l, 16 * Math.min(g.scale, 1.25), { anchor: 'middle', bold: true }));
     }
     for (const a of m.answers) {
       const y = g.yOf(a.question);
       const x0 = g.startOf(a.question);
       const tint = a.status === 'CORRECT' ? C.greenSoft : a.status === 'WRONG' || a.status === 'INVALID' ? C.redSoft : null;
-      if (tint) out.push({ t: 'rect', x: x0, y: y - g.dy / 2 + 2, w: g.colW - 14, h: g.dy - 4, fill: tint, r: 6 });
-      text(x0 + 38, y + 6, String(a.question), 17, { anchor: 'end', bold: true });
+      if (tint) out.push({ t: 'rect', x: x0, y: y - g.dy / 2 + 2, w: g.rowW, h: g.dy - 4, fill: tint, r: 6 });
+      text(x0 + 38, y + 6, String(a.question), 17 * Math.min(g.scale, 1.2), { anchor: 'end', bold: true });
       letters.forEach((l, i) => {
         const marked = a.answer === l;
         const isKey = a.accepted.includes(l);
@@ -248,7 +252,7 @@ export function paperShapes(m: PaperModel): Shape[] {
           data: { q: a.question, l, s: good ? 'dogru' : bad ? 'yanlis' : ring ? 'anahtar' : marked ? 'isaretli' : 'bos' },
         });
       });
-      const sym = x0 + g.colW - 58;
+      const sym = x0 + g.rowW - 54;
       if (a.status === 'CANCELLED') text(sym + 26, y + 5, 'İPTAL', 13, { anchor: 'end', fill: C.grey, bold: true });
       else {
         out.push(...symbol(sym, y, a.status));

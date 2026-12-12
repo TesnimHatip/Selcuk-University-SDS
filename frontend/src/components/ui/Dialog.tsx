@@ -105,7 +105,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
         </div>
         {children && <div className="overflow-y-auto px-5 py-5">{children}</div>}
         {footer && (
-          <div className="flex flex-col-reverse gap-2 border-t border-line bg-page/60 px-5 py-4 sm:flex-row sm:justify-end">
+          <div className="flex flex-col-reverse gap-2 border-t border-line bg-page/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-end">
             {footer}
           </div>
         )}

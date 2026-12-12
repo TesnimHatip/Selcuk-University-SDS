@@ -96,7 +96,7 @@ function ExamsTab({ data, writable }: { data: CourseDetail; writable: boolean })
 }
 
 function ReportsTab({ data, responsible }: { data: CourseDetail; responsible: boolean }) {
-  const done = data.exams.filter((e) => e.status === 'COMPLETED');
+  const done = data.exams.filter((e) => e.status === 'COMPLETED').sort((a, b) => EXAM_TYPE_ORDER.indexOf(a.examType) - EXAM_TYPE_ORDER.indexOf(b.examType) || a.sequence - b.sequence);
   const missing = data.components.filter((c) => c.weight !== null && !c.exams.some((e) => e.status === 'COMPLETED')).map((c) => c.label);
   return (
     <div className="grid gap-6 lg:grid-cols-2">

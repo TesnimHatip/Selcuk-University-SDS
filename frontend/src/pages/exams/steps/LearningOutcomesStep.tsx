@@ -217,7 +217,7 @@ export function LearningOutcomesStep({ exam, onBack, onNext }: StepProps) {
       <StepFooter
         onBack={onBack}
         onNext={() => save(true)}
-        nextLabel="Kaydet ve Analizi Gör"
+        nextLabel="Kaydet ve Sonuçları Gör"
         nextDisabled={problems.length > 0 || saving === 'draft'}
         nextLoading={saving === 'final'}
         extra={

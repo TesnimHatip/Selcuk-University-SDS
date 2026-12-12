@@ -21,7 +21,7 @@ export function StatLink({ to, icon, label, value, note, alert }: { to: string; 
         <span className="min-w-0 flex-1">
           <span className="block text-sm text-muted">{label}</span>
           <span className="block text-xl font-semibold text-ink tabular-nums">{value}</span>
-          {note && <span className="block truncate text-xs text-muted">{note}</span>}
+          {note && <span className="block text-xs text-muted">{note}</span>}
         </span>
         <ChevronRight className="size-5 shrink-0 text-subtle group-hover:text-ink" />
       </Card>
