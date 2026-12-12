@@ -15,6 +15,7 @@
  */
 import { execSync } from 'child_process';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import ExcelJS from 'exceljs';
 import mongoose from 'mongoose';
@@ -22,7 +23,7 @@ import { classListSpreadsheet, encodeOpticalFile, formatOpticalLine, generateAns
 
 const BASE = process.env.API_URL ?? 'http://localhost:5001/api';
 const SAMPLES = path.resolve(__dirname, '../../samples');
-const FIXTURES = process.env.SDS_FIXTURES ?? 'C:/Users/DELL/Downloads/sds bitirme projesi';
+const FIXTURES = process.env.SDS_FIXTURES ?? path.join(os.homedir(), 'Downloads/sds bitirme projesi');
 let pass = 0;
 let fail = 0;
 let skipped = 0;

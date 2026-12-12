@@ -1,3 +1,4 @@
+import type { Types } from 'mongoose';
 import { z } from 'zod';
 import type { CourseDocument } from '../../models/Course';
 import type { ExamDocument } from '../../models/Exam';
@@ -52,7 +53,7 @@ export function allocationProblems(exam: ExamDocument, allocations: IAllocation[
   return [...new Set(problems)];
 }
 
-async function recordRevision(exam: ExamDocument, user: UserDocument, source: 'MANUEL' | 'AI_ONAYLI', suggestion?: unknown) {
+async function recordRevision(exam: ExamDocument, user: UserDocument, source: 'MANUEL' | 'AI_ONAYLI', suggestion?: Types.ObjectId) {
   const last = await LearningOutcomeRevision.findOne({ exam: exam._id }).sort({ version: -1 }).select('version').lean();
   return LearningOutcomeRevision.create({
     exam: exam._id,
@@ -97,7 +98,7 @@ export async function saveAllocations(
   course: CourseDocument,
   user: UserDocument,
   allocations: IAllocation[],
-  opts: { source?: 'MANUEL' | 'AI_ONAYLI'; suggestion?: unknown; outcomeThreshold?: number | null } = {},
+  opts: { source?: 'MANUEL' | 'AI_ONAYLI'; suggestion?: Types.ObjectId; outcomeThreshold?: number | null } = {},
 ) {
   if (exam.learningOutcomes.length === 0) throw AppError.badRequest('Önce öğrenme çıktılarını tanımlayın.');
   const clean = allocations.map((a) => ({ question: a.question, outcome: a.outcome, relation: a.relation, weight: Math.round(a.weight * 10000) / 10000 }));

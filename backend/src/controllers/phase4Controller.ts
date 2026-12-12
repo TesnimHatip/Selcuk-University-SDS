@@ -286,7 +286,7 @@ export const archiveReport = asyncHandler(async (req, res) => {
       ...(scope.termId && { term: new Types.ObjectId(scope.termId) }),
     },
     anonymized: model.anonymized,
-    model,
+    model: model as unknown as Record<string, unknown>,
     approvedBy: user._id,
     approvedByName: displayName(user),
     note: req.body.note,

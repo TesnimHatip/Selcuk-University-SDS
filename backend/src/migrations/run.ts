@@ -56,7 +56,7 @@ async function main() {
       console.log('[migrate] Dry-run tamamlandı; hiçbir veri değişmedi. Uygulamak için: npm run migrate -- --apply');
     } else {
       // New indexes of the Phase 3 schema (existing ones are left alone; obsolete ones were dropped explicitly above).
-      for (const name of mongoose.modelNames()) await conn.model(name, mongoose.model(name).schema).createIndexes();
+      for (const name of mongoose.modelNames()) await conn.model(name, (mongoose.model(name) as mongoose.Model<unknown>).schema).createIndexes();
       console.log("[migrate] Yeni index'ler oluşturuldu. Tamamlandı.");
     }
   } finally {

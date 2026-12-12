@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { Types, type FilterQuery } from 'mongoose';
+import { Types, type QueryFilter } from 'mongoose';
 import { Course } from '../models/Course';
 import { ACTIVE_ASSIGNMENT, CourseInstructor } from '../models/CourseInstructor';
 import { AuditLog, type IAuditLog } from '../models/Governance';
@@ -63,7 +63,7 @@ export interface AuditQuery {
 
 type View = 'FAKULTE' | 'BOLUM' | 'DERS' | 'KENDI' | 'TEKNIK';
 
-async function scopeFor(user: UserDocument, q: AuditQuery): Promise<{ view: View; filter: FilterQuery<IAuditLog>; redact: boolean }> {
+async function scopeFor(user: UserDocument, q: AuditQuery): Promise<{ view: View; filter: QueryFilter<IAuditLog>; redact: boolean }> {
   const role = effectiveRole(user.role);
   if (role === ROLES.BILGI_ISLEM) {
     return { view: 'TEKNIK', filter: { action: { $in: [...AUDIT_CATEGORIES.OTURUM.actions, ...AUDIT_CATEGORIES.KULLANICI.actions, 'FACULTY_SAVED', 'SETTINGS_SAVED'] } }, redact: true };
@@ -85,8 +85,8 @@ async function scopeFor(user: UserDocument, q: AuditQuery): Promise<{ view: View
   return { view: 'DERS', filter: { $or: [{ actor: user._id }, { course: { $in: own.map((a) => a.course) } }] }, redact: false };
 }
 
-function buildFilter(scope: FilterQuery<IAuditLog>, q: AuditQuery): FilterQuery<IAuditLog> {
-  const and: FilterQuery<IAuditLog>[] = [scope];
+function buildFilter(scope: QueryFilter<IAuditLog>, q: AuditQuery): QueryFilter<IAuditLog> {
+  const and: QueryFilter<IAuditLog>[] = [scope];
   if (q.action) and.push({ action: q.action });
   if (q.category) and.push({ action: { $in: AUDIT_CATEGORIES[q.category]?.actions ?? [] } });
   if (q.departmentId) and.push({ department: new Types.ObjectId(q.departmentId) });

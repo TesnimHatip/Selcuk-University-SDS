@@ -14,7 +14,7 @@ export async function getSettings() {
   return SystemSettings.findOneAndUpdate(
     { key: 'global' },
     { $setOnInsert: { activeAcademicYear: currentAcademicYear(), academicYears: defaultAcademicYears() } },
-    { upsert: true, new: true, setDefaultsOnInsert: true },
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
   ).orFail();
 }
 

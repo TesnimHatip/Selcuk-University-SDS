@@ -91,7 +91,7 @@ export async function assignTemporaryPassword(userId: string, actor?: UserDocume
       mustChangePassword: true,
       $inc: { tokenVersion: 1 },
     },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!user) throw AppError.notFound('Kullanıcı bulunamadı.');
   if (actor) {

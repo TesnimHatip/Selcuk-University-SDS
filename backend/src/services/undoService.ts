@@ -107,7 +107,7 @@ export async function undoAction(actor: UserDocument, auditId: string, reason: s
   const marked = await AuditLog.findOneAndUpdate(
     { _id: entry._id, undoneAt: { $exists: false } },
     { $set: { undoneAt: new Date(), undoneBy: actor._id, undoneByName: displayName(actor) } },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!marked) throw AppError.conflict('Bu işlem başka bir oturumda geri alındı.');
   await audit(actor, {

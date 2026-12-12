@@ -209,7 +209,7 @@ function outcomeSections(a: ExamAnalysis): ReportSection[] {
   ];
 }
 
-async function evaluationSection(examId: unknown): Promise<ReportSection | null> {
+async function evaluationSection(examId: Types.ObjectId | string): Promise<ReportSection | null> {
   const ev = await approvedEvaluation(examId);
   if (!ev) return null;
   const label = { ONAYLANDI: 'Yapay zekâ önerisi öğretim elemanınca kabul edildi', DUZENLENDI: 'Yapay zekâ önerisi öğretim elemanınca düzenlendi', KENDI_DEGERLENDIRMESI: 'Öğretim elemanının kendi değerlendirmesi' }[ev.status as 'ONAYLANDI'];

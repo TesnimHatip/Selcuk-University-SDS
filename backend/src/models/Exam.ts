@@ -470,17 +470,16 @@ examSchema.index({ academicYear: 1, status: 1 });
 examSchema.index({ createdBy: 1 });
 
 // An optical record may be assigned to at most one student.
-examSchema.pre('validate', function (next) {
+examSchema.pre('validate', function () {
   const seen = new Set<string>();
   for (const s of this.studentResults) {
     if (!s.opticalRecordId) continue;
     const id = s.opticalRecordId.toString();
     if (seen.has(id)) {
-      return next(AppError.conflict('Bir optik kayıt birden fazla öğrenciye atanamaz.'));
+      throw AppError.conflict('Bir optik kayıt birden fazla öğrenciye atanamaz.');
     }
     seen.add(id);
   }
-  next();
 });
 
 export const Exam: Model<IExam> = model<IExam>('Exam', examSchema);

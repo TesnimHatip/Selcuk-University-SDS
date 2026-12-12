@@ -802,7 +802,7 @@ Toplam kendinden emin yanlış değer: 0
 ==============================================================================
 Final QA  (finalqa.log)
 ==============================================================================
-# setup: synthetic DB sds_final_qa_test, backend :5007, uploads C:\Users\DELL\AppData\Local\Temp\sds-final-qa-TK5ddp
+# setup: synthetic DB sds_final_qa_test, backend :5007, uploads C:\Users\KULLANICI\AppData\Local\Temp\sds-final-qa-TK5ddp
 # 1. strict numeric parsing
   PASS "jjjjjj" rejected by the strict parser
   PASS "4" accepted as 4

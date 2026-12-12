@@ -35,7 +35,7 @@ Bütün yetkiler sunucuda denetlenir; menüde gizlemek tek başına yeterli say�
 | --- | --- |
 | Ön yüz | React 18, TypeScript, Vite 6, Tailwind CSS 4, TanStack Query, React Router 7, Recharts |
 | Sunucu | Node.js 22, Express 4, TypeScript, Zod 4, JWT, bcrypt, helmet |
-| Veritabanı | MongoDB, Mongoose 8; dosyalar diskte veya GridFS’te |
+| Veritabanı | MongoDB, Mongoose 9; dosyalar diskte veya GridFS’te |
 | Belgeler | pdfjs-dist, mammoth, docx, pdfkit, exceljs, sharp |
 | Yapay zekâ | `@google/genai`, `@anthropic-ai/sdk` (yalnızca sunucuda) |
 
@@ -49,7 +49,7 @@ Tarayıcı ── /api ──▶ Express (yetki, doğrulama, kayıt) ──▶ M
 
 ## Kurulum
 
-Gereksinimler: **Node.js 22** (en az 20) ve **MongoDB** 6 veya üstü.
+Gereksinimler: **Node.js 22** (en az 20.19) ve **MongoDB** 6 veya üstü.
 
 ```bash
 git clone <depo-adresi> sds

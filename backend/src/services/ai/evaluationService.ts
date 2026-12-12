@@ -1,3 +1,4 @@
+import type { Types } from 'mongoose';
 import { z } from 'zod';
 import type { CourseDocument } from '../../models/Course';
 import type { ExamDocument } from '../../models/Exam';
@@ -201,7 +202,7 @@ export async function listEvaluations(exam: ExamDocument) {
 }
 
 /** The instructor's approved evaluation used in reports (latest decided one). */
-export async function approvedEvaluation(examId: unknown) {
+export async function approvedEvaluation(examId: Types.ObjectId | string) {
   return AiEvaluation.findOne({ exam: examId, status: { $in: ['ONAYLANDI', 'DUZENLENDI', 'KENDI_DEGERLENDIRMESI'] } }).sort({ updatedAt: -1 }).lean();
 }
 

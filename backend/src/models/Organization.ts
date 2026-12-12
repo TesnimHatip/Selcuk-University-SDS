@@ -177,9 +177,8 @@ const academicTermSchema = new Schema<IAcademicTerm>(
 );
 academicTermSchema.index({ academicYear: 1, season: 1 }, { unique: true });
 academicTermSchema.index({ order: -1 });
-academicTermSchema.pre('validate', function (next) {
+academicTermSchema.pre('validate', function () {
   if (this.academicYear && this.season) this.order = termOrder(this.academicYear, this.season);
-  next();
 });
 export const AcademicTerm: Model<IAcademicTerm> = model<IAcademicTerm>('AcademicTerm', academicTermSchema);
 

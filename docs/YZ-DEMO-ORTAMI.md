@@ -87,19 +87,19 @@ Aşağıdaki komutlarda `<PROJE>`, ZIP'in açıldığı klasördür (ör. `C:\Te
    ```
 6. **İki ortamı başlatın** (aşağıdaki bölüm).
 7. **YZ demosunu hazırlayın** (http://localhost:5180):
-   - Dekanlık hesabıyla girin → **Yönetim Paneli → Yapay Zekâ ve Veri Koruma**. Yalnızca “Harici yapay zekâ hizmetine veri gönderilmesine izin ver” seçeneğini açın → **Kaydet**. Öğrenci cevapları seçeneği kapalı kalsın.
+   - Dekanlık hesabıyla girin → **Yapay Zekâ ve Analiz**. Yalnızca “Harici yapay zekâ hizmetine veri gönderilmesine izin ver” seçeneğini açın → **Kaydet**. Öğrenci cevapları seçeneği kapalı kalsın.
    - Öğretim elemanı hesabıyla girin (`ayse.yilmaz@selcuk.edu.tr`, şifre `ILK-GIRIS-BILGILERI-sds_ai_demo.txt` dosyasında) → **Derslerim → BIL301 → Final → Çoktan Seçmeli**.
    - 1. adımda şu dosyaları yükleyin:
-     - `samples\optik-tek-kitapcik.txt` (Optik Okuyucu Dosyası)
-     - `samples\sinif-listesi.xlsx` (Sınıf Listesi)
-     - `samples\ai-demo\BIL301-YZ-demo-soru-kitapcigi.docx` (Soru Dosyası)
+     - `samples\optik-tek-kitapcik.txt` (optik okuyucu dosyası)
+     - `samples\sinif-listesi.xlsx` (sınıf listesi)
+     - `samples\ai-demo\BIL301-YZ-demo-soru-kitapcigi.docx` (soru dosyası)
 
      Ardından **İleri**'ye basın.
-   - 2. adımda **AI Cevap Anahtarı Kontrolü → Tekrar Analiz Et (Yapay Zekâ)**.
-     - 11–20. sorular “Yapay zekâ önerisi” olarak gelir.
-     - Her birini kontrol edip “Kontrol ettim”i işaretleyin → **Onayla**.
+   - 2. adımda **Belgeden Oku → Yapay Zekâ ile Kontrol Et**. Açılan pencerede “Cevabı bulunmayan soruları çözüp öneri de versin” kutusunu işaretleyip **Belgeyi Gönder** deyin.
+     - 11–20. sorular “Yapay zekânın çözümü” olarak gelir.
+     - Her birini kontrol edip “Doğru” kutusunu işaretleyin → **Anahtarı Onayla**.
      - Doğru anahtar `samples\CEVAP-ANAHTARLARI.txt` dosyasındaki “optik-tek-kitapcik.txt” satırındadır.
-   - 3–5. adımları tamamlayın. Öğrenme çıktıları için “Öğrenme Çıktılarını Getir”, ardından soru eşlemesi → **Kaydet ve Analizi Gör**.
+   - 3–5. adımları tamamlayın. Öğrenme çıktıları için “Bologna’dan Getir”, ardından soru eşlemesi → **Kaydet ve Sonuçları Gör**.
 
 ## İki ortamı başlatma (her açılışta)
 

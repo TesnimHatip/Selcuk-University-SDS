@@ -41,7 +41,7 @@ Tarayıcı (React SPA) ──/api──▶ Express API (TypeScript) ──▶ Mo
 | Katman | Teknolojiler |
 | ------ | ------------ |
 | Ön yüz | React 18, TypeScript, Vite 6, Tailwind CSS 4, React Router 7, TanStack Query 5, Axios, Recharts, Lucide |
-| Arka uç | Node.js ≥ 20, Express 4, TypeScript, MongoDB, Mongoose 8, JWT, bcrypt, Zod 4, Multer, ExcelJS, iconv-lite, helmet, express-rate-limit |
+| Arka uç | Node.js ≥ 20.19, Express 4, TypeScript, MongoDB, Mongoose 9, JWT, bcrypt, Zod 4, Multer, ExcelJS, iconv-lite, helmet, express-rate-limit |
 | Faz 4 | `@anthropic-ai/sdk` 1.8.0, `pdfjs-dist` (PDF metin katmanı), `mammoth` (DOCX), `sharp` (görüntü işleme/OMR), `pdfkit` + DejaVu Sans (Türkçe PDF), `docx` (Word) |
 
 Klasörler:

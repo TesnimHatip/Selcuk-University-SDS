@@ -1,4 +1,6 @@
-# `npm audit` bulgularının değerlendirmesi (08.12.2026)
+# `npm audit` bulgularının değerlendirmesi (08.12.2026, güncelleme 12.12.2026)
+
+> **12.12.2026:** MongoDB sürücüsü için iki yeni uyarı yayımlanmıştı: [GHSA-qmhq-mh7j-xr7c](https://github.com/advisories/GHSA-qmhq-mh7j-xr7c) (kritik, SRV adres denetimi) ve [GHSA-77w5-j825-v4qm](https://github.com/advisories/GHSA-77w5-j825-v4qm) (yüksek, zaman aşımında yanıt karışması). Canlı ortam Atlas’ın SRV adresini kullanacağı için ikisi de önemliydi. Mongoose 8.24’ten 9.13.4’e (sürücü 7.9.1) geçildi ve bütün testler yeniden çalıştırıldı. Uyarılar kalktı. Aşağıdaki 7 bulgu `exceljs` kaynaklıdır ve değerlendirmesi değişmedi.
 
 Kapsam: arka uç (`backend/`), geliştirme bağımlılıkları dahil. Ön yüzde açık yok (`found 0 vulnerabilities`).
 

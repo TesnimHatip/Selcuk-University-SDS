@@ -1,4 +1,4 @@
-import { Types } from 'mongoose';
+import { Types, type QueryFilter } from 'mongoose';
 import { Course } from '../models/Course';
 import { CourseInstructor, ACTIVE_ASSIGNMENT } from '../models/CourseInstructor';
 import { Exam, type ExamDocument } from '../models/Exam';
@@ -32,7 +32,7 @@ async function scopeOf(user: UserDocument) {
   };
 }
 
-async function visibilityFilter(user: UserDocument) {
+async function visibilityFilter(user: UserDocument): Promise<QueryFilter<IQuestionBankItem>> {
   // Question contents are confidential: the faculty level has no automatic access.
   if (effectiveRole(user.role) === ROLES.BILGI_ISLEM) return { owner: user._id };
   const s = await scopeOf(user);

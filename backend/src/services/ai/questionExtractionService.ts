@@ -1,3 +1,4 @@
+import type { Types } from 'mongoose';
 import crypto from 'crypto';
 import { z } from 'zod';
 import type { CourseDocument } from '../../models/Course';
@@ -122,7 +123,7 @@ export async function extractQuestions(exam: ExamDocument, course: CourseDocumen
   let items = parsed.items;
   const warnings = [...parsed.warnings];
   let method: 'METIN' | 'METIN_VE_AI' | 'AI_BELGE' = 'METIN';
-  let ai: { requestId?: unknown; provider?: string; model?: string } = {};
+  let ai: { requestId?: Types.ObjectId; provider?: string; model?: string } = {};
 
   if (useAi) {
     const status = await getAiStatus();
@@ -209,7 +210,7 @@ export async function readAsset(exam: ExamDocument, extractionId: string, assetI
 }
 
 /** Removes the stored images of all readings of an exam (called when the exam is deleted). */
-export async function deleteExamAssets(examId: unknown) {
+export async function deleteExamAssets(examId: Types.ObjectId | string) {
   const list = await QuestionExtraction.find({ exam: examId }).select('assets').lean();
   for (const x of list) for (const a of x.assets ?? []) await removeFile('question-assets', a.storedName);
 }

@@ -791,7 +791,7 @@ Toplam kendinden emin yanlış değer: 0
 ====================================================================================================
 ## Son düzeltmeler — final QA (sds_final_qa_test, :5007; en son kod)
 ====================================================================================================
-# setup: synthetic DB sds_final_qa_test, backend :5007, uploads C:\Users\DELL\AppData\Local\Temp\sds-final-qa-gHVFIr
+# setup: synthetic DB sds_final_qa_test, backend :5007, uploads C:\Users\KULLANICI\AppData\Local\Temp\sds-final-qa-gHVFIr
 # 1. strict numeric parsing
   PASS "jjjjjj" rejected by the strict parser
   PASS "4" accepted as 4

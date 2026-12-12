@@ -68,9 +68,8 @@ const courseSchema = new Schema<ICourse>(
   { timestamps: true, toJSON: { versionKey: false } },
 );
 
-courseSchema.pre('validate', function (next) {
+courseSchema.pre('validate', function () {
   this.offeringKey = offeringKeyOf(this);
-  next();
 });
 
 // Partial: documents written before migration 001 have no offeringKey yet.
