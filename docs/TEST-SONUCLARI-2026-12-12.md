@@ -2,6 +2,8 @@
 
 Testler yalnızca adı `_test` ile biten, uydurma verili ve silinebilir veritabanlarında çalıştı. `sds`, `sds_dev`, `sds_demo` ve `sds_ai_demo` veritabanlarının kayıt sayıları testlerden önce ve sonra aynıdır.
 
+Sonuçlar, veritabanı sürücüsü güncellendikten (Mongoose 9.13.4) sonraki son koşuya aittir.
+
 ## Sunucu testleri
 
 | Test | Komut | Geçen | Kalan |

@@ -12,7 +12,7 @@ Tarih: 12 Aralık 2026. Teslim: 14 Aralık 2026, Pazartesi.
 
 | Durum | Sayı |
 | --- | --- |
-| COMPLETED_AND_TESTED | 30 |
+| COMPLETED_AND_TESTED | 31 |
 | IMPLEMENTED_NOT_FULLY_TESTED | 3 |
 | PARTIALLY_COMPLETED | 0 |
 | BLOCKED | 4 |
@@ -69,3 +69,4 @@ Tarih: 12 Aralık 2026. Teslim: 14 Aralık 2026, Pazartesi.
 | D11 | Kalıcı dosyalar, uyku süresi gibi sınırların yazılması | İ | Rehberde tablo | IMPLEMENTED_NOT_FULLY_TESTED | Resmî sayfalar okundu | Gerçek sunucuda ölçülmedi |
 | D12 | Yeni ve eski testlerin çalışması | İ | 12 test grubu | COMPLETED_AND_TESTED | 1140 geçti, 0 kaldı, 1 atlandı | Atlanan test eski yedek dosyası ister |
 | D13 | Linux sunucuda kâğıt çizimlerinin yazı tipi | İ | Yazı tipi projeyle geliyor (`fonts.conf`) | IMPLEMENTED_NOT_FULLY_TESTED | Windows’ta doğru | Yayından sonra Word raporuyla kontrol edilecek |
+| D14 | Güvenlik uyarıları | İ | Veritabanı sürücüsündeki iki yeni açık sürüm yükseltilerek kapatıldı | COMPLETED_AND_TESTED | Yükseltmeden sonra bütün testler | Excel kitaplığının alt bağımlılıklarında 7 uyarı; açık kod yolu kullanılmıyor |
