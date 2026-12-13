@@ -1,6 +1,6 @@
 # SDS Teknik Belge
 
-Bu belge formülleri, veri modelini, API uç noktalarını ve güvenlik kurallarını anlatır. Kurulum, roller ve testler için [README](../README.md); canlı yayın için [CANLI-YAYIN-REHBERI](CANLI-YAYIN-REHBERI.md).
+Bu belge formülleri, veri modelini, API uç noktalarını ve güvenlik kurallarını anlatır. Kurulum, roller ve testler için [README](../README.md). Canlı yayın rehberi ve teslim raporları Git deposundaki `docs/` klasöründedir; kaynak kod paketine konmaz.
 
 ## İçindekiler
 
@@ -68,7 +68,7 @@ SDS-TS/
 ├── frontend/src/
 │   ├── pages/  (auth, courses, exams, department, admin, phase4)
 │   ├── services/  types/  components/  lib/
-├── docs/  (önceki sürümün belgeleri: docs/onceki-surum)
+├── docs/  (teknik belgeler ve kurulum verisi)
 └── samples/                     # üretilmiş örnek dosyalar (npm run samples)
 ```
 
@@ -79,7 +79,7 @@ Bkz. [README](../README.md). Ek notlar:
 - Sunucuyu `npm run dev` yerine `npm run build` + `node dist/server.js` ile çalıştırmak, durdurulduğunda geride port tutan ikinci bir süreç bırakmaz.
 - Ön yüz için başka bir sunucu adresi: geliştirmede `VITE_PROXY_TARGET`, ayrı dağıtımda `VITE_API_URL`.
 - Tek hizmetli dağıtımda `WEB_DIR=frontend/dist` verilirse ön yüzü de API sunar. `FILE_STORAGE=gridfs` dosyaları MongoDB içinde tutar.
-- Yalıtılmış YZ demo ortamı (yerel): [YZ-DEMO-ORTAMI](YZ-DEMO-ORTAMI.md).
+- Yalıtılmış YZ demo ortamı (yerel): Git deposundaki `docs/YZ-DEMO-ORTAMI.md` (kaynak kod paketinde yok).
 
 ## 3. Testler
 
@@ -127,7 +127,7 @@ npx tsx scripts/gemini-connection-test.ts --schemas     # ayrıca SDS'in 4 çık
 
 Hata olursa yalnızca temizlenmiş ayrıntı yazılır (HTTP kodu, Google durumu, mesaj). Not: bir modelin listede görünmesi üretimin çalışacağını garanti etmez (Google bazı eski modelleri listede tutup üretimde 404 döndürür; SDS bunu “AI_MODEL_UNAVAILABLE” olarak kaydeder ve tekrar istek göndermez).
 
-Son sonuçlar [TEST-SONUCLARI-2026-12-14](TEST-SONUCLARI-2026-12-14.md) belgesindedir (önceki: [12 Aralık](TEST-SONUCLARI-2026-12-12.md)); önceki çıktılar `docs/onceki-surum` klasöründedir. Faz 4 testi **gerçek bir YZ modeli kullanmaz**: `scripts/fixtures/aiFixtureServer.ts` Anthropic Messages API ve Gemini API biçimlerinde sabit yanıtlar veren yerel bir test sunucusudur. Yanıtların bazıları kasıtlı olarak hatalıdır (belgede yazmayan cevap, olmayan öğrenme çıktısı, uydurma yüzde, aralık dışı puan); test, sistemin bunları işaretleyip reddettiğini doğrular.
+Son test sonuçları Git deposundaki `docs/TEST-SONUCLARI-2026-12-14.md` belgesindedir (teslim belgesi; kaynak kod paketine konmaz). Faz 4 testi **gerçek bir YZ modeli kullanmaz**: `scripts/fixtures/aiFixtureServer.ts` Anthropic Messages API ve Gemini API biçimlerinde sabit yanıtlar veren yerel bir test sunucusudur. Yanıtların bazıları kasıtlı olarak hatalıdır (belgede yazmayan cevap, olmayan öğrenme çıktısı, uydurma yüzde, aralık dışı puan); test, sistemin bunları işaretleyip reddettiğini doğrular.
 
 ## 4. Örnek ve ilk hesaplar
 

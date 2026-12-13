@@ -30,7 +30,9 @@ import { startAiFixture, type FixtureServer } from './fixtures/aiFixtureServer';
 // --gemini (or SDS_TEST_AI_PROVIDER=gemini) runs the same checks through the Gemini provider
 // (npm run test:phase4:gemini); default is the Anthropic provider.
 const PROVIDER = process.env.SDS_TEST_AI_PROVIDER === 'gemini' || process.argv.includes('--gemini') ? 'gemini' : 'anthropic';
-const DB_NAME = PROVIDER === 'gemini' ? 'sds_p4_gemini_test' : 'sds_p4_test';
+// SDS_TEST_DB lets the suite run on another disposable database; the name must end with "_test".
+const DB_NAME = process.env.SDS_TEST_DB ?? (PROVIDER === 'gemini' ? 'sds_p4_gemini_test' : 'sds_p4_test');
+if (!DB_NAME.endsWith('_test')) throw new Error('SDS_TEST_DB adı "_test" ile bitmelidir.');
 const PORT = 5003;
 const DB = `mongodb://127.0.0.1:27017/${DB_NAME}`;
 const BASE = `http://localhost:${PORT}/api`;

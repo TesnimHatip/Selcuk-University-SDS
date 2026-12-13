@@ -6,7 +6,7 @@ Bu klasör, gerçek kullanım için temiz bir başlangıç kurulumunu yeniden ü
 | --- | --- |
 | `bologna-bilgisayar-muhendisligi-2026-12-09.json` | Bilgisayar Mühendisliği programının resmî Bologna kataloğu (118 ders, öğrenme çıktılarıyla). SDS’nin 9 Aralık 2026’da resmî siteden HTTPS ile yaptığı aktarımın değiştirilmemiş kopyasıdır. |
 | `kurulum-teslim-sablonu.json` | Kurulum dosyası şablonu. Başka bir fakülte veya kadro için `<...>` alanlarını gerçek bilgilerle doldurun. |
-| `../../teslim-kurulumu/kurulum-teslim.json` | **Yalnızca teslim ZIP’inde.** 2026-2027 Güz için istenen dört akademik hesap, Bilgi İşlem sistem hesabı ve üç ders görevlendirmesi. Şifre içermez. Gerçek kişi bilgisi içerdiği için Git deposunda tutulmaz. |
+| Doldurulmuş kurulum dosyası (`kurulum-teslim.json`) | Gerçek akademik kadroyu (ad, kurumsal e-posta, rol, ders görevlendirmesi) tanımlar; şifre içermez. Gerçek kişi bilgisi içerdiği için Git deposunda ve kaynak kod paketinde yoktur; kurumda güvenli bir klasörde saklanır. |
 
 ## Adımlar (Windows PowerShell)
 
@@ -16,12 +16,12 @@ Bu klasör, gerçek kullanım için temiz bir başlangıç kurulumunu yeniden ü
    cd C:\yol\SDS-TS\backend; npm ci; npm run build; cd ..\frontend; npm ci; npm run build
    ```
 
-2. Kurulum dosyasını seçin. Teslim ZIP’inde hazır dosya `teslim-kurulumu\kurulum-teslim.json` adındadır; Bologna kopyasını `docs\kurulum` klasöründen kendisi bulur. Başka bir kurulum için şablonu kopyalayıp doldurun.
+2. Kurulum dosyasını hazırlayın: şablonu güvenli bir klasöre (ör. `C:\guvenli-klasor\kurulum-teslim.json`) kopyalayıp `<...>` alanlarını doldurun ya da kurumda saklanan doldurulmuş dosyayı kullanın. `bologna[].dosya` yolu kurulum dosyasının klasörüne göredir: Bologna kopyasını aynı klasöre koyun veya `docs\kurulum` içindeki dosyanın tam yolunu yazın.
 
 3. Boş bir veritabanına kurun. Komut yalnızca boş veritabanında çalışır; `sds`, `sds_dev`, `sds_demo`, `sds_ai_demo` adlarını reddeder:
 
    ```powershell
-   cd C:\yol\SDS-TS\backend; $env:MONGODB_URI = 'mongodb://127.0.0.1:27017/sds_teslim'; npm run setup:production -- ..\teslim-kurulumu\kurulum-teslim.json
+   cd C:\yol\SDS-TS\backend; $env:MONGODB_URI = 'mongodb://127.0.0.1:27017/sds_teslim'; npm run setup:production -- C:\guvenli-klasor\kurulum-teslim.json
    ```
 
    Geçici şifreler `C:\yol\SDS-TS\ILK-GIRIS-BILGILERI-sds_teslim.txt` dosyasına bir kez yazılır (git bu dosyayı yok sayar). Kurulum her çalıştırıldığında yeni şifreler üretir; hesaplar, dersler ve görevlendirmeler aynıdır. Dosyayı güvenli bir yere taşıyın, her kişiye yalnızca kendi bilgisini ayrı bir kanaldan iletin, sonra silin.

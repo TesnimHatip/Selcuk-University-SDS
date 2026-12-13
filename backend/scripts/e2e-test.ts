@@ -23,7 +23,10 @@ import { DEFAULT_OMR_LAYOUT as L, formSvg } from '../src/services/omr/omrService
 import { startAiFixture, type FixtureServer } from './fixtures/aiFixtureServer';
 
 const PORT = 5004;
-const DB = 'mongodb://127.0.0.1:27017/sds_e2e_test';
+// SDS_TEST_DB lets the suite run on another disposable database; the name must end with "_test".
+const DB_NAME = process.env.SDS_TEST_DB ?? 'sds_e2e_test';
+if (!DB_NAME.endsWith('_test')) throw new Error('SDS_TEST_DB adı "_test" ile bitmelidir.');
+const DB = `mongodb://127.0.0.1:27017/${DB_NAME}`;
 const BASE = `http://localhost:${PORT}/api`;
 const ROOT = path.resolve(__dirname, '..');
 type Json = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -184,7 +187,7 @@ let backend: ChildProcess | null = null;
 let fixture: FixtureServer | null = null;
 
 async function main() {
-  console.log('# setup: synthetic DB sds_e2e_test, AI test fixture, backend :5004');
+  console.log(`# setup: synthetic DB ${DB_NAME}, AI test fixture, backend :5004`);
   execSync('npx tsx src/scripts/seed.ts --force', { cwd: ROOT, env: { ...process.env, MONGODB_URI: DB }, stdio: 'ignore' });
   fixture = await startAiFixture(5096);
   backend = spawn(process.execPath, [path.join(ROOT, 'node_modules/tsx/dist/cli.mjs'), 'src/server.ts'], {
