@@ -14,7 +14,6 @@
  * Use a separate database for tests, e.g.
  *   MONGODB_URI=mongodb://127.0.0.1:27017/sds_test npm run seed
  */
-import fs from 'fs';
 import path from 'path';
 import type { Types } from 'mongoose';
 import mongoose from 'mongoose';
@@ -52,6 +51,7 @@ import { distributePoints, regrade } from '../services/exams/grading';
 import { parseOpticalText } from '../services/files/opticalTextParser';
 import { ROLES, termOrder, type ExamType, type Role, type TermSeason, type TermStatus } from '../utils/constants';
 import { generateTemporaryPassword, hashPassword } from '../utils/password';
+import { writeCredentialsFile } from './credentialsFile';
 import { encodeOpticalFile, formatOpticalLine, generateAnswerKeys, generateStudents, simulateSheets } from './sampleData';
 import { checkSeedTarget } from './seedGuard';
 
@@ -212,7 +212,7 @@ async function seed() {
   const isTestDatabase = /_test$/i.test(dbName ?? '');
   const handover: string[] = [];
   for (const { key, password: testPassword, department, ...data } of USERS) {
-    const password = isTestDatabase ? testPassword : generateTemporaryPassword(12);
+    const password = isTestDatabase ? testPassword : generateTemporaryPassword();
     if (!isTestDatabase) handover.push(`${data.email.padEnd(32)} ${password}`);
     users[key] = await User.create({
       ...data,
@@ -334,8 +334,7 @@ async function seed() {
   console.log(`  courses: ${await Course.countDocuments()}`);
   console.log(`  exams:   ${await Exam.countDocuments()}`);
   if (handover.length) {
-    const file = path.resolve(__dirname, `../../../ILK-GIRIS-BILGILERI-${dbName}.txt`);
-    fs.writeFileSync(file, `SDS örnek ortamı (${dbName}) — ilk giriş bilgileri. Şifreler ilk girişte değiştirilir; kullandıktan sonra bu dosyayı silin.\r\n\r\n${handover.join('\r\n')}\r\n`, { mode: 0o600 });
+    const { file } = writeCredentialsFile(path.resolve(__dirname, `../../../ILK-GIRIS-BILGILERI-${dbName}.txt`), [`SDS örnek ortamı (${dbName}) — ilk giriş bilgileri. Şifreler ilk girişte değiştirilir; kullandıktan sonra bu dosyayı silin.`], handover);
     console.log(`  İlk giriş bilgileri: ${file}`);
   } else console.log('  Test veritabanı: sabit test şifreleri kullanıldı.');
 }

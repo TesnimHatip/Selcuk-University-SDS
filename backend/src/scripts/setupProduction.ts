@@ -33,6 +33,7 @@ import * as courseService from '../services/courseService';
 import { DEFAULT_OPTICAL_FORM } from '../models/SystemSettings';
 import { ROLES, termOrder, type Role } from '../utils/constants';
 import { generateTemporaryPassword, hashPassword } from '../utils/password';
+import { writeCredentialsFile } from './credentialsFile';
 import { databaseNameOf } from './seedGuard';
 
 const person = z.object({ ad: z.string().min(2), soyad: z.string().min(2), eposta: z.email(), personelNo: z.string().regex(/^[0-9A-Za-z-]{3,20}$/) });
@@ -96,7 +97,7 @@ async function main() {
     }
   }
   const account = async (p: z.infer<typeof person>, role: Role, scope: { faculty?: Types.ObjectId; department?: Types.ObjectId }) => {
-    const password = generateTemporaryPassword(14);
+    const password = generateTemporaryPassword();
     const user = await User.create({
       name: p.ad,
       surname: p.soyad,
@@ -196,8 +197,11 @@ async function main() {
   await MigrationRecord.insertMany(MIGRATIONS.map((m) => ({ id: m.id, appliedAt: now, summary: ['İlk kurulumda güncel yapı oluşturuldu'] })));
   await AuditLog.create({ actor: null, actorName: 'Sistem', action: 'SETTINGS_SAVED', entityType: 'Kurulum', faculty: faculty._id, summary: 'İlk kurulum tamamlandı.' });
 
-  const out = path.resolve(__dirname, `../../../ILK-GIRIS-BILGILERI-${dbName}.txt`);
-  fs.writeFileSync(out, `SDS ilk giriş bilgileri (${dbName})\r\nŞifreler yalnızca bu dosyada yazılıdır ve ilk girişte değiştirilmesi zorunludur.\r\nHer kişiye yalnızca kendi bilgisini, yüz yüze veya kurumsal bir kanaldan ayrı ayrı iletin; sonra bu dosyayı silin.\r\n\r\n${handover.join('\r\n')}\r\n`, { mode: 0o600 });
+  const { file: out } = writeCredentialsFile(path.resolve(__dirname, `../../../ILK-GIRIS-BILGILERI-${dbName}.txt`), [
+    `SDS ilk giriş bilgileri (${dbName})`,
+    'Şifreler yalnızca bu dosyada yazılıdır ve ilk girişte değiştirilmesi zorunludur.',
+    'Her kişiye yalnızca kendi bilgisini, yüz yüze veya kurumsal bir kanaldan ayrı ayrı iletin; sonra bu dosyayı silin.',
+  ], handover);
   console.log(`[kurulum] "${dbName}" hazır: 1 fakülte, ${c.bolumler.length} bölüm, ${handover.length} hesap, 1 açık dönem, ${await CourseDefinition.countDocuments()} Bologna dersi, ${opened} açılmış ders. Öğrenci, sınav ve not kaydı yok.`);
   if (c.yapayZeka) console.log(`[kurulum] Yapay zekâ veri izni: harici hizmet ${c.yapayZeka.hariciHizmet ? 'açık' : 'kapalı'}, öğrenci cevapları ${c.yapayZeka.hariciHizmet && c.yapayZeka.ogrenciCevaplari ? 'açık' : 'kapalı'}.`);
   console.log(`[kurulum] İlk giriş bilgileri: ${out}`);

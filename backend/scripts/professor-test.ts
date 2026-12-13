@@ -416,17 +416,19 @@ async function main() {
     const c = await call('POST', '/admin/users', head.token, { name: 'Deneme', surname: 'Kullanıcı', email: `deneme${i}@selcuk.edu.tr`, personnelNumber: `T10${i}`, role: 'OGRETIM_ELEMANI', department: BM._id });
     temps.push(c.json.data.temporaryPassword);
   }
-  check('every new account gets its own random password (no common pattern)', new Set(temps).size === 6 && temps.every((t) => t.length >= 10 && /[A-Za-z]/.test(t) && /\d/.test(t) && !/2026|selcuk|ogretim|gecici/i.test(t)));
+  check('every new account gets its own random 14-character password (no name, year or common pattern)', new Set(temps).size === 6 && temps.every((t) => t.length === 14 && /[A-Za-z]/.test(t) && /\d/.test(t) && !/20\d\d|selcuk|ogretim|gecici|deneme|kullan/i.test(t)));
   const fresh = await login('deneme0@selcuk.edu.tr', temps[0]);
   r = await call('GET', '/courses', fresh.token);
   check('first login: nothing is usable before the password is changed', r.status === 403 && r.json.code === 'PASSWORD_CHANGE_REQUIRED');
   r = await call('POST', '/auth/change-password', fresh.token, { currentPassword: temps[0], newPassword: 'kisa', confirmPassword: 'kisa' });
   check('weak new password refused -> 400', r.status === 400);
+  r = await call('POST', '/auth/change-password', fresh.token, { currentPassword: temps[0], newPassword: temps[0], confirmPassword: temps[0] });
+  check('the temporary password cannot be kept as the new password -> 400', r.status === 400 && (await call('GET', '/courses', fresh.token)).status === 403);
   const deneme0 = await (async () => (await call('POST', '/auth/change-password', fresh.token, { currentPassword: temps[0], newPassword: 'Kalici!Sifre8', confirmPassword: 'Kalici!Sifre8' })).json.data)();
   check('after the change the account works and the temporary password does not', (await call('GET', '/courses', deneme0.token)).status === 200 && (await call('POST', '/auth/login', undefined, { email: 'deneme0@selcuk.edu.tr', password: temps[0] })).status === 401);
   r = await call('POST', `/admin/users/${deneme0.user._id}/reset-password`, head.token);
   const again = await login('deneme0@selcuk.edu.tr', r.json.data.temporaryPassword);
-  check('after a reset the change is forced again and old sessions end', again.user.mustChangePassword === true && (await call('GET', '/courses', deneme0.token)).status === 401);
+  check('after a reset: new random 14-character password, the change is forced again and old sessions end', r.json.data.temporaryPassword.length === 14 && r.json.data.temporaryPassword !== temps[0] && again.user.mustChangePassword === true && (await call('GET', '/courses', deneme0.token)).status === 401);
   const second = await login('zeynep.arslan@selcuk.edu.tr', 'Yardimci2026!');
   r = await call('POST', '/auth/logout', second.token);
   check('logout ends this session on the server; the other session continues', r.status === 200 && (await call('GET', '/auth/me', second.token)).status === 401 && (await call('GET', '/auth/me', zeynep.token)).status === 200);

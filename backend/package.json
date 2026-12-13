@@ -11,6 +11,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "seed": "tsx src/scripts/seed.ts",
     "setup:production": "tsx src/scripts/setupProduction.ts",
+    "passwords:renew": "tsx src/scripts/renewTemporaryPasswords.ts",
     "test:professor": "tsx scripts/professor-test.ts",
     "scenario": "tsx scripts/example-scenario.ts",
     "scenario:files": "tsx scripts/example-scenario.ts --files-only",

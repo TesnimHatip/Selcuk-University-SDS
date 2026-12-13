@@ -24,7 +24,7 @@ Bütün testler yalnızca adı `_test` ile biten tek kullanımlık veritabanlar�
 | omr-robustness | — | — | Kendinden emin yanlış değer: 0 |
 | final-qa | 70 | 0 | Dekanlık ataması ve geri alma dahil |
 | gemini-provider | 50 | 0 | Yerel taklit sunucu |
-| professor | 218 | 0 | Roller, yapay zekâ izni, program çıktısı verisi, başka fakültenin Dekanlığı |
+| professor | 219 | 0 | Roller, yapay zekâ izni, program çıktısı verisi, başka fakültenin Dekanlığı |
 
 ## Tarayıcı testleri (gerçek Edge ve Chrome, görünmez pencere)
 

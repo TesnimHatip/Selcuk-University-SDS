@@ -88,6 +88,14 @@ Doğrulanan durum (`sds_teslim`):
 | Yardımcı Öğretim Elemanı | Hiç ders ataması yok; “Bu dönemde dersiniz yok”; üç dersin hiçbirine erişemez (403) |
 | İlk giriş | Beş hesap da geçici şifreyle girer, “Yeni Şifrenizi Belirleyin” sayfasına zorunlu yönlendirilir, şifre değişmeden başka sayfa açılmaz; yeni şifreyle yeniden girer; eski geçici şifre artık geçmez |
 
+## 7. Geçici şifre sürecinin standartlaştırılması (14 Aralık)
+
+| | |
+| --- | --- |
+| **Tespit** | Geçici şifreler kriptografik rastgele üreteçle üretiliyordu, ancak uzunluk duruma göre değişiyordu: yönetici sıfırlaması ve uygulamada hesap açma 10, örnek veri 12, ilk kurulum 14 karakter. İlk giriş dosyası var olan dosyanın üzerine yazılıyordu ve Windows’ta erişimi kısıtlanmıyordu. Tahmin edilebilir sabit şifreler (`…2026!`) yalnızca adı `_test` ile biten otomatik test veritabanlarında vardı. |
+| **Düzeltme** | Bütün geçici şifreler tek kurala bağlandı: `crypto.randomInt`, 14 karakter, hesaba özgü, ad/e-posta/yıldan türetilmez, 12’den kısası reddedilir. İlk giriş dosyası yalnızca komutu çalıştıran kullanıcıya açık yazılır; önceki dosya “GEÇERSİZ” işaretiyle ayrı ve korumalı saklanır. `npm run passwords:renew` ilk girişini yapmamış hesapların şifresini aynı kuralla yeniler; kullanılmaya başlanmış hesapları reddeder. |
+| **Son durum** | `professor-test` 219/219 (yönetici sıfırlaması da 14 karakter; geçici şifre yeni şifre olamaz; şifre değişmeden hiçbir işlem yapılamaz). Teslim veritabanının tek kullanımlık kopyasında: yalnızca beş hesabın şifre özeti ve oturum sürümü değişti, roller ve dersler aynı; dosya denetimi 12/12; tarayıcı denetimi 52/52. Teslim veritabanının kendisinde yenileme kullanıcı onayı bekliyor. |
+
 ## Tamamlanamayan veya kullanıcıya kalan işler
 
 - GitHub’a gönderme, canlı yayın ve teslim e-postası kullanıcı onayıyla yapılacaktır.

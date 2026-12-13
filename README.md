@@ -2,7 +2,7 @@
 
 Selçuk Üniversitesi bitirme projesi. SDS, bir sınavın optik kâğıtlarının okunmasından Bölüm Başkanlığına giden değerlendirme raporuna kadar bütün süreci tek bir web uygulamasında toplar: cevap anahtarı, çoklu kitapçık, puanlama, soru ve öğrenme çıktısı analizi, sınav kâğıtları, dönem notu ve raporlama.
 
-> Proje bir bitirme çalışmasıdır. Depodaki bütün öğrenci, personel ve sınav verileri uydurmadır. Üniversitenin resmî logosu depoda yoktur.
+> Proje bir bitirme çalışmasıdır. Depodaki bütün öğrenci, personel ve sınav verileri uydurmadır; depoda API anahtarı, gerçek şifre veya gerçek kişi bilgisi yoktur. Gerçek akademik kadroyu tanımlayan şifresiz kurulum dosyası yalnızca teslim ZIP’inde (`teslim-kurulumu/`) bulunur. Üniversitenin resmî logosu depoda yoktur.
 
 ## Roller
 
@@ -52,6 +52,8 @@ Tarayıcı ── /api ──▶ Express (yetki, doğrulama, kayıt) ──▶ M
 
 Gereksinimler: **Node.js 22** (en az 20.19) ve **MongoDB** 6 veya üstü.
 
+**MongoDB:** Yerel kurulumda sunucuyu başlatmanız yeterlidir; adres `mongodb://127.0.0.1:27017/<veritabanı>` biçimindedir. MongoDB Atlas’ta `mongodb+srv://<kullanıcı>:<şifre>@<küme>/<veritabanı>` adresini kullanın. Veritabanı ilk yazmada kendiliğinden oluşur; tablo veya şema kurmak gerekmez. Gerçek kurulum için her zaman yeni ve boş bir veritabanı adı seçin.
+
 ```bash
 git clone <depo-adresi> sds
 cd sds/backend
@@ -80,6 +82,40 @@ npm ci
 npm run dev                     # http://localhost:5173
 ```
 
+### Ortam değişkenleri (`backend/.env`)
+
+Örnek dosya: [backend/.env.example](backend/.env.example). Gerçek `.env` dosyası depoya eklenmez.
+
+| Değişken | Gerekli | Açıklama |
+| --- | --- | --- |
+| `MONGODB_URI` | Evet | MongoDB adresi ve veritabanı adı |
+| `JWT_SECRET` | Evet | Oturum imzası; üretimde en az 32 karakterlik rastgele değer |
+| `JWT_EXPIRES_IN` | Hayır | Oturum süresi (varsayılan `1d`) |
+| `PORT` | Hayır | Sunucu portu (varsayılan 5000). 5060 ve 5061’i kullanmayın: Chrome ve Edge bu portları engeller |
+| `NODE_ENV` | Üretimde | `production` |
+| `CLIENT_URL` | Geliştirmede | Ön yüzün adresi (CORS); ön yüz API ile aynı adresten sunuluyorsa gerekmez |
+| `WEB_DIR` | Üretimde | Derlenmiş ön yüz klasörü (`frontend/dist`); doluysa ön yüz ve API tek adresten çalışır |
+| `FILE_STORAGE` | Hayır | `disk` (varsayılan) veya `gridfs` (kalıcı diski olmayan barındırmada dosyalar MongoDB’de) |
+| `UPLOAD_DIR` | Hayır | Geçici yükleme klasörü |
+| `AI_PROVIDER`, `AI_MODEL` | Yapay zekâ için | `gemini` ve model adı (ör. `gemini-3.5-flash-lite`) |
+| `GEMINI_API_KEY` | Yapay zekâ için | Google AI Studio anahtarı; boşsa yapay zekâ kapalı, bütün işlemler elle yapılır |
+| `AI_ENABLED`, `AI_TIMEOUT_MS`, `GEMINI_RETRY_ATTEMPTS`, `GEMINI_RETRY_BASE_MS` | Hayır | Yapay zekâyı kapatma, zaman aşımı, geçici hatalarda yeniden deneme |
+| `AI_BLOCKED_DATABASES` | Hayır | Verisi hiçbir durumda yapay zekâya gönderilmeyecek veritabanları |
+| `AI_FALLBACK_ENABLED` | Hayır | Sağlayıcının başka modele geçmesi; varsayılan kapalı |
+| `BOLOGNA_WEB_ENABLED`, `BOLOGNA_SELCUK_PROGRAM_URL` | Hayır | Resmî Bologna sitesinden aktarma ve önerilen program adresi |
+| `BOLOGNA_API_URL`, `BOLOGNA_API_TOKEN` | Hayır | Kurumun sağlayacağı resmî Bologna servisi (yoksa boş) |
+
+Ön yüzde yalnızca isteğe bağlı `VITE_API_URL` vardır ([frontend/.env.example](frontend/.env.example)); tarayıcıda göründüğü için gizli bilgi içermez.
+
+### Üretim kipinde tek adresten çalıştırma
+
+```powershell
+cd backend; npm ci; npm run build; cd ..\frontend; npm ci; npm run build; cd ..
+$env:NODE_ENV = 'production'; $env:MONGODB_URI = 'mongodb://127.0.0.1:27017/sds_teslim'; $env:PORT = '5070'; $env:WEB_DIR = 'frontend/dist'; $env:FILE_STORAGE = 'gridfs'; node backend/dist/server.js
+```
+
+Tarayıcıda `http://localhost:5070` açılır. Sunucu başlarken bağlandığı veritabanını yazar (`veritabanı: sds_teslim`).
+
 `npm run seed`, her hesaba ayrı bir rastgele şifre üretir ve bunları depo dışında tutulan `ILK-GIRIS-BILGILERI-<veritabanı>.txt` dosyasına yazar. Şifreler ilk girişte değiştirilir. Seed, kullanıcı bulunan bir veritabanını `--force` olmadan silmez.
 
 ### Boş (örnek verisiz) kurulum
@@ -97,9 +133,24 @@ Kurulum dosyası isteğe bağlı olarak şunları da içerebilir (ayrıntı: [do
 - `dersler`: açık dönemde açılacak dersler (Bologna koduyla) ve sorumlu öğretim elemanları,
 - `yapayZeka`: başlangıçtaki yapay zekâ veri izni (verilmezse kapalı).
 
-Her hesap ilk girişte değiştirilmesi zorunlu, rastgele bir geçici şifre alır. Şifreler yalnızca proje klasöründeki `ILK-GIRIS-BILGILERI-<veritabanı>.txt` dosyasına bir kez yazılır; git bu dosyayı yok sayar, ZIP’e de konmaz. Dosyayı güvenli bir yere taşıyın. Adım adım temiz kurulum: [docs/kurulum/README.md](docs/kurulum/README.md). Teslim ZIP’indeki `teslim-kurulumu/kurulum-teslim.json`, istenen 2026-2027 Güz kurulumunu (dört akademik hesap, Bilgi İşlem sistem hesabı ve üç ders görevlendirmesi) şifresiz olarak tanımlar; gerçek kişi bilgisi içerdiği için bu klasör Git deposunda tutulmaz. Üretim sunucusu için 5060 ve 5061 dışında bir port seçin: Chrome ve Edge bu iki portu engeller. Öğrenci, sınav ve not oluşturulmaz; kurulumun yaptığı işlemler işlem kayıtlarında “Sistem (ilk kurulum)” adıyla görünür. Bologna kopyasında olmayan bir ders koduyla kurulum durur; ders bilgisi uydurulmaz.
+### İlk çalıştırma ve geçici şifreler
+
+- Kurulumda ve uygulamada açılan her hesap, yöneticinin “Geçici şifre oluştur” işlemi dahil, aynı kuralla geçici şifre alır: işletim sisteminin kriptografik rastgele kaynağından üretilmiş, hesaba özgü, 14 karakterlik bir şifre. Şifre ad, e-posta veya yıldan türetilmez.
+- Şifreler yalnızca `ILK-GIRIS-BILGILERI-<veritabanı>.txt` dosyasına yazılır. Komut çıktısına, sunucu günlüğüne ve işlem kayıtlarına yazılmaz. Dosyaya yalnızca komutu çalıştıran kullanıcı erişebilir (Windows’ta erişim izni, diğer sistemlerde 600 kipi). Git bu dosyayı yok sayar, ZIP’e de konmaz. Dosyayı güvenli bir yere taşıyın.
+- İlk girişte “Yeni Şifrenizi Belirleyin” sayfası açılır. Şifre değişmeden başka hiçbir sayfa ve API kullanılamaz. Yeni şifre geçici şifreyle aynı olamaz. Aynı kural yönetici sıfırlamasından sonra da geçerlidir; eski oturumlar kapanır.
+- Bilgi dosyası başkasının eline geçtiyse, ilk girişini henüz yapmamış hesapların şifreleri yenilenebilir. Roller, dersler ve diğer kayıtlar değişmez. Önceki dosya “GEÇERSİZ” olarak işaretlenir ve aynı biçimde korunur. İlk girişini yapmış hesaplar reddedilir; onların şifresi “Kullanıcılar” ekranından sıfırlanır:
+
+  ```powershell
+  cd backend; $env:MONGODB_URI = 'mongodb://127.0.0.1:27017/sds_teslim'; npm run passwords:renew -- --cikti C:\guvenli-klasor\ILK-GIRIS-BILGILERI-sds_teslim.txt
+  ```
+
+- Yalnızca adı `_test` ile biten otomatik test veritabanlarında, testlerin kullandığı sabit deneme şifreleri vardır. Bu şifreler gerçek bir kurulumda kullanılmaz. Adım adım temiz kurulum: [docs/kurulum/README.md](docs/kurulum/README.md). Teslim ZIP’indeki `teslim-kurulumu/kurulum-teslim.json`, istenen 2026-2027 Güz kurulumunu (dört akademik hesap, Bilgi İşlem sistem hesabı ve üç ders görevlendirmesi) şifresiz olarak tanımlar; gerçek kişi bilgisi içerdiği için bu klasör Git deposunda tutulmaz. Üretim sunucusu için 5060 ve 5061 dışında bir port seçin: Chrome ve Edge bu iki portu engeller. 
+
+Öğrenci, sınav ve not oluşturulmaz; kurulumun yaptığı işlemler işlem kayıtlarında “Sistem (ilk kurulum)” adıyla görünür. Bologna kopyasında olmayan bir ders koduyla kurulum durur; ders bilgisi uydurulmaz.
 
 ### Canlı yayın
+
+Canlı adres: _henüz yayımlanmadı; yayımlandığında buraya eklenecek._
 
 Ön yüz ve API tek bir hizmet olarak çalışır; `render.yaml` hazırdır. Adım adım anlatım, ücretsiz planların sınırları ve yayından sonra yapılacak kontroller: [docs/CANLI-YAYIN-REHBERI.md](docs/CANLI-YAYIN-REHBERI.md).
 
@@ -119,7 +170,7 @@ Bağlantı yalnızca HTTPS ile kurulur. Sitenin güvenlik sertifikası geçersiz
 
 ## Testler
 
-Testler yalnızca adı `_test` ile biten, kendi oluşturup sildikleri veritabanlarında çalışır.
+Testler yalnızca adı `_test` ile biten, kendi kurdukları veritabanlarında çalışır; başka bir veritabanına dokunmaz.
 
 ```bash
 cd backend
@@ -131,13 +182,17 @@ npm run test:gemini             # Gemini bağdaştırıcısı (sahte sunucu; ger
 npm run test:seed-guard
 ```
 
-`test:smoke`, `test:exams` ve `test:phase3` çalışan bir sunucu ister (`API_URL`). Tarayıcı testleri: [tests/tarayici](tests/tarayici). 12 Aralık 2026 sonuçları: [docs/TEST-SONUCLARI-2026-12-12.md](docs/TEST-SONUCLARI-2026-12-12.md).
+`test:smoke`, `test:exams` ve `test:phase3` çalışan bir sunucu ister (`API_URL`). Tarayıcı testleri: [tests/tarayici](tests/tarayici). Son sonuçlar: [docs/TEST-SONUCLARI-2026-12-14.md](docs/TEST-SONUCLARI-2026-12-14.md) (önceki: [12 Aralık](docs/TEST-SONUCLARI-2026-12-12.md)).
 
 ## Belgeler
 
 | Belge | İçerik |
 | --- | --- |
 | [frontend/public/kilavuzlar](frontend/public/kilavuzlar) | Rol bazlı, ekran görüntülü kullanım kılavuzları (PDF ve Word) |
+| [docs/SON-DUZELTME-RAPORU-2026-12-14.md](docs/SON-DUZELTME-RAPORU-2026-12-14.md) | Son düzeltmeler: tespit, düzeltme, son durum |
+| [docs/KABUL-MATRISI-2026-12-14.md](docs/KABUL-MATRISI-2026-12-14.md) | Profesörün gereksinimlerine göre kabul matrisi |
+| [docs/kurulum/README.md](docs/kurulum/README.md) | Temiz teslim kurulumu adım adım |
+| [docs/GEMINI-ENTEGRASYONU.md](docs/GEMINI-ENTEGRASYONU.md) | Gemini yapılandırması, izinler ve güvenlik |
 | [docs/PROFESOR-DUZELTME-SON-RAPORU.md](docs/PROFESOR-DUZELTME-SON-RAPORU.md) | Değerlendirmede istenen düzeltmeler ve son durum |
 | [docs/PROFESOR-SON-KONTROL-GEREKSINIM-MATRISI.md](docs/PROFESOR-SON-KONTROL-GEREKSINIM-MATRISI.md) | Gereksinim matrisi |
 | [docs/TEKNIK-BELGE.md](docs/TEKNIK-BELGE.md) | Formüller, veri modeli, API, güvenlik |

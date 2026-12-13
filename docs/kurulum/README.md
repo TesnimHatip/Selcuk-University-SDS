@@ -36,6 +36,14 @@ Bu klasör, gerçek kullanım için temiz bir başlangıç kurulumunu yeniden ü
 
    **5060 ve 5061 portlarını kullanmayın.** Chrome ve Edge bu portları (SIP) güvenlik nedeniyle engeller; sayfa `ERR_UNSAFE_PORT` hatasıyla hiç açılmaz.
 
+## Geçici şifreleri yenileme
+
+İlk giriş dosyası başkasının eline geçtiyse, ilk girişini henüz yapmamış hesapların şifrelerini aynı kuralla yenileyin (14 karakter, kriptografik rastgele, hesaba özgü). Roller, dersler ve diğer kayıtlar değişmez. Önceki dosya “GEÇERSİZ” işaretiyle `.onceki-<zaman>.txt` olarak saklanır; iki dosyaya da yalnızca komutu çalıştıran kullanıcı erişebilir. İlk girişini yapmış hesaplar reddedilir; onların şifresi “Kullanıcılar” ekranından sıfırlanır.
+
+```powershell
+cd C:\yol\SDS-TS\backend; $env:MONGODB_URI = 'mongodb://127.0.0.1:27017/sds_teslim'; npm run passwords:renew -- --cikti C:\guvenli-klasor\ILK-GIRIS-BILGILERI-sds_teslim.txt
+```
+
 ## Kurulumdan sonra
 
 - Her hesap ilk girişte “Yeni Şifrenizi Belirleyin” sayfasına yönlendirilir; şifre değişmeden başka sayfa açılmaz.
