@@ -61,3 +61,17 @@ Bütün testler yalnızca adı `_test` ile biten tek kullanımlık veritabanlar�
 | Dört hesap ve Bilgi İşlem: ilk giriş, zorunlu şifre değişimi, yeniden giriş, ders erişimi | `sds_teslim`’in birebir kopyası | 51/52; kalan denetim betik hatasıydı (rol etiketi “Dekanlık Yönetimi” hesap adı sanıldı), ekran görüntüsü doğru listeyi gösterir |
 | ZIP’ten sıfırdan kurulum | Boş klasör, `npm ci`, derleme, `teslim-kurulumu/kurulum-teslim.json` | Kurulum tamam; `sds_teslim` ile karşılaştırma 11 alanda 0 fark |
 | Aynı tarayıcı denetimi | ZIP’ten kurulan sunucu (üretim kipi) | 52/52 |
+
+## Geçici şifre kuralı ve son temiz kurulum (14 Aralık)
+
+| Denetim | Ortam | Sonuç |
+| --- | --- | --- |
+| `professor-test` (yönetici sıfırlaması 14 karakter, geçici şifre yeni şifre olamaz, şifre değişmeden işlem yapılamaz) | `sds_prof_test` | 219/219 |
+| `seed-guard-test` | test veritabanı | 23/23 |
+| `passwords:renew` iki kez | `sds_teslim`’in tek kullanımlık kopyası | Yalnızca 5 hesabın şifre özeti ve oturum sürümü değişti; roller, dersler, katalog aynı |
+| İlk giriş dosyası (14 karakter, hepsi farklı, ad/e-posta/yıldan türemez, çıktıda ve işlem kayıtlarında şifre yok, erişim yalnızca bu kullanıcıda, önceki dosya “GEÇERSİZ” ve korumalı, eski şifreler 401) | aynı kopya | 12/12 |
+| İlk girişini yapmış hesap için yenileme | aynı kopya | Reddedildi, hiçbir şifre değişmedi |
+| Tarayıcı denetimi (yenilenmiş şifrelerle) | aynı kopya | 52/52 |
+| ZIP’ten temiz kurulum: boş klasör, `npm ci`, derleme, `teslim-kurulumu/kurulum-teslim.json` | `sds_zip3_teslim_test` | Kurulum tamam; `sds_teslim` ile 11 alanda 0 fark; ilk giriş dosyası 5 farklı 14 karakterlik şifre, erişim yalnızca bu kullanıcıda |
+| README’deki üretim komutuyla sunucu ve tarayıcı denetimi | aynı | 52/52 |
+
