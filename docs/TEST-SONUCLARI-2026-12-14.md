@@ -31,10 +31,10 @@ Bütün testler yalnızca adı `_test` ile biten tek kullanımlık veritabanlar�
 | Test | Sonuç |
 | --- | --- |
 | Rol akışları (`tests/tarayici/akislar.mjs`), boş test veritabanında | 75/75 |
-| Çalışma alanları ve herkese açık sayfalar (`calisma-alanlari.mjs`) | 53/53 |
+| Çalışma alanları ve herkese açık sayfalar (`calisma-alanlari.mjs`) | 54/54 |
 | Dekanlık ataması, arayüzden uçtan uca (Bölüm Başkanı atar → Dekanlık görür → geri alınır) | 7/7 |
 | Bütün sayfalar, masaüstü / tablet / telefon | 72 / 72 / 72 sayfa, hata ve yatay taşma yok |
-| İnceleme ortamı (http://localhost:5050) | 42/42 ve 21/21 |
+| İnceleme ortamı (http://localhost:5050) | 41/42 ve 21/21. Tek fark beklenen davranıştır: incelemede BIL463 de Derya Yalçın’a atandığı için Öğretim Elemanı alanında iki atanmış ders görünür; betik yalnızca BIL207’yi bekliyordu |
 | Boş kurulum, son commit’ten temiz klon (`bos-kurulum.mjs`) | 19/19 |
 
 ## Gerçek Google Gemini (yalnızca uydurma veri)
