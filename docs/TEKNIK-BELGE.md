@@ -141,13 +141,15 @@ Son sonuçlar [TEST-SONUCLARI-2026-12-12](TEST-SONUCLARI-2026-12-12.md) belgesin
 
 | Rol | Erişim |
 | --- | ------ |
-| Dekanlık (`DEKANLIK`) | Yalnızca `User.faculty` ile bağlı olduğu fakülte: bölümler, başkan ataması, dönemler, değerlendirme kuralları, optik şablonlar, hesaplar, işlem kayıtları, YZ izni, gönderilen raporların bölüm toplamı. Ders, sınav, öğrenci ve soru verisine erişemez (403). Bölümüne bağlı bir Dekanlık hesabı bölüm başkanınca bir derse atanırsa yalnızca o derste öğretim elemanı gibi çalışır; atama bitince erişim de biter. |
+| Dekanlık (`DEKANLIK`) | Yalnızca `User.faculty` ile bağlı olduğu fakülte: bölümler, başkan ataması, dönemler, değerlendirme kuralları, optik şablonlar, hesaplar, işlem kayıtları, analiz eşikleri (Değerlendirme Kuralları ekranında), gönderilen raporların bölüm toplamı. Yapay zekâ veri izinlerini ve istek kayıtlarını göremez (403 `AI_POLICY_TECHNICAL_ONLY`). Ders, sınav, öğrenci ve soru verisine erişemez (403). Bölümüne bağlı bir Dekanlık hesabı bölüm başkanınca bir derse atanırsa yalnızca o derste öğretim elemanı gibi çalışır; atama bitince erişim de biter. |
 | Bölüm Başkanlığı (`BOLUM_BASKANI`) | Etkin başkanlık ataması olan bölüm: Bologna içe aktarma, ders açma, sorumlu ataması, ders planı, sınav takibi (notsuz), gönderilmiş raporlar ve revizyon. Canlı ders verisini ancak o derse ayrıca atanmışsa görür. |
 | Öğretim Elemanı | Atandığı dersler. Sorumlu: yardımcı atama, plan, kesinleştirme, sınav silme, rapor gönderme. |
 | Yardımcı Öğretim Elemanı | Atandığı derste sınav oluşturma, yükleme, anahtar, eşleştirme, puanlama, analiz, rapor önizleme. Yukarıdaki sorumlu işleri yapamaz. |
-| Bilgi İşlem (`BILGI_ISLEM`) | Fakülteler, Dekanlık ve Bilgi İşlem hesapları, hata kayıtları, hesap işlemleri. Akademik veri yok. |
+| Bilgi İşlem (`BILGI_ISLEM`) | Fakülteler, Dekanlık ve Bilgi İşlem hesapları, hata kayıtları, hesap işlemleri, **Sistem Ayarları** (yapay zekâ hizmet durumu, yapay zekâ veri izinleri, analiz eşikleri, yapay zekâ istek kayıtları). Akademik veri yok. |
 
-**Gezinme:** her rolün tek bir sol menüsü vardır. Bölüm başkanı “Bölüm Yönetimi | Öğretim Elemanı”, ders ataması olan Dekanlık hesabı “Dekanlık Yönetimi | Öğretim Elemanı” düğmesiyle iki menü arasında geçer. Düğme yalnızca arayüzdeki menüyü değiştirir; rol, oturum ve yetki aynı kalır. Ders ataması olmayan Dekanlık hesabında düğme görünmez ve ders ekranları “Erişim yetkiniz yok” gösterir.
+**Gezinme:** her rolün tek bir sol menüsü vardır. Bölüm başkanı “Bölüm Yönetimi | Öğretim Elemanı”, Dekanlık hesabı “Dekanlık Yönetimi | Öğretim Elemanı” düğmesiyle iki menü arasında geçer. Düğme yalnızca arayüzdeki menüyü değiştirir; rol, oturum ve yetki aynı kalır. Ders ataması olmayan Dekanlık hesabının Öğretim Elemanı alanında yalnızca “Derslerim” bulunur ve “Henüz öğretim elemanı olarak atandığınız ders bulunmuyor.” boş durumu gösterilir; ders ekranlarının adresleri de aynı boş durumu gösterir, API 403 döner.
+
+**Kaldırılan ekranlar (13 Aralık 2026):** ayrı “Kullanıcı Rolleri” sayfası (`/roller` → `/kilavuz`; rollerin görevleri rol kılavuzlarında), Dekanlık menüsündeki “Yapay Zekâ ve Analiz” (`/yonetim/ayarlar` Dekanlık için → Değerlendirme Kuralları; ayarlar Bilgi İşlem’in “Sistem Ayarları” ekranında), Bölüm Başkanlığı menüsündeki “Program Çıktıları” (`/bolum/program-ciktilari` → `/bolum`). Hiçbir koleksiyon veya kayıt silinmedi.
 
 **Ders atamasının bildirilmesi:** giriş, `/api/auth/me` ve şifre değişikliği yanıtlarındaki `user.teaching` alanı hesabın etkin bir ders ataması olup olmadığını söyler (`hasTeachingAssignment`). Arayüz bu alana göre düğmeyi gösterir; karar her istekte sunucuda yeniden verilir. Ders ve sınav uçları `CourseInstructor` atamasını ister; soru bankası `requireTeaching` ile korunur (Dekanlık ve Bilgi İşlem için etkin atama yoksa **403 `TEACHING_ASSIGNMENT_REQUIRED`**).
 
@@ -303,7 +305,7 @@ Kitapçıklar arası aynı soru **kanonik soru numarasıyla** (A kitapçığı s
 
 ### Program çıktıları (PÇ) — asgari mimari
 
-- **Sistemde hazır PÇ listesi yoktur.** Resmî PÇ metinleri uydurulmaz; bölüm başkanı bunları **Bölüm Paneli → Program Çıktıları** (`/bolum/program-ciktilari`) ekranından resmî tanımlara göre girer. Dekanlık yalnızca okur; başka bölümün başkanı erişemez.
+- **Sistemde hazır PÇ listesi yoktur.** Resmî PÇ metinleri uydurulmaz. 13 Aralık 2026’dan itibaren ayrı “Program Çıktıları” ekranı menüde yoktur ve eski adresi Bölüm Genel Bakış’a yönlenir. Var olan PÇ listeleri ve ÖÇ→PÇ eşleştirmeleri silinmedi; aşağıdaki API ve MÜDEK raporundaki hesap aynen çalışır. Yeni PÇ verisi yalnızca API ile girilebilir (bölüm başkanı; Dekanlık yalnızca okur; başka bölümün başkanı erişemez).
 - `ProgramOutcomeSet`: bölüm başına **sürümlü** PÇ listesi (kod, açıklama, isteğe bağlı yürürlük dönemi, not, kaydeden). Her kayıt yeni bir sürümdür, eski sürümler silinmez.
 - `OutcomeContributionMap`: bir Bologna ders tanımının ÖÇ’lerinden PÇ’lere **katkı payları**. Eşleştirme hem dersin **Bologna sürümüne** hem de **PÇ sürümüne** bağlanır ve sürümlenir.
   - Kurallar: payların toplamı her ÖÇ için tam 1’dir; aynı PÇ bir ÖÇ’ye iki kez bağlanamaz; yalnızca o Bologna sürümündeki ÖÇ’ler ve seçilen PÇ sürümündeki kodlar kabul edilir.
@@ -404,14 +406,14 @@ npm run db:restore -- --from <klasör> --to <veritabanı> [--replace]
 
 | Sayfa | Yol |
 | ----- | --- |
-| Herkese açık (oturum gerekmez) | `/` (karşılama; oturum açıksa kişinin ana sayfasına yönlendirir), `/hizli-tur?adim=N`, `/kilavuz`, `/roller`. Bu sayfalar yalnızca genel bilgi içerir ve akademik API çağırmaz |
+| Herkese açık (oturum gerekmez) | `/` (karşılama; oturum açıksa kişinin ana sayfasına yönlendirir), `/hizli-tur?adim=N`, `/kilavuz` (eski `/roller` buraya yönlenir). Bu sayfalar yalnızca genel bilgi içerir ve akademik API çağırmaz |
 | Giriş ve şifre | `/giris`, `/sifremi-unuttum`, `/sifre-degistir` |
 | Dersler | `/dersler`, `/dersler/:id` (sekmeler: Sınavlar, Dönem Notu, Raporlar, Ders Ekibi; iyileştirme önerileri Raporlar sekmesindedir, eski `?sekme=iyilestirme` bağlantısı Raporlar’ı açar), `/dersler/:id/donem-karsilastirmasi` |
 | Sınav | `/sinavlar/:id?adim=N`, `/cevap-anahtari-kontrolu`, `/optik-tara`, `/ogrenme-ciktisi-eslestir`, `/acik-uclu-puanlama` |
 | Sonuçlar | `/sinavlar/:id/analiz` (Genel Başarı, Sorular, Öğrenme Çıktıları, Öğrenciler, Sınav Kâğıtları, Değerlendirme Metni, Rapor) |
 | Öğretim elemanı | `/raporlar`, `/soru-bankasi`, `/arsiv`, `/kayitlar` |
-| Bölüm Başkanlığı | `/bolum`, `/bolum/raporlar`, `/takip`, `/bologna`, `/dersler`, `/program-ciktilari`, `/eski-kayitlar` |
-| Dekanlık ve Bilgi İşlem | `/yonetim`, `/donemler`, `/bolumler`, `/kullanicilar`, `/degerlendirme-kurallari`, `/optik-sablonlar`, `/ayarlar`, `/fakulte-raporu`, `/islem-kayitlari`, `/fakulteler`, `/hata-kayitlari` |
+| Bölüm Başkanlığı | `/bolum`, `/bolum/raporlar`, `/takip`, `/bologna`, `/dersler`, `/eski-kayitlar` (eski `/program-ciktilari` → `/bolum`) |
+| Dekanlık ve Bilgi İşlem | `/yonetim`, `/donemler`, `/bolumler`, `/kullanicilar`, `/degerlendirme-kurallari`, `/optik-sablonlar`, `/fakulte-raporu`, `/islem-kayitlari`, `/fakulteler`, `/hata-kayitlari`, `/ayarlar` (yalnızca Bilgi İşlem: Sistem Ayarları; Dekanlık için Değerlendirme Kuralları’na yönlenir) |
 
 Tüm yanıtlar `{ success, message?, data }`; hatalar `{ success: false, message, code?, errors? }` (Türkçe).
 

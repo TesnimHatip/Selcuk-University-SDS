@@ -99,7 +99,7 @@ async function main() {
   console.log('  ✓ Yapılandırılmış çıktı alındı ve doğrulandı.\n');
 
   if (args.includes('--schemas')) await schemaCheck();
-  return done('Gemini bağlantısı çalışıyor. Uygulamada kullanmak için Dekanlık > Sistem Ayarları > Yapay Zekâ ve Veri Koruma iznini de verin.');
+  return done('Gemini bağlantısı çalışıyor. Uygulamada kullanmak için Bilgi İşlem Yöneticisi “Sistem Ayarları” ekranından yapay zekâ veri iznini de vermelidir.');
 }
 
 /** Sends each SDS output schema once with a synthetic prompt: does Google accept the schema, does the answer validate? */

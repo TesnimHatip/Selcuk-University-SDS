@@ -1,5 +1,5 @@
-// Work-mode switch ("Dekanlık Yönetimi | Öğretim Elemanı", "Bölüm Yönetimi | Öğretim Elemanı"), teaching access
-// and the public pages, checked in a real browser. Needs the example scenario (see README) and ids.json.
+// Work-mode switch ("Dekanlık Yönetimi | Öğretim Elemanı", "Bölüm Yönetimi | Öğretim Elemanı"), teaching access,
+// the simplified menus and the public pages, checked in a real browser. Needs the example scenario (see README) and ids.json.
 // A synthetic dean who teaches one course is added through the API exactly as in the interface: the Dekanlık
 // opens the account, the department head assigns a course. Only for "_test" databases with test passwords.
 import fs from 'fs';
@@ -45,7 +45,7 @@ console.log('# Ders veren Dekanlık hesabı');
   await login(p, 'derya');
   check('girişte Dekanlık Yönetimi açılır, düğmede o seçilidir', new URL(p.url()).pathname === '/yonetim' && (await switchState(p)) === 'Dekanlık Yönetimi*|Öğretim Elemanı', await switchState(p));
   const admin = await navLabels(p);
-  check('fakülte menüsünde ders ve iyileştirme bağlantısı yok', admin.includes('Akademik Dönemler') && !admin.includes('Derslerim') && !admin.some((x) => /İyileştirme/.test(x)), admin.join(','));
+  check('fakülte menüsünde ders, iyileştirme ve yapay zekâ bağlantısı yok', admin.includes('Akademik Dönemler') && !admin.includes('Derslerim') && !admin.some((x) => /İyileştirme|Yapay Zekâ/.test(x)), admin.join(','));
   await p.getByRole('button', { name: 'Öğretim Elemanı' }).first().click();
   await p.waitForURL('**/dersler');
   await p.locator('main a[href^="/dersler/"]').first().waitFor({ timeout: 15000 }).catch(() => {});
@@ -72,13 +72,33 @@ console.log('# Ders ataması olmayan Dekanlık hesabı');
 {
   const p = await open(1366, 850);
   await login(p, 'dekan');
-  check('geçiş düğmesi yok', (await switchState(p)) === null);
-  for (const url of ['/dersler', '/soru-bankasi', `/sinavlar/${ids.midterm}`]) {
+  check('girişte Dekanlık Yönetimi açılır, geçiş düğmesi görünür', new URL(p.url()).pathname === '/yonetim' && (await switchState(p)) === 'Dekanlık Yönetimi*|Öğretim Elemanı', await switchState(p));
+  const menu = await navLabels(p);
+  check('Dekanlık menüsünde "Yapay Zekâ ve Analiz" yok', !menu.some((x) => /Yapay Zekâ/.test(x)) && menu.includes('Değerlendirme Kuralları'), menu.join(','));
+  await go(p, '/yonetim/ayarlar');
+  check('eski yapay zekâ adresi Değerlendirme Kuralları’na yönlenir, analiz eşikleri orada', new URL(p.url()).pathname === '/yonetim/degerlendirme-kurallari' && /Analiz eşikleri/.test(await text(p)));
+  await go(p, '/yonetim');
+  await p.getByRole('button', { name: 'Öğretim Elemanı' }).first().click();
+  await p.waitForURL('**/dersler');
+  await p.getByText('Henüz öğretim elemanı olarak atandığınız ders bulunmuyor.').waitFor({ timeout: 15000 }).catch(() => {});
+  check('Öğretim Elemanı alanı boş durum gösterir, menüde yalnızca Derslerim', /Henüz öğretim elemanı olarak atandığınız ders bulunmuyor\./.test(await text(p)) && (await navLabels(p)).join() === 'Derslerim' && (await switchState(p)) === 'Dekanlık Yönetimi|Öğretim Elemanı*', (await navLabels(p)).join(','));
+  await shot(p, 'calisma-dekan-derssiz');
+  for (const url of ['/soru-bankasi', `/dersler/${ids.course}`, `/sinavlar/${ids.midterm}/analiz`]) {
     await go(p, url);
-    check(`${url} kapalı`, /ders ataması olan kullanıcılara/.test(await text(p)));
+    const t = await text(p);
+    check(`${url}: boş durum, ders verisi yok`, /Henüz öğretim elemanı olarak atandığınız ders bulunmuyor/.test(t) && !/Ortalama|Ad Soyad|BIL301/.test(t), t.slice(0, 160));
   }
-  const s = await statuses(p, [`/api/courses/${ids.course}`, '/api/question-bank', '/api/admin/overview']);
-  check('API: ders 403, soru bankası 403, fakülte 200', s[0] === 403 && s[1] === 403 && s[2] === 200, s.join(','));
+  const s = await statuses(p, [`/api/courses/${ids.course}`, `/api/exams/${ids.midterm}`, '/api/question-bank', '/api/admin/overview', '/api/ai/requests']);
+  check('API: ders, sınav, soru bankası 403; fakülte 200; yapay zekâ kayıtları 403', s[0] === 403 && s[1] === 403 && s[2] === 403 && s[3] === 200 && s[4] === 403, s.join(','));
+  const ai = await p.evaluate(() => fetch('/api/admin/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('sds_token')}` }, body: JSON.stringify({ aiPolicy: { allowExternalProcessing: true, allowStudentAnswerProcessing: true } }) }).then((r) => r.status));
+  check('API: Dekanlık yapay zekâ veri iznini değiştiremez (403)', ai === 403, String(ai));
+  await go(p, '/dersler');
+  await p.getByRole('button', { name: 'Dekanlık Yönetimi' }).first().click();
+  await p.waitForURL('**/yonetim');
+  check('geri geçiş: Dekanlık Yönetimi', (await switchState(p)) === 'Dekanlık Yönetimi*|Öğretim Elemanı');
+  await p.getByRole('button', { name: 'Yardım' }).click();
+  const help = await p.getByRole('menuitem').allTextContents();
+  check('Yardım menüsü: Hızlı Tur ve Kullanım Kılavuzu, "Kullanıcı Rolleri" yok', help.map((x) => x.trim()).join() === 'Hızlı Tur,Kullanım Kılavuzu', help.join(','));
   await p.context().close();
 }
 
@@ -87,6 +107,10 @@ console.log('# Bölüm Başkanlığı ve iyileştirme önerileri');
   const p = await open(1366, 850);
   await login(p, 'baskan');
   check('"Bölüm Yönetimi | Öğretim Elemanı" düğmesi', (await switchState(p)) === 'Bölüm Yönetimi*|Öğretim Elemanı', await switchState(p));
+  const menu = await navLabels(p);
+  check('Bölüm Başkanlığı menüsünde "Program Çıktıları" yok', !menu.includes('Program Çıktıları') && menu.includes('Bologna Dersleri'), menu.join(','));
+  await go(p, '/bolum/program-ciktilari');
+  check('eski Program Çıktıları adresi Genel Bakış’a yönlenir', new URL(p.url()).pathname === '/bolum');
   await p.context().close();
   const q = await open(1366, 850);
   await login(q, 'hoca');
@@ -101,15 +125,21 @@ for (const [w, h, size] of [[1366, 850, 'masa'], [820, 1180, 'tablet'], [390, 84
   const p = await open(w, h);
   const api = [];
   p.on('request', (r) => r.url().includes('/api/') && api.push(new URL(r.url()).pathname));
-  for (const path of ['/', '/hizli-tur', '/hizli-tur?adim=9', '/kilavuz', '/roller', '/giris', '/sifremi-unuttum']) {
+  for (const path of ['/', '/hizli-tur', '/hizli-tur?adim=9', '/kilavuz', '/giris', '/sifremi-unuttum']) {
     p.problems.length = 0;
     await go(p, path);
     const o = await overflow(p);
     const body = await p.locator('body').innerText();
-    const leak = ['Ayşe', 'Mehmet', 'BIL301', 'Bitirme', 'bitirme', 'GEMINI', 'JWT'].filter((x) => body.includes(x));
+    const leak = ['Ayşe', 'Mehmet', 'BIL301', 'Bitirme', 'bitirme', 'GEMINI', 'JWT', 'Kullanıcı Rolleri'].filter((x) => body.includes(x));
     check(`${size} ${path}: hata, taşma, ad veya gizli bilgi yok`, !p.problems.length && !o.scroll && !leak.length, [p.problems.join(' | '), o.scroll && 'yatay kayma', leak.join(',')].filter(Boolean).join(' / '));
   }
   check(`${size}: akademik API çağrılmaz`, api.every((u) => /^\/api\/(auth\/me|health)/.test(u)), api.join(','));
+  await go(p, '/');
+  const links = (await p.locator('header a:visible').allTextContents()).map((x) => x.trim()).filter((x) => x && x !== 'İçeriğe geç');
+  const cards = (await p.locator('main ul a').allTextContents()).length;
+  check(`${size}: üst menü yalnızca Hızlı Tur, Kullanım Kılavuzu (telefonda Kılavuz) ve Sisteme Giriş; üç ana işlem`, links.slice(1).join() === (size === 'telefon' ? 'Sisteme Giriş,Hızlı Tur,Kılavuz' : 'Hızlı Tur,Kullanım Kılavuzu,Sisteme Giriş') && cards === 3, `${links.join(',')} / ${cards}`);
+  await go(p, '/roller');
+  check(`${size}: eski /roller adresi kılavuza yönlenir`, new URL(p.url()).pathname === '/kilavuz');
   await go(p, '/dersler');
   check(`${size}: kapalı sayfa girişe yönlendirir, oturumsuz API 401`, new URL(p.url()).pathname === '/giris' && (await p.evaluate(() => fetch('/api/courses').then((r) => r.status))) === 401);
   await p.context().close();

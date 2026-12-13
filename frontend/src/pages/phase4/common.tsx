@@ -38,7 +38,7 @@ export function AiStatusNotice({ needStudentData = false, children }: { needStud
     return (
       <div className="flex items-start gap-3 rounded-lg border border-line bg-page px-4 py-3 text-sm" role="status">
         <AlertTriangle className="mt-0.5 size-4 shrink-0 text-gold-700" />
-        <p className="text-ink-700">Öğrenci cevaplarının harici yapay zekâ hizmetine gönderilmesine Dekanlık izin vermedi. Puanlar elle girilmelidir.</p>
+        <p className="text-ink-700">Öğrenci cevaplarının harici yapay zekâ hizmetine gönderilmesine izin verilmemiş. Puanlar elle girilmelidir.</p>
       </div>
     );
   }

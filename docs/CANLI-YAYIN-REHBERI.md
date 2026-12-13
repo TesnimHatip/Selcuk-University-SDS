@@ -101,7 +101,7 @@ Kontrol için oluşturduğunuz sınavı sonra silin veya denemeleri ayrı bir ve
 | `MongoServerSelectionError` | Atlas Network Access izni veya adresteki şifre yanlış |
 | Şifredeki özel karakter hatası | Şifreyi yalnızca harf ve rakamdan yeniden üretin |
 | İlk açılış uzun sürüyor | Hizmet uykudan uyanıyor; yaklaşık 1 dakika bekleyin |
-| Yapay zekâ “izin vermedi” diyor | Dekanlık → Yapay Zekâ ve Analiz ekranından izni açın |
+| Yapay zekâ “izin verilmedi” diyor | Bilgi İşlem Yöneticisi → Sistem Ayarları ekranından yapay zekâ veri iznini açın |
 
 ## Güncelleme ve yedek
 

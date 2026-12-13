@@ -8,11 +8,11 @@ Selçuk Üniversitesi bitirme projesi. SDS, bir sınavın optik kâğıtlarını
 
 | Rol | Ne yapar | Ne göremez |
 | --- | --- | --- |
-| **Dekanlık** | Dönemler, bölümler ve başkanları, değerlendirme kuralları, optik form şablonları, hesaplar, fakülte toplamları, işlem kayıtları. Kendisine ders atanmışsa üstteki düğmeyle yalnızca o derse geçer | Başka fakülteler, atanmadığı dersler, öğrenci notları |
+| **Dekanlık** | Dönemler, bölümler ve başkanları, değerlendirme kuralları ve analiz eşikleri, optik form şablonları, hesaplar, fakülte toplamları, işlem kayıtları. Üstteki “Dekanlık Yönetimi \| Öğretim Elemanı” düğmesiyle yalnızca kendisine atanan derslere geçer | Başka fakülteler, atanmadığı dersler, öğrenci notları, yapay zekâ veri izinleri |
 | **Bölüm Başkanlığı** | Bologna dersleri, ders açma ve görevlendirme, gelen raporların incelenmesi, revizyon isteme. Üstteki düğmeyle kendi derslerine geçer | Öğretim elemanı göndermeden sınav ayrıntıları, başka bölümler |
 | **Öğretim Elemanı** | Atandığı derslerin sınavları, analizleri, dönem notu ve raporları; yardımcı atama | Atanmadığı dersler |
 | **Yardımcı Öğretim Elemanı** | Atandığı derste sınav işlemlerinin tamamı | Raporu gönderme, not kesinleştirme, atanmadığı dersler |
-| **Bilgi İşlem** (isteğe bağlı) | Fakülteler, Dekanlık hesapları, hata kayıtları | Akademik kayıtların tamamı |
+| **Bilgi İşlem** (isteğe bağlı) | Fakülteler, Dekanlık hesapları, hata kayıtları, Sistem Ayarları (yapay zekâ veri izinleri ve istek kayıtları) | Akademik kayıtların tamamı |
 
 Bütün yetkiler sunucuda denetlenir; menüde gizlemek tek başına yeterli sayılmaz.
 
@@ -27,7 +27,7 @@ Bütün yetkiler sunucuda denetlenir; menüde gizlemek tek başına yeterli say�
 - **Rapor akışı:** taslak → “Bölüm Başkanlığına Gönder” → incelendi veya revizyon istendi. Gönderilen sürüm sabittir.
 - **Yapay zekâ isteğe bağlıdır** (Google Gemini veya Anthropic). Kapalıyken bütün adımlar elle yapılır. Öğrenci adı ve numarası gönderilmez, hiçbir not değiştirilemez.
 - **İşlem kayıtları:** giriş, çıkış ve bütün değişiklikler; süzme, Excel ve CSV.
-- **Giriş yapmadan açılan sayfalar:** karşılama sayfası (`/`), dokuz adımlık genel Hızlı Tur (`/hizli-tur`), rol bazlı kullanım kılavuzları (`/kilavuz`) ve Kullanıcı Rolleri (`/roller`). Bu sayfalar yalnızca genel bilgi ve örnek verili ekran görüntüleri içerir.
+- **Giriş yapmadan açılan sayfalar:** karşılama sayfası (`/`), dokuz adımlık genel Hızlı Tur (`/hizli-tur`), rol bazlı kullanım kılavuzları (`/kilavuz`). Bu sayfalar yalnızca genel bilgi ve örnek verili ekran görüntüleri içerir.
 - **Giriş sonrası rol bazlı hızlı tur** ve ekran görüntülü kullanım kılavuzları (PDF ve Word).
 
 ## Teknolojiler ve mimari
@@ -98,7 +98,7 @@ Yalnızca fakülte, bölüm, açık dönem, değerlendirme kuralı, optik şablo
 
 1. [Google AI Studio](https://aistudio.google.com/) üzerinden kendi anahtarınızı alın.
 2. `backend/.env` dosyasında `AI_PROVIDER=gemini`, `GEMINI_API_KEY=<anahtarınız>` ve `AI_MODEL` değerlerini girin. Anahtarı koda, ekrana veya depoya yazmayın.
-3. Dekanlık hesabıyla “Yapay Zekâ ve Analiz” ekranından veri iznini açın.
+3. Bilgi İşlem Yöneticisi hesabıyla “Sistem Ayarları” ekranından yapay zekâ veri iznini açın (Dekanlık bu izni değiştiremez).
 
 `AI_BLOCKED_DATABASES`, adı yazılan veritabanlarının verisini yapay zekâya her durumda kapalı tutar. Ayrıntılar: [docs/GEMINI-ENTEGRASYONU.md](docs/GEMINI-ENTEGRASYONU.md).
 

@@ -37,7 +37,8 @@ import {
 export const aiRoutes = Router();
 aiRoutes.use(authenticate, requirePasswordChanged);
 aiRoutes.get('/status', p4.aiStatus);
-aiRoutes.get('/requests', authorize(ROLES.DEKANLIK, ROLES.BILGI_ISLEM), p4.aiRequests);
+// Who used the external AI service and when: part of Bilgi İşlem's system settings.
+aiRoutes.get('/requests', authorize(ROLES.BILGI_ISLEM), p4.aiRequests);
 
 export const reportRoutes = Router();
 reportRoutes.use(authenticate, requirePasswordChanged);

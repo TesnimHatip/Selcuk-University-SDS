@@ -24,6 +24,7 @@ import {
   ROLE_LABELS,
   effectiveRole,
   isDean,
+  isTechnicalAdmin,
   storedRolesFor,
   type Role,
 } from '../utils/constants';
@@ -265,6 +266,10 @@ export const getSystemSettings = asyncHandler(async (_req, res) => {
 });
 
 export const updateSystemSettings = asyncHandler(async (req, res) => {
+  // Sending data to an external AI service is a system-level decision (KVKK): Bilgi İşlem only.
+  if (req.body.aiPolicy !== undefined && !isTechnicalAdmin(req.user!.role)) {
+    throw AppError.forbidden('Yapay zekâ veri izinlerini yalnızca Bilgi İşlem Yöneticisi değiştirebilir.', 'AI_POLICY_TECHNICAL_ONLY');
+  }
   // These settings are shared by the whole installation; with several faculties one dean must not change them for the others.
   if (isDean(req.user!.role) && (await Faculty.countDocuments({ isActive: true })) > 1) {
     throw AppError.forbidden('Bu ayarlar birden fazla fakülteyi etkiler; yalnızca Bilgi İşlem Yöneticisi değiştirebilir.', 'FACULTY_ACCESS_DENIED');

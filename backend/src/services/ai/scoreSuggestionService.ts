@@ -13,7 +13,7 @@ import { anonymize, asUntrustedData, runStructured, UNTRUSTED_DATA_RULE } from '
 /**
  * "AI Puan Önerisi" for open-ended questions. Requirements:
  *  - a rubric saved (approved) by the instructor for the question;
- *  - Dekanlık allowed sending student answers to the external service;
+ *  - Bilgi İşlem allowed sending student answers to the external service;
  *  - answers are sent without names/numbers (only "Cevap 1..n"), personal
  *    identifiers inside the answer text are removed;
  *  - a suggestion never changes a grade; "Kabul Et"/"Düzenle" applies the

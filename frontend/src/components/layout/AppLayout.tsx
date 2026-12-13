@@ -1,9 +1,9 @@
-import { BookOpenText, ChevronDown, CircleHelp, KeyRound, LogOut, Menu, Route as RouteIcon, Users, X } from 'lucide-react';
+import { BookOpenText, ChevronDown, CircleHelp, KeyRound, LogOut, Menu, Route as RouteIcon, X } from 'lucide-react';
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/cn';
-import { ROLE_LABELS, canTeach, fullName, initials } from '../../lib/roles';
+import { ROLE_LABELS, fullName, initials } from '../../lib/roles';
 import type { User } from '../../types';
 import { ErrorBoundary } from '../routing/ErrorBoundary';
 import { QuickTour } from '../tour/QuickTour';
@@ -45,6 +45,7 @@ const menuItem = 'flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm
 /** "Dekanlık Yönetimi | Öğretim Elemanı" or "Bölüm Yönetimi | Öğretim Elemanı": one workspace at a time. */
 function ModeSwitch({ user, mode }: { user: User; mode: WorkMode }) {
   const navigate = useNavigate();
+  const { refreshUser } = useAuth();
   const labels: [WorkMode, string][] = [
     ['yonetim', user.role === 'BOLUM_BASKANI' ? 'Bölüm Yönetimi' : 'Dekanlık Yönetimi'],
     ['ders', 'Öğretim Elemanı'],
@@ -56,11 +57,13 @@ function ModeSwitch({ user, mode }: { user: User; mode: WorkMode }) {
           key={m}
           type="button"
           aria-pressed={mode === m}
-          onClick={() => {
+          onClick={async () => {
             storedMode.set(m);
+            // A course may have been assigned since signing in.
+            if (m === 'ders' && user.role === 'DEKANLIK') await refreshUser().catch(() => undefined);
             if (mode !== m) navigate(modeHome(user, m));
           }}
-          className={cn('rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors', mode === m ? 'bg-gold-500 text-ink shadow-card' : 'text-ink-700 hover:text-ink')}
+          className={cn('rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap', mode === m ? 'bg-gold-500 text-ink shadow-card' : 'text-ink-700 hover:text-ink')}
         >
           {label}
         </button>
@@ -112,8 +115,9 @@ export function AppLayout() {
 
   if (!user) return null;
   const mode = modeFor(user, pathname);
-  // Two workspaces: department heads always, a dean only with an own course assignment.
-  const teaches = (user.role === 'BOLUM_BASKANI' || user.role === 'DEKANLIK') && canTeach(user);
+  // Two workspaces for department heads and Dekanlık accounts. Without a course assignment the
+  // teaching workspace of a Dekanlık account stays empty; the switch itself grants nothing.
+  const teaches = user.role === 'BOLUM_BASKANI' || user.role === 'DEKANLIK';
   const scope = user.role === 'DEKANLIK' && mode === 'yonetim' ? 'Dekanlık Yönetimi' : user.role === 'BILGI_ISLEM' ? 'Bilgi İşlem' : mode === 'yonetim' ? 'Bölüm Yönetimi' : user.role === 'YARDIMCI_OGRETIM_ELEMANI' ? 'Yardımcı Öğretim Elemanı' : 'Öğretim Elemanı';
 
   const sidebar = (
@@ -157,7 +161,6 @@ export function AppLayout() {
                 <>
                   <button role="menuitem" type="button" className={menuItem} onClick={() => { close(); setTour('replay'); }}><RouteIcon className="size-4" /> Hızlı Tur</button>
                   <button role="menuitem" type="button" className={menuItem} onClick={() => { close(); navigate('/kilavuz'); }}><BookOpenText className="size-4" /> Kullanım Kılavuzu</button>
-                  <button role="menuitem" type="button" className={menuItem} onClick={() => { close(); navigate('/roller'); }}><Users className="size-4" /> Kullanıcı Rolleri</button>
                 </>
               )}
             </HeaderMenu>

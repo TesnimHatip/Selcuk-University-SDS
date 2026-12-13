@@ -131,9 +131,10 @@ async function main() {
   // ---------------------------------------------------------------- configuration
   console.log('# configuration and disabled fallback behaviour');
   await startBackend({ GEMINI_API_KEY: '' });
-  let dean = await login('admin@selcuk.edu.tr', 'Admin2026!');
+  const dean = await login('admin@selcuk.edu.tr', 'Admin2026!');
   let ayse = await login('ayse.yilmaz@selcuk.edu.tr', 'Ogretim2026!');
-  await call('PUT', '/admin/settings', dean, { aiPolicy: { allowExternalProcessing: true, allowStudentAnswerProcessing: true } });
+  await call('PUT', '/admin/settings', (await login('bilgiislem@selcuk.edu.tr', 'Bilgi2026!')), { aiPolicy: { allowExternalProcessing: true, allowStudentAnswerProcessing: true } });
+  check('only Bilgi İşlem changes the AI data policy: Dekanlık -> 403', (await call('PUT', '/admin/settings', dean, { aiPolicy: { allowExternalProcessing: false, allowStudentAnswerProcessing: false } })).status === 403);
   let r = await call('GET', '/ai/status', ayse);
   check('GEMINI_API_KEY missing -> unavailable, AI_API_KEY is NOT used for Gemini', r.json.data.status.available === false && /GEMINI_API_KEY/.test(r.json.data.status.reason) && r.json.data.status.provider === 'gemini');
 
@@ -185,7 +186,6 @@ async function main() {
   // ---------------------------------------------------------------- normal call
   console.log('# successful call through the official SDK (fixture)');
   await startBackend();
-  dean = await login('admin@selcuk.edu.tr', 'Admin2026!');
   ayse = await login('ayse.yilmaz@selcuk.edu.tr', 'Ogretim2026!');
   r = await call('GET', '/ai/status', ayse);
   check('status: available, provider gemini, model, test fixture flagged, no key', r.json.data.status.available === true && r.json.data.status.provider === 'gemini' && r.json.data.status.model === MODEL && r.json.data.status.testFixture === true && !JSON.stringify(r.json).includes(GEMINI_KEY));
@@ -290,7 +290,7 @@ async function main() {
   check('after a generation 404 the next call sends nothing (fail fast)', r.status === 503 && fixture.requests.length - n0 === 1);
   await startBackend();
 
-  r = await call('GET', '/ai/requests', dean);
+  r = await call('GET', '/ai/requests', (await login('bilgiislem@selcuk.edu.tr', 'Bilgi2026!')));
   const items = r.json.data.items as Json[];
   check('AI request log: provider gemini, requested model, served model and status recorded', items.some((x) => x.provider === 'gemini' && x.requestedModel === MODEL && x.servedModel === 'test-fixture-model' && x.status === 'BASARILI') && items.some((x) => x.status === 'REDDEDILDI_MODEL') && items.some((x) => x.status === 'HATA' && /bulunamadı/.test(x.error ?? '')));
   check('grades still unchanged after all failures', (await gradesOf()) === gradesBefore);

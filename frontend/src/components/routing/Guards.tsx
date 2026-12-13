@@ -1,13 +1,17 @@
+import { BookOpen } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { canTeach, homePathFor } from '../../lib/roles';
+import { homePathFor } from '../../lib/roles';
 import { AppLayout } from '../layout/AppLayout';
 import { PublicLayout } from '../layout/PublicLayout';
 import { WelcomePage } from '../../pages/public/WelcomePage';
 import { ForbiddenPage } from '../../pages/ErrorPages';
 import type { Role } from '../../types';
 import { Button } from '../ui/Button';
-import { ErrorState, FullPageLoader } from '../ui/States';
+import { Card } from '../ui/Card';
+import { PageHeader } from '../ui/PageHeader';
+import { EmptyState, ErrorState, FullPageLoader } from '../ui/States';
 
 /** Shown when a stored session cannot be verified because the API is unreachable. */
 function UnreachableScreen() {
@@ -54,11 +58,47 @@ export function RoleRoute({ roles }: { roles: Role[] }) {
   return <Outlet />;
 }
 
-/** Teaching screens: a dean needs an own course assignment. The backend refuses the data anyway. */
+/** "Öğretim Elemanı" workspace of a Dekanlık account that has no course assignment yet. */
+function NoTeachingAssignment() {
+  const { refreshUser } = useAuth();
+  const [checking, setChecking] = useState(false);
+  return (
+    <>
+      <PageHeader title="Derslerim" />
+      <Card>
+        <EmptyState
+          icon={<BookOpen className="size-6" />}
+          title="Henüz öğretim elemanı olarak atandığınız ders bulunmuyor."
+          description="Bölüm başkanı size bir ders atadığında ders burada listelenir. Fakülte işleri için üstteki “Dekanlık Yönetimi” düğmesini kullanın."
+          action={
+            <Button variant="secondary" loading={checking} onClick={async () => { setChecking(true); await refreshUser().catch(() => undefined); setChecking(false); }}>
+              Atamaları Yenile
+            </Button>
+          }
+        />
+      </Card>
+    </>
+  );
+}
+
+/**
+ * Teaching screens. Bilgi İşlem has none; a Dekanlık account sees them only for its own course
+ * assignments and otherwise an empty workspace. The backend refuses every course request without an
+ * assignment, whatever the screen shows.
+ */
 export function TeachingRoute() {
   const { user } = useAuth();
-  if (!canTeach(user)) return <ForbiddenPage text="Bu ekranlar yalnızca ders ataması olan kullanıcılara açıktır." />;
+  if (!user || user.role === 'BILGI_ISLEM') return <ForbiddenPage text="Bu ekranlar yalnızca ders ataması olan kullanıcılara açıktır." />;
+  if (user.role === 'DEKANLIK' && !user.teaching) return <NoTeachingAssignment />;
   return <Outlet />;
+}
+
+/** /yonetim/ayarlar: Bilgi İşlem's system settings; the Dekanlık is taken to its rules, where the analysis thresholds are. */
+export function SettingsRoute({ element }: { element: ReactNode }) {
+  const { user } = useAuth();
+  if (user?.role === 'DEKANLIK') return <Navigate to="/yonetim/degerlendirme-kurallari" replace />;
+  if (user?.role !== 'BILGI_ISLEM') return <ForbiddenPage />;
+  return <>{element}</>;
 }
 
 /** Help pages open to everyone: inside the application after signing in, otherwise on the public site. */

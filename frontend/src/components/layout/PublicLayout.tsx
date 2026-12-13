@@ -8,7 +8,6 @@ import { LoadingState } from '../ui/States';
 const LINKS = [
   { to: '/hizli-tur', label: 'Hızlı Tur', short: 'Hızlı Tur' },
   { to: '/kilavuz', label: 'Kullanım Kılavuzu', short: 'Kılavuz' },
-  { to: '/roller', label: 'Kullanıcı Rolleri', short: 'Roller' },
 ];
 
 const link = (wide: boolean) => ({ isActive }: { isActive: boolean }) =>
@@ -35,10 +34,10 @@ export function PublicHeader({ login = true }: { login?: boolean }) {
             {LINKS.map((l) => <li key={l.to}><NavLink to={l.to} className={link(true)}>{l.label}</NavLink></li>)}
           </ul>
         </nav>
-        {login && <ButtonLink to="/giris" size="sm" className="ml-auto h-9 shrink-0 px-4 md:ml-0">Giriş Yap</ButtonLink>}
+        {login && <ButtonLink to="/giris" size="sm" className="ml-auto h-9 shrink-0 px-4 md:ml-0">Sisteme Giriş</ButtonLink>}
       </div>
       <nav aria-label="Bilgi sayfaları" className="border-t border-line md:hidden">
-        <ul className="grid grid-cols-3 px-2">
+        <ul className="grid grid-cols-2 px-2">
           {LINKS.map((l) => <li key={l.to}><NavLink to={l.to} className={link(false)}>{l.short}</NavLink></li>)}
         </ul>
       </nav>

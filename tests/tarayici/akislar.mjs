@@ -147,14 +147,15 @@ await run('Dekanlık', async (page) => {
   check('çakışan alanlar uyarı verir ve kaydı engeller', (await visible(page.getByText(/çakış/i), 4000)));
   await btn(page, 'Vazgeç').or(btn(page, 'Geri Dön')).first().click();
 
-  await go(page, '/yonetim/ayarlar'); await k(page, 'd-ayarlar');
+  await go(page, '/yonetim/ayarlar');
+  check('eski Yapay Zekâ adresi Değerlendirme Kuralları’na, analiz eşiklerine yönlenir', new URL(page.url()).pathname === '/yonetim/degerlendirme-kurallari' && (await visible(page.getByText('Analiz eşikleri'))));
   await go(page, '/yonetim/fakulte-raporu'); await k(page, 'd-fakulte');
   await go(page, '/yonetim/islem-kayitlari');
   check('işlem kayıtlarında yapılan atama görünür', await visible(page.getByText(/Selin Aksoy/).first()));
   await k(page, 'd-kayitlar');
   const [dl] = await Promise.all([page.waitForEvent('download'), btn(page, 'Excel').click()]);
   check('kayıtlar Excel olarak iner', /\.xlsx$/.test(dl.suggestedFilename()), dl.suggestedFilename());
-  for (const p of ['/bolum', `/dersler/${ids.course}`, '/yonetim/fakulteler']) { page.expected = [/403/]; await go(page, p); check(`Dekanlık ${p.replace(ids.course, '…')} sayfasını açamaz`, /yetki|erişim|bulunamadı/i.test(await page.locator('main').innerText())); }
+  for (const p of ['/bolum', `/dersler/${ids.course}`, '/yonetim/fakulteler']) { page.expected = [/403/]; await go(page, p); check(`Dekanlık ${p.replace(ids.course, '…')} sayfasını açamaz`, /yetki|erişim|bulunamadı|atandığınız ders bulunmuyor/i.test(await page.locator('main').innerText())); }
 });
 
 await run('Bölüm Başkanlığı', async (page) => {
@@ -363,6 +364,9 @@ await run('Bilgi İşlem', async (page) => {
   await k(page, 'i-hesap');
   await btn(page, 'Vazgeç').last().click();
   await go(page, '/yonetim/hata-kayitlari'); await k(page, 'i-hatalar');
+  await go(page, '/yonetim/ayarlar');
+  check('Sistem Ayarları: yapay zekâ hizmeti, veri izinleri ve istek kayıtları', (await visible(page.getByRole('heading', { name: 'Sistem Ayarları' }))) && (await visible(page.getByText('Yapay zekâ veri izinleri'))) && (await visible(page.getByText('Yapay zekâ istek kayıtları'))));
+  await k(page, 'i-ayarlar');
   page.expected = [/403/];
   await go(page, `/dersler/${ids.course}`); check('akademik kayıt kapalı', /yetki/i.test(await page.locator('main').innerText()));
 });

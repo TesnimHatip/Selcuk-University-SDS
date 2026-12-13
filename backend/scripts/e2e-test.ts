@@ -205,7 +205,7 @@ async function main() {
   let r = await call('POST', '/admin/departments', dean.token, { faculty: faculty._id, code: 'YZM', name: 'Yazılım Mühendisliği' });
   check('2. Dekanlık creates the Yazılım Mühendisliği department', r.status === 201, r.json);
   const YZM = r.json.data.department;
-  await call('PUT', '/admin/settings', dean.token, { aiPolicy: { allowExternalProcessing: true, allowStudentAnswerProcessing: false } });
+  await call('PUT', '/admin/settings', (await login('bilgiislem@selcuk.edu.tr', 'Bilgi2026!')).token, { aiPolicy: { allowExternalProcessing: true, allowStudentAnswerProcessing: false } });
   // 3. New term A
   r = await call('POST', '/admin/terms', dean.token, { academicYear: '2027-2028', season: 'GUZ' });
   const termA = r.json.data.term;

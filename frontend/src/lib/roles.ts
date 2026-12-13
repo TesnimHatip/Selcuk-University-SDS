@@ -17,14 +17,16 @@ export const isTechnical = (user?: User | null) => user?.role === 'BILGI_ISLEM';
 export const isDepartmentHead = (user?: User | null) => user?.role === 'BOLUM_BASKANI';
 
 /**
- * Whether the "Öğretim Elemanı" workspace exists for this person. A dean has it only with a course
- * assignment; it is never a right of the role. The backend checks every course request on its own.
+ * Whether the person has teaching rights at all: a Dekanlık account only with a course assignment.
+ * It is never a right of the role; the backend checks every course request on its own.
  */
 export const canTeach = (user?: User | null) => !!user && user.role !== 'BILGI_ISLEM' && (user.role !== 'DEKANLIK' || !!user.teaching);
 
 /** Landing page after login. */
 export function homePathFor(user: User): string {
   if (user.mustChangePassword) return '/sifre-degistir';
+  // A Dekanlık account without a course starts in its faculty work, whatever mode it used last.
+  if (user.role === 'DEKANLIK' && !user.teaching) return '/yonetim';
   return modeHome(user, modeFor(user, ''));
 }
 

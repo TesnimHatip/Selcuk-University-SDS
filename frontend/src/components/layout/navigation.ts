@@ -10,7 +10,6 @@ import {
   Inbox,
   LayoutDashboard,
   Library,
-  Network,
   Scale,
   ScanLine,
   Settings,
@@ -21,7 +20,7 @@ import {
 import type { User } from '../../types';
 
 /**
- * Working mode. A department head (or a dean who also teaches) has two separate jobs; each one has
+ * Working mode. A department head and a Dekanlık account have two separate jobs; each one has
  * its own menu and the header button switches between them. The mode only selects what is shown —
  * every request is authorised by the backend from the person's real assignments.
  */
@@ -68,7 +67,6 @@ const DEAN: NavGroup[] = [
     items: [
       { to: '/yonetim/degerlendirme-kurallari', label: 'Değerlendirme Kuralları', icon: Scale, tour: 'kurallar' },
       { to: '/yonetim/optik-sablonlar', label: 'Optik Form Şablonları', icon: ScanLine, tour: 'optik' },
-      { to: '/yonetim/ayarlar', label: 'Yapay Zekâ ve Analiz', icon: Settings, tour: 'ayarlar' },
     ],
   },
   {
@@ -93,7 +91,6 @@ const HEAD: NavGroup[] = [
     items: [
       { to: '/bolum/bologna', label: 'Bologna Dersleri', icon: BookMarked, tour: 'bologna' },
       { to: '/bolum/dersler', label: 'Ders Açma ve Görevlendirme', icon: ToggleRight, tour: 'dersler', also: ['/bolum/eski-kayitlar'] },
-      { to: '/bolum/program-ciktilari', label: 'Program Çıktıları', icon: Network, tour: 'ciktilar' },
     ],
   },
   {
@@ -112,15 +109,18 @@ const TECHNICAL: NavGroup[] = [
       { to: '/yonetim/fakulteler', label: 'Fakülteler', icon: Building2, tour: 'fakulteler' },
       { to: '/yonetim/kullanicilar', label: 'Yönetici Hesapları', icon: Users, tour: 'kullanicilar' },
       { to: '/yonetim/hata-kayitlari', label: 'Hata Kayıtları', icon: ShieldAlert, tour: 'hatalar' },
-      { to: '/yonetim/ayarlar', label: 'Yapay Zekâ ve Analiz', icon: Settings, tour: 'ayarlar' },
+      { to: '/yonetim/ayarlar', label: 'Sistem Ayarları', icon: Settings, tour: 'ayarlar' },
       { to: '/yonetim/islem-kayitlari', label: 'İşlem Kayıtları', icon: History, tour: 'kayitlar' },
     ],
   },
 ];
 
+/** Teaching workspace of a Dekanlık account without a course assignment: only the (empty) course list. */
+const TEACHING_NONE: NavGroup[] = [{ items: [TEACHING[0].items[0]] }];
+
 export function navigationFor(user: User, mode: WorkMode): NavGroup[] {
   if (user.role === 'BILGI_ISLEM') return TECHNICAL;
-  if (mode === 'ders') return TEACHING;
+  if (mode === 'ders') return user.role === 'DEKANLIK' && !user.teaching ? TEACHING_NONE : TEACHING;
   if (user.role === 'DEKANLIK') return DEAN;
   if (user.role === 'BOLUM_BASKANI') return HEAD;
   return TEACHING;
@@ -159,8 +159,6 @@ export const storedMode = {
 /** The address decides the mode; shared pages (help, password) keep the last one. */
 export function modeFor(user: User, path: string): WorkMode {
   if (user.role !== 'DEKANLIK' && user.role !== 'BOLUM_BASKANI') return user.role === 'BILGI_ISLEM' ? 'yonetim' : 'ders';
-  // A dean without a course has only the faculty workspace.
-  if (user.role === 'DEKANLIK' && !user.teaching) return 'yonetim';
   if (startsWithAny(path, TEACHING_PATHS)) return 'ders';
   if (startsWithAny(path, MANAGEMENT_PATHS)) return 'yonetim';
   return storedMode.get() ?? 'yonetim';

@@ -32,10 +32,13 @@ function Files({ guide }: { guide: Guide }) {
 }
 
 function GuideCard({ guide }: { guide: Guide }) {
+  const role = ROLES.find((r) => r.id === guide.id);
+  const limits = role?.limits;
   return (
     <Card id={guide.id} className="scroll-mt-24">
-      <CardHeader title={guide.title} description={ROLES.find((r) => r.id === guide.id)?.about} actions={<Files guide={guide} />} />
+      <CardHeader title={guide.title} description={role?.about} actions={<Files guide={guide} />} />
       <CardBody>
+        {limits && <p className="mb-4 text-sm text-muted">{limits}</p>}
         <ol className="grid gap-x-8 gap-y-4 md:grid-cols-2">
           {guide.steps.map(([title, text], i) => (
             <li key={title} className="flex gap-3 text-sm">

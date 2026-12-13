@@ -241,6 +241,7 @@ async function main() {
   let backendLog = await startBackend();
 
   const dean = await login('admin@selcuk.edu.tr', 'Admin2026!');
+  const it = await login('bilgiislem@selcuk.edu.tr', 'Bilgi2026!');
   const mehmet = await login('mehmet.kaya@selcuk.edu.tr', 'Ogretim2026!');
   const fatma = await login('fatma.celik@selcuk.edu.tr', 'Ogretim2026!');
   const ayse = await login('ayse.yilmaz@selcuk.edu.tr', 'Ogretim2026!');
@@ -252,13 +253,16 @@ async function main() {
   // ================================================================ AI architecture
   console.log('# AI architecture: configuration, permission, graceful failure');
   let r = await call('GET', '/ai/status', ayse.token);
-  check('AI status: provider configured but Dekanlık permission missing -> unavailable', r.status === 200 && r.json.data.status.available === false && /Dekanlık/.test(r.json.data.status.reason));
+  check('AI status: provider configured but the data permission missing -> unavailable', r.status === 200 && r.json.data.status.available === false && /izin verilmedi/.test(r.json.data.status.reason));
   check('AI status never contains the API key', !JSON.stringify(r.json).includes(FAKE_KEY) && !('apiKey' in r.json.data.status));
   check('AI status marks the configured endpoint as a TEST FIXTURE', r.json.data.status.testFixture === true);
   r = await call('PUT', '/admin/settings', ayse.token, { aiPolicy: { allowExternalProcessing: true, allowStudentAnswerProcessing: true } });
   check('instructor cannot change the AI data policy -> 403', r.status === 403);
   r = await call('PUT', '/admin/settings', dean.token, { aiPolicy: { allowExternalProcessing: true, allowStudentAnswerProcessing: false } });
-  check('Dekanlık allows external processing (student answers still not allowed)', r.status === 200 && r.json.data.settings.aiPolicy.allowExternalProcessing === true);
+  check('Dekanlık cannot change the AI data policy -> 403 AI_POLICY_TECHNICAL_ONLY', r.status === 403 && r.json.code === 'AI_POLICY_TECHNICAL_ONLY');
+  check('Dekanlık cannot read the AI request log -> 403', (await call('GET', '/ai/requests', dean.token)).status === 403);
+  r = await call('PUT', '/admin/settings', it.token, { aiPolicy: { allowExternalProcessing: true, allowStudentAnswerProcessing: false } });
+  check('Bilgi İşlem allows external processing (student answers still not allowed)', r.status === 200 && r.json.data.settings.aiPolicy.allowExternalProcessing === true);
   r = await call('PUT', '/admin/settings', dean.token, { analysis: { outcomeThreshold: 60, minStudentsForOutcome: 5, minStudentsForDiscrimination: 20 } });
   check('Dekanlık saves analysis thresholds', r.status === 200 && r.json.data.settings.analysis.minStudentsForDiscrimination === 20);
   r = await call('PUT', '/admin/settings', dean.token, { analysis: { outcomeThreshold: 160, minStudentsForOutcome: 5, minStudentsForDiscrimination: 20 } });
@@ -564,9 +568,9 @@ async function main() {
   fixture.setMode('normal');
   r = await call('GET', `/exams/${omrExam}/evaluations`, ayse.token);
   check('failed calls created no evaluation records', r.json.data.evaluations.length === 2);
-  r = await call('GET', '/ai/requests', dean.token);
+  r = await call('GET', '/ai/requests', it.token);
   check('every AI call recorded (task, model, status, time)', r.status === 200 && r.json.data.items.some((x: Json) => x.status === 'REDDEDILDI_MODEL') && r.json.data.items.some((x: Json) => x.status === 'HATA') && r.json.data.items.every((x: Json) => x.startedAt));
-  check('AI request log is Dekanlık-only', (await call('GET', '/ai/requests', ayse.token)).status === 403);
+  check('AI request log is Bilgi İşlem only (instructor -> 403)', (await call('GET', '/ai/requests', ayse.token)).status === 403);
 
   // ================================================================ AI score suggestions
   console.log('# "AI Puan Önerisi" for open-ended questions');
@@ -584,8 +588,8 @@ async function main() {
   check('no score suggestion without an approved rubric -> 400', r.status === 400 && /puanlama anahtar/.test(r.json.message));
   await call('PUT', `/exams/${openExam}/open-questions/1/rubric`, ayse.token, { rubric: 'LIFO kavramı doğru: 6 puan; örnek verilmiş: 4 puan.', text: 'Yığın veri yapısını açıklayınız.' });
   r = await call('POST', `/exams/${openExam}/open-questions/1/score-suggestions`, ayse.token);
-  check('no suggestion without Dekanlık permission for student answers -> 403', r.status === 403 && r.json.code === 'AI_STUDENT_DATA_NOT_ALLOWED');
-  await call('PUT', '/admin/settings', dean.token, { aiPolicy: { allowExternalProcessing: true, allowStudentAnswerProcessing: true } });
+  check('no suggestion without the permission for student answers -> 403', r.status === 403 && r.json.code === 'AI_STUDENT_DATA_NOT_ALLOWED');
+  await call('PUT', '/admin/settings', it.token, { aiPolicy: { allowExternalProcessing: true, allowStudentAnswerProcessing: true } });
   const bScore = fixture.requests.length;
   r = await call('POST', `/exams/${openExam}/open-questions/1/score-suggestions`, ayse.token);
   check('suggestions created; out-of-range suggestion discarded', r.status === 201 && r.json.data.suggestions.length === 5, r.json?.message);
@@ -610,7 +614,7 @@ async function main() {
   const scoredQ1 = [sg[0].suggestedScore, 7.5];
   check('open-ended analysis: average, scored count, missing grading records, max points', oq1.type === 'ACIK_UCLU' && oq1.n === 2 && oq1.maxPoints === 10 && Math.abs(oq1.avgEarned - (scoredQ1[0] + scoredQ1[1]) / 2) < 0.011 && oq1.missingScores === 4, oq1);
   check('open-ended score distribution covers the scored students', oq1.scoreDistribution.reduce((a: number, b: Json) => a + b.count, 0) === 2);
-  await call('PUT', '/admin/settings', dean.token, { aiPolicy: { allowExternalProcessing: true, allowStudentAnswerProcessing: false } });
+  await call('PUT', '/admin/settings', it.token, { aiPolicy: { allowExternalProcessing: true, allowStudentAnswerProcessing: false } });
 
   // ================================================================ E2 / E1 / criterion 7
   console.log('# grade correction, undo, error log (E1, E2, criterion 7)');
@@ -773,14 +777,14 @@ async function main() {
     r = await call('POST', `/exams/${omrExam}/evaluations`, ayse.token);
     const fbReq = fixture.requests[bFb];
     check('Gemini: request has no fallback settings', r.status === 201 && !!fbReq && !('fallbacks' in fbReq.body) && !JSON.stringify(fbReq.body).includes('fallback'));
-    const reqs = (await call('GET', '/ai/requests', dean.token)).json.data.items as Json[];
+    const reqs = (await call('GET', '/ai/requests', it.token)).json.data.items as Json[];
     check('AI request records provider, requested model and the model that actually answered', reqs[0].provider === 'gemini' && reqs[0].fallbackEnabled === false && reqs[0].servedModel === 'test-fixture-model' && reqs[0].requestedModel === 'gemini-test-model');
   } else {
     check('fallback reported as enabled only when configured', r.json.data.status.fallbackEnabled === true);
     r = await call('POST', `/exams/${omrExam}/evaluations`, ayse.token);
     const fbReq = fixture.requests[bFb];
     check('AI_FALLBACK_ENABLED=true sends the fallback beta and setting', r.status === 201 && String(fbReq?.headers['anthropic-beta']).includes('server-side-fallback') && fbReq?.body?.fallbacks === 'default');
-    const reqs = (await call('GET', '/ai/requests', dean.token)).json.data.items as Json[];
+    const reqs = (await call('GET', '/ai/requests', it.token)).json.data.items as Json[];
     check('AI request records fallback setting and the model that actually answered', reqs[0].fallbackEnabled === true && reqs[0].servedModel === 'test-fixture-model' && reqs[0].requestedModel === 'claude-opus-5-5');
   }
   backendLog = await startBackend({ AI_BLOCKED_DATABASES: DB_NAME });

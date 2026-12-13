@@ -1,4 +1,4 @@
-import { BookOpenText, ChevronRight, LogIn, Route as RouteIcon, Users } from 'lucide-react';
+import { BookOpenText, ChevronRight, LogIn, Route as RouteIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { cn } from '../../lib/cn';
@@ -8,7 +8,6 @@ const ACTIONS = [
   { to: '/giris', icon: LogIn, title: 'Sisteme Giriş Yap', text: 'Kurumsal e-posta adresinizle', primary: true },
   { to: '/hizli-tur', icon: RouteIcon, title: 'Hızlı Tur', text: 'İşleyiş, dokuz kısa adımda' },
   { to: '/kilavuz', icon: BookOpenText, title: 'Kullanım Kılavuzu', text: 'Rolünüze göre, PDF ve Word' },
-  { to: '/roller', icon: Users, title: 'Kullanıcı Rolleri', text: 'Kim, hangi işi yapar' },
 ];
 
 const PROCESS: [string, string][] = [
@@ -35,13 +34,13 @@ export function WelcomePage() {
         <p className="mt-3 max-w-2xl text-base leading-7 text-ink-700">
           Akademik personelin sınav kâğıtlarını değerlendirdiği, sonuçları soru ve öğrenme çıktısı düzeyinde incelediği ve değerlendirme raporunu Bölüm Başkanlığına ilettiği sistemdir.
         </p>
-        <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="mt-8 grid gap-3 md:grid-cols-3">
           {ACTIONS.map(({ to, icon: Icon, title, text, primary }) => (
             <li key={to}>
               <Link
                 to={to}
                 className={cn(
-                  'flex h-full items-center gap-4 rounded-xl border p-4 transition-colors lg:flex-col lg:items-start lg:p-5',
+                  'flex h-full items-center gap-4 rounded-xl border p-4 transition-colors md:flex-col md:items-start md:p-5',
                   primary ? 'border-gold-500 bg-gold-500 text-ink hover:bg-gold-400' : 'border-line bg-white text-ink hover:border-gold-500',
                 )}
               >
@@ -50,7 +49,7 @@ export function WelcomePage() {
                   <span className="block font-semibold">{title}</span>
                   <span className={cn('block text-sm', primary ? 'text-ink' : 'text-muted')}>{text}</span>
                 </span>
-                <ChevronRight className="ml-auto size-5 shrink-0 opacity-60 lg:hidden" aria-hidden />
+                <ChevronRight className="ml-auto size-5 shrink-0 opacity-60 md:hidden" aria-hidden />
               </Link>
             </li>
           ))}
@@ -83,7 +82,7 @@ export function WelcomePage() {
               </div>
             ))}
           </dl>
-          <Link to="/roller" className="mt-3 inline-block text-sm font-medium text-gold-700 underline-offset-4 hover:underline">Rollerin ayrıntıları</Link>
+          <Link to="/kilavuz" className="mt-3 inline-block text-sm font-medium text-gold-700 underline-offset-4 hover:underline">Rollere göre kullanım kılavuzları</Link>
         </section>
         <section aria-labelledby="baslangic">
           <h2 id="baslangic" className="text-xl font-semibold text-ink">Nasıl başlanır?</h2>

@@ -1,7 +1,7 @@
 import { lazy } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './components/layout/AppLayout';
-import { OpenLayout, ProtectedRoute, PublicOnlyRoute, RoleRoute, StartPage, TeachingRoute } from './components/routing/Guards';
+import { OpenLayout, ProtectedRoute, PublicOnlyRoute, RoleRoute, SettingsRoute, StartPage, TeachingRoute } from './components/routing/Guards';
 import { MANAGEMENT_ROLES } from './lib/roles';
 import { AdminOverviewPage } from './pages/admin/AdminOverviewPage';
 import { AuditLogPage } from './pages/admin/AuditLogPage';
@@ -26,10 +26,9 @@ import { NotFoundPage } from './pages/ErrorPages';
 import { ExamWizardPage } from './pages/exams/ExamWizardPage';
 import { HelpPage } from './pages/HelpPage';
 import { OverviewTourPage } from './pages/public/OverviewTourPage';
-import { RolesPage } from './pages/public/RolesPage';
 
 // Larger screens are loaded on demand (Suspense boundary in AppLayout).
-const AiSettingsPage = lazy(() => import('./pages/admin/AiSettingsPage').then((m) => ({ default: m.AiSettingsPage })));
+const SystemSettingsPage = lazy(() => import('./pages/admin/SystemSettingsPage').then((m) => ({ default: m.SystemSettingsPage })));
 const OpticalTemplatesPage = lazy(() => import('./pages/admin/OpticalTemplatesPage').then((m) => ({ default: m.OpticalTemplatesPage })));
 const AnswerKeyReviewPage = lazy(() => import('./pages/phase4/AnswerKeyReviewPage').then((m) => ({ default: m.AnswerKeyReviewPage })));
 const OmrPage = lazy(() => import('./pages/phase4/OmrPage').then((m) => ({ default: m.OmrPage })));
@@ -40,7 +39,6 @@ const ReportsPage = lazy(() => import('./pages/reports/ReportsPage').then((m) =>
 const FacultyReportPage = lazy(() => import('./pages/reports/ReportsPage').then((m) => ({ default: m.FacultyReportPage })));
 const ArchivePage = lazy(() => import('./pages/phase4/ArchivePages').then((m) => ({ default: m.ArchivePage })));
 const OfferingArchivePage = lazy(() => import('./pages/phase4/ArchivePages').then((m) => ({ default: m.OfferingArchivePage })));
-const ProgramOutcomesPage = lazy(() => import('./pages/department/ProgramOutcomesPage').then((m) => ({ default: m.ProgramOutcomesPage })));
 const ExamAnalysisPage = lazy(() => import('./pages/exams/ExamAnalysisPage').then((m) => ({ default: m.ExamAnalysisPage })));
 const TermComparisonPage = lazy(() => import('./pages/phase4/TermComparisonPage').then((m) => ({ default: m.TermComparisonPage })));
 
@@ -52,8 +50,10 @@ export default function App() {
       <Route element={<OpenLayout />}>
         <Route path="/hizli-tur" element={<OverviewTourPage />} />
         <Route path="/kilavuz" element={<HelpPage />} />
-        <Route path="/roller" element={<RolesPage />} />
       </Route>
+
+      {/* The former roles page: the role guides are in the user guide */}
+      <Route path="/roller" element={<Navigate to="/kilavuz" replace />} />
 
       <Route element={<PublicOnlyRoute />}>
         <Route path="/giris" element={<LoginPage />} />
@@ -95,7 +95,8 @@ export default function App() {
               <Route path="bologna" element={<BolognaPage />} />
               <Route path="bologna/:importId" element={<ImportReviewPage />} />
               <Route path="takip" element={<CompletionPage />} />
-              <Route path="program-ciktilari" element={<ProgramOutcomesPage />} />
+              {/* Former program-outcome screen: the data stays and is used in the MÜDEK report */}
+              <Route path="program-ciktilari" element={<Navigate to="/bolum" replace />} />
             </Route>
           </Route>
 
@@ -106,7 +107,8 @@ export default function App() {
               <Route path="islem-kayitlari" element={<AuditLogPage />} />
               <Route element={<RoleRoute roles={['DEKANLIK', 'BILGI_ISLEM']} />}>
                 <Route index element={<AdminOverviewPage />} />
-                <Route path="ayarlar" element={<AiSettingsPage />} />
+                {/* System settings belong to Bilgi İşlem; the Dekanlık finds the analysis thresholds in its rules */}
+                <Route path="ayarlar" element={<SettingsRoute element={<SystemSettingsPage />} />} />
                 <Route path="hata-kayitlari" element={<ErrorLogsPage />} />
               </Route>
               <Route element={<RoleRoute roles={['DEKANLIK']} />}>

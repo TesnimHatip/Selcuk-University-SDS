@@ -14,6 +14,7 @@ import { PlanEditor, PlanSummary, draftOf, planBody, planProblems, type PlanDraf
 import { formatDateTime } from '../../lib/format';
 import { fullName, termName } from '../../lib/roles';
 import { adminService, useAdminMutation, usePolicies, useTerms, type InstitutionPolicyInput } from '../../services/adminService';
+import { AnalysisThresholdsCard } from './AnalysisThresholdsCard';
 import type { CancelPolicy, LetterGrade } from '../../types';
 
 export function PoliciesPage() {
@@ -147,6 +148,7 @@ export function PoliciesPage() {
           </Table>
         </Card>
       )}
+      <AnalysisThresholdsCard className="mt-6" />
     </>
   );
 }

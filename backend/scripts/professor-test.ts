@@ -373,6 +373,19 @@ async function main() {
     check('when the assignment ends the teaching access ends at once, the dean role stays', after.every((x) => x.status === 403) && (await teachingOf(derya.token)) === false && (await admin()).every((x) => x.status === 200), after.map((x) => x.status));
   }
 
+  console.log('# simplified menus: retired screens keep their rules and data');
+  {
+    r = await call('PUT', '/admin/settings', dean.token, { aiPolicy: { allowExternalProcessing: false, allowStudentAnswerProcessing: false } });
+    check('AI data permissions: Dekanlık -> 403 AI_POLICY_TECHNICAL_ONLY', r.status === 403 && r.json.code === 'AI_POLICY_TECHNICAL_ONLY', r.json);
+    r = await call('PUT', '/admin/settings', it.token, { aiPolicy: { allowExternalProcessing: false, allowStudentAnswerProcessing: false } });
+    check('AI data permissions: Bilgi İşlem saves them', r.status === 200 && r.json.data.settings.aiPolicy.allowExternalProcessing === false, r.json);
+    check('AI request log: Dekanlık -> 403, Bilgi İşlem -> 200', (await call('GET', '/ai/requests', dean.token)).status === 403 && (await call('GET', '/ai/requests', it.token)).status === 200);
+    check('analysis thresholds stay readable for the Dekanlık', (await call('GET', '/admin/settings', dean.token)).json.data.settings.analysis.outcomeThreshold >= 0);
+    r = await call('GET', `/program-outcomes/departments/${BM._id}/sets`, head.token);
+    check('program outcomes: no screen any more, data and API kept for the department head', r.status === 200 && Array.isArray(r.json.data.sets), r.json);
+    check('program outcomes: other roles still refused', (await call('GET', `/program-outcomes/departments/${BM._id}/sets`, ayse.token)).status === 403);
+  }
+
   console.log('# legacy course records are placed by the department');
   r = await call('GET', '/admin/legacy-courses', dean.token);
   check('Dekanlık no longer maps legacy courses -> 403', r.status === 403);

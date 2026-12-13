@@ -1,11 +1,10 @@
-/** Texts of the public information pages: roles and short guides. General information only. */
+/** Texts of the public information pages: who uses the system and the short role guides. General information only. */
 
 export interface RoleInfo {
   id: string;
   title: string;
   /** One sentence: what this role is for. */
   about: string;
-  does: string[];
   limits: string;
 }
 
@@ -14,35 +13,30 @@ export const ROLES: RoleInfo[] = [
     id: 'dekanlik',
     title: 'Dekanlık',
     about: 'Fakültenin dönemlerini, bölümlerini ve ortak kurallarını yönetir.',
-    does: ['Akademik dönemi açar ve kapatır', 'Bölüm başkanlarını atar', 'Değerlendirme kurallarını ve optik form şablonlarını belirler', 'Fakülte raporunu ve işlem kayıtlarını izler'],
-    limits: 'Derslere, sınavlara ve öğrenci notlarına erişmez. Ders veren bir dekan, yalnızca kendisine atanan dersler için Öğretim Elemanı alanına geçebilir.',
+    limits: 'Derslere, sınavlara ve öğrenci notlarına erişmez. Üstteki “Dekanlık Yönetimi | Öğretim Elemanı” düğmesiyle yalnızca kendisine atanan derslere geçer.',
   },
   {
     id: 'bolum-baskanligi',
     title: 'Bölüm Başkanlığı',
     about: 'Bölümün derslerini ve görevlendirmelerini yürütür.',
-    does: ['Bologna derslerini alır ve onaylar', 'Dönemin derslerini açar, öğretim elemanlarını görevlendirir', 'Gönderilen sınav raporlarını inceler, gerekirse revizyon ister'],
     limits: 'Sınav sonuçlarını ancak öğretim elemanı raporu gönderdiğinde görür.',
   },
   {
     id: 'ogretim-elemani',
     title: 'Öğretim Elemanı',
     about: 'Atandığı derslerin sınavlarını değerlendirir ve raporlar.',
-    does: ['Sınav oluşturur, dosyaları yükler', 'Cevap anahtarını onaylar, notları kontrol eder', 'Soru ve öğrenme çıktısı analizini inceler', 'Raporu Bölüm Başkanlığına gönderir'],
     limits: 'Yalnızca kendisine atanan dersleri görür.',
   },
   {
     id: 'yardimci-ogretim-elemani',
     title: 'Yardımcı Öğretim Elemanı',
     about: 'Atandığı derste sınav işlemlerine yardım eder.',
-    does: ['Dosya yükleme, eşleştirme ve not girişi yapar', 'Analizleri ve rapor taslağını hazırlar'],
     limits: 'Raporu göndermez, dönem notlarını kesinleştirmez. Görevi bitince erişimi kapanır.',
   },
   {
     id: 'bilgi-islem',
     title: 'Bilgi İşlem',
-    about: 'Sistemin teknik yöneticisidir.',
-    does: ['Fakülte ve Dekanlık hesaplarını açar', 'Sistemin çalışmasını izler'],
+    about: 'Sistemin teknik yöneticisidir; hesapları ve sistem ayarlarını yönetir.',
     limits: 'Akademik kayıtlara erişmez.',
   },
 ];
@@ -60,11 +54,11 @@ export const GUIDES: Record<string, Guide> = {
     steps: [
       ['Dönemi açın', 'Akademik Dönemler ekranında dönemi ekleyin ve “Dönemi Aç” deyin.'],
       ['Bölüm başkanını atayın', 'Bölümler ve Başkanlar ekranında bölümü ekleyin, ardından “Başkan Ata” ile kişiyi seçin.'],
-      ['Kuralları belirleyin', 'Değerlendirme Kuralları ekranında dönem içi ve dönem sonu ağırlıklarını, geçme notunu ve harf aralıklarını girin.'],
+      ['Kuralları belirleyin', 'Değerlendirme Kuralları ekranında dönem içi ve dönem sonu ağırlıklarını, geçme notunu, harf aralıklarını ve analiz eşiklerini girin.'],
       ['Optik şablonu hazırlayın', 'Optik Form Şablonları ekranında sütunları girin; formun çizimi yanda anında değişir. Örnek dosyayla deneyip kaydedin.'],
       ['Dönemi kapatın ve arşivleyin', 'Dönem bitince “Dönemi Kapat”, notlar kesinleştikten sonra “Arşivle” deyin. Arşivleme geri alınamaz.'],
       ['İzleyin', 'Fakülte Raporu gönderilen raporların toplamını, İşlem Kayıtları ise kimin ne zaman ne yaptığını gösterir.'],
-      ['Ders veriyorsanız', 'Bölüm başkanı size ders atadığında üst çubukta “Öğretim Elemanı” düğmesi belirir. İki alan birbirinden ayrı çalışır.'],
+      ['Ders veriyorsanız', 'Üst çubuktaki “Dekanlık Yönetimi | Öğretim Elemanı” düğmesiyle kendi derslerinize geçin. Yalnızca bölüm başkanının size atadığı dersler görünür.'],
     ],
   },
   'bolum-baskanligi': {
@@ -110,6 +104,7 @@ export const GUIDES: Record<string, Guide> = {
       ['Fakülteyi açın', 'Fakülteler ekranında fakülteyi ekleyin.'],
       ['Dekanlık hesabı oluşturun', 'Yönetici Hesapları ekranında fakülteyi seçerek hesabı ekleyin.'],
       ['Sorunları izleyin', 'Hata Kayıtları ekranında sistem hatalarını ve reddedilen erişimleri inceleyin. Akademik kayıtlara erişim yoktur.'],
+      ['Yapay zekâ izinlerini yönetin', 'Sistem Ayarları ekranında yapay zekâ hizmetinin durumunu görün, kurumun kararına göre veri izinlerini açın veya kapatın, istek kayıtlarını izleyin.'],
     ],
   },
 };

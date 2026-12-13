@@ -46,12 +46,10 @@ export function listProviders(): BolognaProviderInfo[] {
       available: apiConfigured,
       reason: apiConfigured ? undefined : 'Üniversitenin resmî Bologna servisi yapılandırılmamış. Verileri dosyadan içe aktarabilirsiniz.',
     },
-    {
-      id: 'SYNTHETIC',
-      label: 'Sentetik geliştirme verisi (gerçek Bologna verisi DEĞİLDİR)',
-      available: !env.isProduction,
-      reason: env.isProduction ? 'Sentetik veri üretim ortamında kapalıdır.' : undefined,
-    },
+    // Development data is not offered at all in production; the fetch endpoint refuses it there as well.
+    ...(env.isProduction
+      ? []
+      : [{ id: 'SYNTHETIC' as const, label: 'Sentetik geliştirme verisi (gerçek Bologna verisi DEĞİLDİR)', available: true }]),
   ];
 }
 

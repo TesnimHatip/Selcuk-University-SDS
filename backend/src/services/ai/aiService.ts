@@ -18,7 +18,7 @@ import { geminiStructured, safeGeminiError, verifyGeminiModel, type ProviderResu
  *
  * Rules enforced here:
  *  - the API key stays in the backend (env), never in responses, logs or errors;
- *  - nothing is sent unless AI is configured AND Dekanlık allowed external processing;
+ *  - nothing is sent unless AI is configured AND Bilgi İşlem allowed external processing;
  *  - output is constrained to a schema and validated (zod) before use;
  *  - every call is recorded (task, provider, model actually served, time, status);
  *  - AI output is only a suggestion: callers store it for human review and never write grades.
@@ -73,7 +73,7 @@ export async function getAiStatus(): Promise<AiStatus> {
     return { ...base, available: false, reason: 'Yapay zekâ API anahtarı tanımlanmamış (AI_API_KEY). Yönetici sunucu ayarlarını tamamlamalıdır.' };
   }
   if (!base.externalProcessingAllowed) {
-    return { ...base, available: false, reason: 'Dekanlık, verilerin harici yapay zekâ hizmetine gönderilmesine henüz izin vermedi.' };
+    return { ...base, available: false, reason: 'Verilerin harici yapay zekâ hizmetine gönderilmesine henüz izin verilmedi (Bilgi İşlem, Sistem Ayarları).' };
   }
   return { ...base, available: true };
 }
@@ -138,7 +138,7 @@ export async function runStructured<S extends z.ZodType>(opts: AiCallOptions<S>)
   if (!status.available) throw new AppError(status.reason ?? 'Yapay zekâ kullanılamıyor.', 503, undefined, 'AI_UNAVAILABLE');
   if (opts.requireStudentAnswerPermission && !status.studentAnswerProcessingAllowed) {
     throw new AppError(
-      'Öğrenci cevaplarının harici yapay zekâ hizmetine gönderilmesine Dekanlık izin vermedi. Puanlar elle girilmelidir.',
+      'Öğrenci cevaplarının harici yapay zekâ hizmetine gönderilmesine izin verilmedi. Puanlar elle girilmelidir.',
       403,
       undefined,
       'AI_STUDENT_DATA_NOT_ALLOWED',
