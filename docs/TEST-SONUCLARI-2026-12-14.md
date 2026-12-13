@@ -75,3 +75,30 @@ Bütün testler yalnızca adı `_test` ile biten tek kullanımlık veritabanlar�
 | ZIP’ten temiz kurulum: boş klasör, `npm ci`, derleme, `teslim-kurulumu/kurulum-teslim.json` | `sds_zip3_teslim_test` | Kurulum tamam; `sds_teslim` ile 11 alanda 0 fark; ilk giriş dosyası 5 farklı 14 karakterlik şifre, erişim yalnızca bu kullanıcıda |
 | README’deki üretim komutuyla sunucu ve tarayıcı denetimi | aynı | 52/52 |
 
+## Teslim veritabanında geçici şifre yenileme (14 Aralık, kullanıcı onayıyla)
+
+| Denetim | Sonuç |
+| --- | --- |
+| Önceden alınmış yedek ile `sds_teslim` | Yenilemeden önce 0 fark |
+| Yenilemeden sonra yedekle fark | Yalnızca 5 hesabın şifre özeti, oturum sürümü ve güncellenme zamanı; 5 “şifre yenileme” işlem kaydı. Ad, e-posta, rol, bölüm, ders ve görevlendirmeler aynı |
+| Bilgi dosyası ve özet denetimi (oturum açmadan, bcrypt karşılaştırmasıyla) | 13/13: yeni şifreler 5/5 eşleşiyor, eski şifreler 0/5; dosyalara yalnızca bu kullanıcı erişiyor; önceki dosya “GEÇERSİZ”; çıktıda ve işlem kayıtlarında şifre yok |
+| `localhost:5070` | 6/6 |
+
+## Kaynak kod paketi (`SDS-SOURCE-CODE-FINAL-2026-12-14.zip`, commit `f236081`)
+
+Ayrı bir klasöre açıldı; gerçek `.env` dosyası olmadan, JWT anahtarı yalnızca ortam değişkeniyle verildi. Kullanılan test veritabanlarının hiçbiri önceden yoktu.
+
+| Denetim | Sonuç |
+| --- | --- |
+| `npm ci`, tür denetimi, derleme (arka uç ve ön yüz) | Hepsi başarılı |
+| Temiz kurulum (paket dışındaki kurulum dosyasıyla) ve `sds_teslim` ile karşılaştırma | 10 alan aynı; tek fark beklenen: `sds_teslim`’deki 5 şifre yenileme kaydı |
+| Yardım menüsü kılavuzları ve görseller (sunucudan) | 18/18 |
+| Tarayıcı: giriş, zorunlu şifre değişimi, roller, ders görevlendirmeleri | 52/52 |
+| smoke / exams / phase3 | 59 / 94 / 127 (1 atlandı) |
+| phase4 / phase4 Gemini biçimi | 192 / 192 |
+| e2e / completion / final-qa | 75 / 71 / 70 |
+| gemini-provider / seed-guard / professor | 50 / 23 / 219 |
+| omr-robustness | Kendinden emin yanlış değer 0 |
+| Gerçek Gemini (uydurma metin, 4 çıktı şeması) | Hepsi kabul edildi ve doğrulandı; çıktıda anahtar yok |
+| Gizli bilgi taraması | Gerçek `.env` değeri, ilk giriş şifresi, gerçek kişi bilgisi yok; iki test dosyasında yalnızca sahte sunucu için uydurulmuş anahtar biçimli değer |
+
