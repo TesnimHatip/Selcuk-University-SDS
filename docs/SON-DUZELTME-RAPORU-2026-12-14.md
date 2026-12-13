@@ -52,13 +52,41 @@ Selçuk Üniversitesi Sınav Değerlendirme Sistemi (SDS). Bu rapor, son incelem
 | Yardımcı Öğretim Elemanı | Atama yok; dersin sorumlusu atar |
 | Bilgi İşlem Yöneticisi (sistem hesabı) | Akademik yetki yok |
 
-Kişilerin ad ve e-postaları kaynak koda ve ZIP’e konmadı; teslim klasöründeki şifresiz `ILK-HESAPLAR.md` belgesindedir. Geçici şifreler ayrı ve erişimi kısıtlı bir dosyadadır.
+Kişilerin ad ve e-postaları Git deposuna konmadı. Teslim ZIP’inde şifresiz `teslim-kurulumu/kurulum-teslim.json` dosyasındadır; bu dosya aynı kurulumu boş bir veritabanında yeniden üretir (bkz. 6. bölüm). Geçici şifreler ayrı ve erişimi kısıtlı bir dosyadadır.
 
 - Ders kodları, adları, yarıyılları ve öğrenme çıktıları resmî Bologna aktarımından gelir (6, 10 ve 10 öğrenme çıktısı); hiçbir ders bilgisi elle eklenmedi.
 - Bütün hesaplar ilk girişte şifre değiştirmek zorundadır. Geçici şifreler yalnızca depo ve ZIP dışındaki, erişimi kısıtlı yerel dosyadadır. Hiçbir kişiye e-posta gönderilmedi.
 - Personel numaraları bilinmediği için geçici `BELIRSIZ-01…05` değerleri verildi; “Kullanıcılar” ekranından düzeltilmelidir.
 - Bilgi İşlem hesabı için kişi bilgisi verilmediğinden bir sistem hesabı açıldı; kurum gerçek yöneticinin hesabını açıp bu hesabı pasife alabilir.
 - Yapay zekâ: harici hizmet izni açık, öğrenci cevaplarının gönderimi kapalı. Bilgi İşlem değiştirebilir.
+
+## 6. Teslim veritabanının doğrulanması (13–14 Aralık gecesi)
+
+Teslim veritabanı (`sds_teslim`) MongoDB’den salt okunur incelendi; giriş ve şifre değişimi, onun birebir kopyası (`sds_teslim_dogrulama2_test`) ve ZIP’ten sıfırdan kurulan `sds_zip_teslim_test` üzerinde tarayıcıyla denendi. Gerçek teslim veritabanında oturum açılmadı, hiçbir kayıt değiştirilmedi.
+
+| | |
+| --- | --- |
+| **Tespit 1** | Teslim sunucusu için önerilen `http://localhost:5060` adresi Chrome ve Edge’de hiç açılmıyordu (`ERR_UNSAFE_PORT`). 5060 ve 5061 tarayıcıların güvenlik nedeniyle engellediği SIP portlarıdır. Bu yüzden teslim kurulumu tarayıcıda görülemiyor, açık kalan 5050 adresindeki inceleme ortamının deneme verisi görülüyordu. |
+| **Düzeltme** | Teslim sunucusu 5070 portuna taşındı; `docs/kurulum/README.md` ve `README.md` bu portu kullanır ve 5060/5061 için uyarı içerir. |
+| **Son durum** | `http://localhost:5070` → `sds_teslim` (sunucu günlüğü: “veritabanı: sds_teslim”); 5050 → `sds_inceleme_test` (inceleme ortamı, uydurma kullanıcılar). |
+
+| | |
+| --- | --- |
+| **Tespit 2** | ZIP kurulum betiğini, şablonu ve Bologna kopyasını içeriyordu; ancak dört kişinin hesaplarını ve ders görevlendirmelerini tanımlayan doldurulmuş kurulum dosyası ZIP’in dışındaydı. ZIP tek başına aynı kurulumu üretemiyordu. |
+| **Düzeltme** | ZIP’e şifresiz `teslim-kurulumu/kurulum-teslim.json` eklendi. Gerçek kişi bilgisi içerdiği için bu klasör Git deposunda tutulmaz (`.gitignore`). |
+| **Son durum** | ZIP boş bir klasöre açıldı, `npm ci` ve derleme yapıldı, kurulum boş bir test veritabanında çalıştırıldı. Fakülte, bölüm, dönem, 5 hesap, 118 derslik katalog, 3 ders, görevlendirmeler, yapay zekâ izni, kayıt sayıları ve işlem kayıtları `sds_teslim` ile karşılaştırıldı: **0 fark**. Geçici şifreler her kurulumda yeniden üretilir. |
+
+Doğrulanan durum (`sds_teslim`):
+
+| Soru | Sonuç |
+| --- | --- |
+| Hesaplar | Tam olarak dört akademik hesap ve bir Bilgi İşlem sistem hesabı; ad, e-posta ve roller istenen gibi; hepsi aktif ve ilk girişte şifre değiştirmek zorunda |
+| Deneme verisi | Öğrenci, sınav, not, rapor, yapay zekâ isteği ve deneme kullanıcısı yok (ilgili bütün koleksiyonlar 0) |
+| Dekanlık | “Öğretim Elemanı” modunda yalnızca 3301571 MAKİNE ÖĞRENMESİ; ders sayfası açılır; diğer iki ders 403 |
+| Bölüm Başkanlığı | “Öğretim Elemanı” modunda yalnızca 3301353 MANTIK DEVRELERİ-1; “Ders Açma ve Görevlendirme” üç dersi ve sorumlularını gösterir |
+| Öğretim Elemanı | Yalnızca 3301355 ELEKTRONİK DEVRE ELEMANLARI VE ÖLÇME; ders sayfası açılır; diğer dersler ve kullanıcı yönetimi 403 |
+| Yardımcı Öğretim Elemanı | Hiç ders ataması yok; “Bu dönemde dersiniz yok”; üç dersin hiçbirine erişemez (403) |
+| İlk giriş | Beş hesap da geçici şifreyle girer, “Yeni Şifrenizi Belirleyin” sayfasına zorunlu yönlendirilir, şifre değişmeden başka sayfa açılmaz; yeni şifreyle yeniden girer; eski geçici şifre artık geçmez |
 
 ## Tamamlanamayan veya kullanıcıya kalan işler
 

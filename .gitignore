@@ -16,3 +16,6 @@ tmp/
 ILK-GIRIS-BILGILERI*.txt
 tests/tarayici/out/
 tests/tarayici/ids.json
+
+# Teslim ZIP’ine eklenen gerçek kişi bilgili kurulum dosyası (depoda tutulmaz)
+teslim-kurulumu/

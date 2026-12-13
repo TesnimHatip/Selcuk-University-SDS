@@ -97,7 +97,7 @@ Kurulum dosyası isteğe bağlı olarak şunları da içerebilir (ayrıntı: [do
 - `dersler`: açık dönemde açılacak dersler (Bologna koduyla) ve sorumlu öğretim elemanları,
 - `yapayZeka`: başlangıçtaki yapay zekâ veri izni (verilmezse kapalı).
 
-Her hesap ilk girişte değiştirilmesi zorunlu, rastgele bir geçici şifre alır. Şifreler yalnızca proje klasöründeki `ILK-GIRIS-BILGILERI-<veritabanı>.txt` dosyasına bir kez yazılır; git bu dosyayı yok sayar, ZIP’e de konmaz. Dosyayı güvenli bir yere taşıyın. Adım adım temiz kurulum: [docs/kurulum/README.md](docs/kurulum/README.md). Öğrenci, sınav ve not oluşturulmaz; kurulumun yaptığı işlemler işlem kayıtlarında “Sistem (ilk kurulum)” adıyla görünür. Bologna kopyasında olmayan bir ders koduyla kurulum durur; ders bilgisi uydurulmaz.
+Her hesap ilk girişte değiştirilmesi zorunlu, rastgele bir geçici şifre alır. Şifreler yalnızca proje klasöründeki `ILK-GIRIS-BILGILERI-<veritabanı>.txt` dosyasına bir kez yazılır; git bu dosyayı yok sayar, ZIP’e de konmaz. Dosyayı güvenli bir yere taşıyın. Adım adım temiz kurulum: [docs/kurulum/README.md](docs/kurulum/README.md). Teslim ZIP’indeki `teslim-kurulumu/kurulum-teslim.json`, istenen 2026-2027 Güz kurulumunu (dört akademik hesap, Bilgi İşlem sistem hesabı ve üç ders görevlendirmesi) şifresiz olarak tanımlar; gerçek kişi bilgisi içerdiği için bu klasör Git deposunda tutulmaz. Üretim sunucusu için 5060 ve 5061 dışında bir port seçin: Chrome ve Edge bu iki portu engeller. Öğrenci, sınav ve not oluşturulmaz; kurulumun yaptığı işlemler işlem kayıtlarında “Sistem (ilk kurulum)” adıyla görünür. Bologna kopyasında olmayan bir ders koduyla kurulum durur; ders bilgisi uydurulmaz.
 
 ### Canlı yayın
 

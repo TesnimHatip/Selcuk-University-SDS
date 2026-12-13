@@ -50,3 +50,14 @@ Bütün testler yalnızca adı `_test` ile biten tek kullanımlık veritabanlar�
 ## Temiz teslim kurulumu
 
 Önce `sds_kurulum3_test` üzerinde denendi, sonra `sds_teslim` kuruldu: 5 hesap (hepsi ilk girişte şifre değiştirmek zorunda), 118 resmî Bologna dersi, 3 açılmış ders ve doğru sorumlular, 1 açık dönem; öğrenci, sınav, not ve rapor kaydı 0.
+
+## Teslim veritabanı doğrulaması (13–14 Aralık gecesi)
+
+| Denetim | Ortam | Sonuç |
+| --- | --- | --- |
+| `sds_teslim` içeriği (MongoDB, salt okunur) | 37 koleksiyon | 5 hesap, 3 ders, 3 görevlendirme, 118 katalog dersi; öğrenci, sınav, not, rapor, yapay zekâ isteği 0 |
+| Çalışan sunucuların veritabanları | Sunucu günlükleri | 5050 → `sds_inceleme_test`, 5070 → `sds_teslim` |
+| 5060 portu | Edge | `ERR_UNSAFE_PORT`: tarayıcı açmaz; teslim sunucusu 5070’e taşındı |
+| Dört hesap ve Bilgi İşlem: ilk giriş, zorunlu şifre değişimi, yeniden giriş, ders erişimi | `sds_teslim`’in birebir kopyası | 51/52; kalan denetim betik hatasıydı (rol etiketi “Dekanlık Yönetimi” hesap adı sanıldı), ekran görüntüsü doğru listeyi gösterir |
+| ZIP’ten sıfırdan kurulum | Boş klasör, `npm ci`, derleme, `teslim-kurulumu/kurulum-teslim.json` | Kurulum tamam; `sds_teslim` ile karşılaştırma 11 alanda 0 fark |
+| Aynı tarayıcı denetimi | ZIP’ten kurulan sunucu (üretim kipi) | 52/52 |

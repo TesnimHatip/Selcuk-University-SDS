@@ -5,36 +5,41 @@ Bu klasör, gerçek kullanım için temiz bir başlangıç kurulumunu yeniden ü
 | Dosya | İçerik |
 | --- | --- |
 | `bologna-bilgisayar-muhendisligi-2026-12-09.json` | Bilgisayar Mühendisliği programının resmî Bologna kataloğu (118 ders, öğrenme çıktılarıyla). SDS’nin 9 Aralık 2026’da resmî siteden HTTPS ile yaptığı aktarımın değiştirilmemiş kopyasıdır. |
-| `kurulum-teslim-sablonu.json` | Kurulum dosyası şablonu. `<...>` alanlarını gerçek bilgilerle doldurup **depo dışına** kaydedin. Gerçek kişilerin bilgileri depoya eklenmez. |
+| `kurulum-teslim-sablonu.json` | Kurulum dosyası şablonu. Başka bir fakülte veya kadro için `<...>` alanlarını gerçek bilgilerle doldurun. |
+| `../../teslim-kurulumu/kurulum-teslim.json` | **Yalnızca teslim ZIP’inde.** 2026-2027 Güz için istenen dört akademik hesap, Bilgi İşlem sistem hesabı ve üç ders görevlendirmesi. Şifre içermez. Gerçek kişi bilgisi içerdiği için Git deposunda tutulmaz. |
 
 ## Adımlar (Windows PowerShell)
 
-1. Kaynak kodu derleyin (ilk kez veya güncellemeden sonra):
+1. Kaynak kodu derleyin (ilk kez veya güncellemeden sonra). `backend/.env` dosyasını `backend/.env.example` dosyasından oluşturup en az `JWT_SECRET` değerini girin:
 
    ```powershell
    cd C:\yol\SDS-TS\backend; npm ci; npm run build; cd ..\frontend; npm ci; npm run build
    ```
 
-2. Şablonu kopyalayıp doldurun; Bologna kopyasını aynı klasöre koyun (ör. `C:\SDS-Kurulum\kurulum.json` ve `C:\SDS-Kurulum\bologna-bilgisayar-muhendisligi-2026-12-09.json`).
+2. Kurulum dosyasını seçin. Teslim ZIP’inde hazır dosya `teslim-kurulumu\kurulum-teslim.json` adındadır; Bologna kopyasını `docs\kurulum` klasöründen kendisi bulur. Başka bir kurulum için şablonu kopyalayıp doldurun.
 
 3. Boş bir veritabanına kurun. Komut yalnızca boş veritabanında çalışır; `sds`, `sds_dev`, `sds_demo`, `sds_ai_demo` adlarını reddeder:
 
    ```powershell
-   cd C:\yol\SDS-TS\backend; $env:MONGODB_URI = 'mongodb://127.0.0.1:27017/sds_teslim'; npm run setup:production -- C:\SDS-Kurulum\kurulum.json
+   cd C:\yol\SDS-TS\backend; $env:MONGODB_URI = 'mongodb://127.0.0.1:27017/sds_teslim'; npm run setup:production -- ..\teslim-kurulumu\kurulum-teslim.json
    ```
 
-   Geçici şifreler `C:\yol\SDS-TS\ILK-GIRIS-BILGILERI-sds_teslim.txt` dosyasına bir kez yazılır (git bu dosyayı yok sayar). Dosyayı güvenli bir yere taşıyın, her kişiye yalnızca kendi bilgisini ayrı bir kanaldan iletin, sonra silin.
+   Geçici şifreler `C:\yol\SDS-TS\ILK-GIRIS-BILGILERI-sds_teslim.txt` dosyasına bir kez yazılır (git bu dosyayı yok sayar). Kurulum her çalıştırıldığında yeni şifreler üretir; hesaplar, dersler ve görevlendirmeler aynıdır. Dosyayı güvenli bir yere taşıyın, her kişiye yalnızca kendi bilgisini ayrı bir kanaldan iletin, sonra silin.
 
 4. Sunucuyu başlatın (ön yüz ve API tek adreste):
 
    ```powershell
-   cd C:\yol\SDS-TS; $env:NODE_ENV = 'production'; $env:MONGODB_URI = 'mongodb://127.0.0.1:27017/sds_teslim'; $env:PORT = '5060'; $env:CLIENT_URL = 'http://localhost:5060'; $env:WEB_DIR = 'C:\yol\SDS-TS\frontend\dist'; $env:FILE_STORAGE = 'gridfs'; node backend/dist/server.js
+   cd C:\yol\SDS-TS; $env:NODE_ENV = 'production'; $env:MONGODB_URI = 'mongodb://127.0.0.1:27017/sds_teslim'; $env:PORT = '5070'; $env:CLIENT_URL = 'http://localhost:5070'; $env:WEB_DIR = 'C:\yol\SDS-TS\frontend\dist'; $env:FILE_STORAGE = 'gridfs'; node backend/dist/server.js
    ```
 
-   Tarayıcıda `http://localhost:5060` adresini açın. `JWT_SECRET` ve yapay zekâ anahtarı `backend/.env` dosyasından okunur (örnek: `backend/.env.example`).
+   Tarayıcıda `http://localhost:5070` adresini açın. `JWT_SECRET` ve yapay zekâ anahtarı `backend/.env` dosyasından okunur.
+
+   **5060 ve 5061 portlarını kullanmayın.** Chrome ve Edge bu portları (SIP) güvenlik nedeniyle engeller; sayfa `ERR_UNSAFE_PORT` hatasıyla hiç açılmaz.
 
 ## Kurulumdan sonra
 
+- Her hesap ilk girişte “Yeni Şifrenizi Belirleyin” sayfasına yönlendirilir; şifre değişmeden başka sayfa açılmaz.
+- Dekanlık ve Bölüm Başkanlığı, üst çubuktaki “Öğretim Elemanı” düğmesiyle kendilerine atanan dersi görür.
 - Personel numaralarını “Kullanıcılar” ekranından gerçek değerlerle düzeltin.
 - Yapay zekâ veri iznini Bilgi İşlem Yöneticisi “Sistem Ayarları” ekranından değiştirebilir.
 - Bologna kataloğunu güncellemek için Bölüm Başkanlığı “Bologna Dersleri” ekranından resmî siteden yeniden aktarır; değişiklikler onaylanmadan uygulanmaz.
