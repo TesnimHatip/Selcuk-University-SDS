@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/Button';
 import { PasswordField } from '../../components/ui/FormControls';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { getErrorMessage, getFieldErrors } from '../../lib/api';
 import { cn } from '../../lib/cn';
 import { homePathFor } from '../../lib/roles';
@@ -20,6 +21,7 @@ const RULES = [
 type Fields = 'currentPassword' | 'newPassword' | 'confirmPassword';
 
 export function ChangePasswordPage() {
+  useDocumentTitle('Şifre Değiştir');
   const { user, setSession, logout } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
@@ -67,27 +69,26 @@ export function ChangePasswordPage() {
         <button
           type="button"
           onClick={() => navigate(-1)}
-          className="mb-8 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink"
+          className="mb-5 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink"
         >
           <ArrowLeft className="size-4" /> Geri dön
         </button>
       )}
 
-      <h1 className="text-2xl font-semibold text-ink sm:text-3xl">Şifre Değiştir</h1>
+      <h1 className="text-2xl font-semibold text-ink">{forced ? 'Yeni Şifrenizi Belirleyin' : 'Şifre Değiştir'}</h1>
 
       {forced ? (
         <div className="mt-4 flex gap-3 rounded-xl border border-gold-200 bg-gold-50 p-4">
           <ShieldAlert className="mt-0.5 size-5 shrink-0 text-gold-700" />
           <p className="text-sm text-ink-700">
-            Güvenliğiniz için sisteme devam etmeden önce geçici şifrenizi kendi belirleyeceğiniz yeni bir şifreyle
-            değiştirmeniz gerekmektedir.
+            Geçici şifreyle giriş yaptınız. Devam etmek için kendi şifrenizi belirleyin.
           </p>
         </div>
       ) : (
         <p className="mt-2 text-sm text-muted">Şifreniz değiştiğinde diğer cihazlardaki oturumlarınız kapatılır.</p>
       )}
 
-      <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-5">
+      <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
         {formError && (
           <div role="alert" className="rounded-lg border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger">
             {formError}

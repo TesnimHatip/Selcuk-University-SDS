@@ -2,7 +2,7 @@
 // Also produces the screenshots of the user guides (out/k-*.png). Runs only against localhost test accounts.
 import fs from 'fs';
 import path from 'path';
-import { APP, USERS, close, go, login, open, shot } from './ortak.mjs';
+import { APP, USERS, close, go, login, open, sanitize, shot } from './ortak.mjs';
 const ids = JSON.parse(fs.readFileSync('ids.json', 'utf8'));
 const FILES = path.resolve(import.meta.dirname, '../../ornek-dosyalar/video-senaryosu');
 let pass = 0, fail = 0;
@@ -11,9 +11,10 @@ const check = (name, ok, extra = '') => {
   ok ? pass++ : (fail++, failures.push(name));
   console.log(`  ${ok ? 'GEÇTİ' : 'KALDI'} ${name}${ok ? '' : ` ${typeof extra === 'string' ? extra : JSON.stringify(extra)}`.slice(0, 400)}`);
 };
-// Guide pictures: without passing notifications, the mouse outside and no focus ring.
+// Guide pictures: without passing notifications, the mouse outside, no focus ring and only example names.
 const k = async (page, name, opts) => {
   await page.addStyleTag({ content: '.pointer-events-none.fixed.inset-x-4{visibility:hidden!important}' }).then((h) => h.evaluate((e) => { e.id = 'gizle'; })).catch(() => {});
+  await sanitize(page);
   await page.waitForTimeout(80);
   await shot(page, `k-${name}`, opts);
   await page.evaluate(() => document.querySelectorAll('#gizle').forEach((e) => e.remove()));

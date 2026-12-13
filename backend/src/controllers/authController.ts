@@ -1,7 +1,8 @@
 import { audit } from '../services/auditService';
 import { RevokedSession } from '../models/RevokedSession';
 import { PasswordResetRequest } from '../models/PasswordResetRequest';
-import { User } from '../models/User';
+import { User, type UserDocument } from '../models/User';
+import { hasTeachingAssignment } from '../services/courseAccessService';
 import { sendSuccess } from '../utils/apiResponse';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
@@ -13,6 +14,12 @@ const INVALID_CREDENTIALS = 'E-posta veya şifre hatalı.';
 
 /** "hoca@selcuk.edu.tr" -> "ho***@selcuk.edu.tr": enough to recognise a typo, not a full address list. */
 const maskEmail = (email: string) => email.replace(/^(.{0,2})[^@]*/, '$1***');
+
+/**
+ * The signed-in account as the browser needs it. `teaching` only tells the interface whether the
+ * "Öğretim Elemanı" workspace makes sense; it grants nothing, every course request is checked again.
+ */
+const sessionUser = async (user: UserDocument) => ({ ...user.toJSON(), teaching: await hasTeachingAssignment(user._id) });
 
 export const login = asyncHandler(async (req, res) => {
   const { email, password } = req.body as { email: string; password: string };
@@ -41,7 +48,7 @@ export const login = asyncHandler(async (req, res) => {
   await audit(user, { action: 'LOGIN_SUCCESS', entityType: 'User', entityId: user._id, department: user.department, summary: `Sisteme giriş yapıldı (${ROLE_LABELS[effectiveRole(user.role)]}).` });
 
   const token = signToken({ sub: user.id, role: effectiveRole(user.role), tv: user.tokenVersion });
-  sendSuccess(res, { token, user }, 'Giriş başarılı.');
+  sendSuccess(res, { token, user: await sessionUser(user) }, 'Giriş başarılı.');
 });
 
 /**
@@ -56,7 +63,7 @@ export const logout = asyncHandler(async (req, res) => {
 });
 
 export const me = asyncHandler(async (req, res) => {
-  sendSuccess(res, { user: req.user });
+  sendSuccess(res, { user: await sessionUser(req.user!) });
 });
 
 export const changePassword = asyncHandler(async (req, res) => {
@@ -78,7 +85,7 @@ export const changePassword = asyncHandler(async (req, res) => {
 
   // Other sessions are invalidated; this one continues with a fresh token.
   const token = signToken({ sub: user.id, role: effectiveRole(user.role), tv: user.tokenVersion });
-  sendSuccess(res, { token, user }, 'Şifreniz başarıyla değiştirildi.');
+  sendSuccess(res, { token, user: await sessionUser(user) }, 'Şifreniz başarıyla değiştirildi.');
 });
 
 /**

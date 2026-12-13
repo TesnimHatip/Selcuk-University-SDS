@@ -6,7 +6,7 @@ type Tone = 'neutral' | 'gold' | 'dark' | 'success' | 'danger';
 const tones: Record<Tone, string> = {
   neutral: 'bg-page text-ink-700 border-line',
   gold: 'bg-gold-50 text-gold-700 border-gold-200',
-  dark: 'bg-ink text-white border-ink',
+  dark: 'bg-white text-ink border-ink-700',
   success: 'bg-success-soft text-success border-success/20',
   danger: 'bg-danger-soft text-danger border-danger/20',
 };

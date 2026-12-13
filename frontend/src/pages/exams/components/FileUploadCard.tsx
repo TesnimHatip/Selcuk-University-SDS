@@ -94,7 +94,6 @@ export function FileUploadCard({ title, description, accept, maxSizeMb, file, re
                 <strong className="font-semibold text-ink">{file.recordCount}</strong> {recordLabel}
               </span>
               <span>{formatDateTime(file.uploadedAt)}</span>
-              {file.encoding && <span>Kodlama: {file.encoding === 'windows-1254' ? 'Windows-1254 (Türkçe)' : 'UTF-8'}</span>}
             </div>
             {file.warnings.length > 0 && (
               <div className="mt-3">

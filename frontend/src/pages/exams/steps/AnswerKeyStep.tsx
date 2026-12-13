@@ -344,7 +344,7 @@ export function AnswerKeyStep({ exam, onBack, onNext }: StepProps) {
                         onClick={() => toggle(activeCode, i, letter)}
                         className={cn(
                           'size-8 rounded-md border text-sm font-semibold transition-colors',
-                          on ? 'border-ink bg-ink text-gold-400' : 'border-line bg-white text-ink-700 hover:border-gold-500',
+                          on ? 'border-ink bg-ink text-white' : 'border-line bg-white text-ink-700 hover:border-gold-500',
                         )}
                       >
                         {letter}

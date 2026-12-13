@@ -9,14 +9,18 @@ export const ROLE_LABELS: Record<Role, string> = {
   BILGI_ISLEM: 'Bilgi İşlem Yöneticisi',
 };
 
-/** Roles that may be assigned to courses (the technical administrator has no academic access). */
-export const TEACHING_ROLES: Role[] = ['DEKANLIK', 'BOLUM_BASKANI', 'OGRETIM_ELEMANI', 'YARDIMCI_OGRETIM_ELEMANI'];
 /** Roles that open the management area; each one sees only its own scope. */
 export const MANAGEMENT_ROLES: Role[] = ['DEKANLIK', 'BOLUM_BASKANI', 'BILGI_ISLEM'];
 
 export const isDean = (user?: User | null) => user?.role === 'DEKANLIK';
 export const isTechnical = (user?: User | null) => user?.role === 'BILGI_ISLEM';
 export const isDepartmentHead = (user?: User | null) => user?.role === 'BOLUM_BASKANI';
+
+/**
+ * Whether the "Öğretim Elemanı" workspace exists for this person. A dean has it only with a course
+ * assignment; it is never a right of the role. The backend checks every course request on its own.
+ */
+export const canTeach = (user?: User | null) => !!user && user.role !== 'BILGI_ISLEM' && (user.role !== 'DEKANLIK' || !!user.teaching);
 
 /** Landing page after login. */
 export function homePathFor(user: User): string {

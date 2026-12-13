@@ -7,7 +7,7 @@ import * as pc from '../services/programOutcomeService';
 import { AppError } from '../utils/AppError';
 import { sendSuccess } from '../utils/apiResponse';
 import { asyncHandler } from '../utils/asyncHandler';
-import { authenticate, authorize, requirePasswordChanged } from '../middleware/auth';
+import { authenticate, authorize, requirePasswordChanged, requireTeaching } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { ROLES } from '../utils/constants';
 import { idParamSchema, objectIdSchema } from '../validators/common';
@@ -99,7 +99,7 @@ programOutcomeRoutes.get(
 );
 
 export const bankRoutes = Router();
-bankRoutes.use(authenticate, requirePasswordChanged);
+bankRoutes.use(authenticate, requirePasswordChanged, requireTeaching);
 bankRoutes.get('/', validate({ query: bankListSchema }), p4.bankList);
 bankRoutes.post('/', validate({ body: bankCreateSchema }), p4.bankCreate);
 bankRoutes.post('/from-exam', validate({ body: bankFromExamSchema }), p4.bankFromExam);

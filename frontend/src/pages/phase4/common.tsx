@@ -48,7 +48,7 @@ export function AiStatusNotice({ needStudentData = false, children }: { needStud
       {data.testFixture ? (
         <span><strong>Test ortamı:</strong> yapay zekâ yanıtları gerçek bir modelden değil, otomatik testlerin sahte sunucusundan gelir.</span>
       ) : (
-        <span>Yapay zekâ açık ({data.model}). Öneriler siz onaylamadan hiçbir kayda yansımaz.</span>
+        <span>Yapay zekâ desteği açık. Öneriler siz onaylamadan hiçbir kayda yansımaz.</span>
       )}
     </div>
   );

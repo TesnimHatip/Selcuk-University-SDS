@@ -27,7 +27,7 @@ const STEPS: Record<string, string[]> = {
   MIXED: ['UPLOAD', 'ANSWER_KEY', 'MATCHING', 'SCORES', 'GRADES', 'LEARNING_OUTCOMES'],
 };
 
-type TabId = 'sinavlar' | 'donem' | 'raporlar' | 'iyilestirme' | 'ekip';
+type TabId = 'sinavlar' | 'donem' | 'raporlar' | 'ekip';
 
 function ExamRow({ exam }: { exam: ExamSummary }) {
   const steps = STEPS[exam.evaluationType];
@@ -103,6 +103,10 @@ function ReportsTab({ data, responsible }: { data: CourseDetail; responsible: bo
       {done.map((e) => <SubmitReportCard key={e._id} type="SINAV_DEGERLENDIRME" examId={e._id} courseId={data.course._id} title={`${examLabel(e)} raporu`} canSend={responsible} />)}
       <SubmitReportCard type="DONEM_DEGERLENDIRME" courseId={data.course._id} title="Dönem raporu" canSend={responsible} blocked={missing.length ? `Önce şu bileşenler tamamlanmalı: ${missing.join(', ')}.` : undefined} />
       {done.length === 0 && <Card className="flex items-center"><CardBody className="text-sm text-muted">Tamamlanan her sınavın raporu burada ayrıca hazırlanır.</CardBody></Card>}
+      <section aria-labelledby="oneriler" className="lg:col-span-2">
+        <h2 id="oneriler" className="mb-1 text-lg font-semibold text-ink">İyileştirme önerileri</h2>
+        <ImprovementPanel courseId={data.course._id} canEdit={responsible} />
+      </section>
     </div>
   );
 }
@@ -112,7 +116,9 @@ export function CourseDetailPage() {
   const [params, setParams] = useSearchParams();
   const { data, isLoading, error, refetch } = useCourseDetail(courseId);
   const submissions = useCourseSubmissions(data ? courseId : '');
-  const tab = (params.get('sekme') as TabId | null) ?? 'sinavlar';
+  const asked = params.get('sekme');
+  // Earlier links to the improvement records open the reports, where they are kept now.
+  const tab = (asked === 'iyilestirme' ? 'raporlar' : (['donem', 'raporlar', 'ekip'].find((x) => x === asked) ?? 'sinavlar')) as TabId;
 
   if (isLoading) return <LoadingState label="Ders yükleniyor..." />;
   if (error || !data) {
@@ -146,14 +152,12 @@ export function CourseDetailPage() {
           { id: 'sinavlar', label: 'Sınavlar' },
           { id: 'donem', label: 'Dönem Notu' },
           { id: 'raporlar', label: 'Raporlar', count: revisions },
-          { id: 'iyilestirme', label: 'İyileştirme' },
           { id: 'ekip', label: 'Ders Ekibi ve Geçmiş' },
         ]}
       />
       {tab === 'sinavlar' && <ExamsTab data={data} writable={writable} />}
       {tab === 'donem' && <TermEvaluationPanel courseId={course._id} responsible={responsible} writable={writable} />}
       {tab === 'raporlar' && <ReportsTab data={data} responsible={responsible} />}
-      {tab === 'iyilestirme' && <ImprovementPanel courseId={course._id} canEdit={responsible} />}
       {tab === 'ekip' && (
         <div className="grid gap-6 *:min-w-0 lg:grid-cols-2">
           <AssistantsCard courseId={course._id} canManage={responsible && writable} />

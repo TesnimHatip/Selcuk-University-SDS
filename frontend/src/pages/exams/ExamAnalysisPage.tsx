@@ -35,9 +35,9 @@ function Chart({ data, x, label }: { data: { [k: string]: string | number }[]; x
     <div className="h-64" role="img" aria-label={label}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 8, bottom: 8, left: -16 }}>
-          <CartesianGrid vertical={false} stroke="#E5E7EB" />
-          <XAxis dataKey={x} tick={{ fontSize: 12, fill: '#6B7280' }} tickLine={false} axisLine={{ stroke: '#E5E7EB' }} />
-          <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#6B7280' }} tickLine={false} axisLine={false} />
+          <CartesianGrid vertical={false} stroke="#E6E5E0" />
+          <XAxis dataKey={x} tick={{ fontSize: 12, fill: '#64645F' }} tickLine={false} axisLine={{ stroke: '#E6E5E0' }} />
+          <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#64645F' }} tickLine={false} axisLine={false} />
           <Tooltip cursor={{ fill: 'rgba(245,196,0,0.08)' }} formatter={(v) => [`${v} öğrenci`, 'Öğrenci']} />
           <Bar dataKey="count" fill="#F5C400" radius={[4, 4, 0, 0]} isAnimationActive={false} maxBarSize={56} />
         </BarChart>

@@ -48,3 +48,29 @@ export const overflow = (page) => page.evaluate(() => {
   return { scroll: document.documentElement.scrollWidth > w + 1, w, sw: document.documentElement.scrollWidth, els: [...document.querySelectorAll('main *, header *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > w + 2 && !e.closest('.overflow-x-auto, .overflow-auto, [data-scroll]'); }).slice(0, 5).map((e) => `${e.tagName}.${String(e.className?.baseVal ?? e.className).slice(0, 60)}`) };
 });
 export const close = () => browser?.close();
+
+// Pictures for guides and public pages: invented students become "Örnek Öğrenci NN" and addresses use an
+// example domain, also inside the drawn answer sheets. Staff accounts of the example installation stay.
+const FIRST = ['Ahmet', 'Ayşe', 'Mehmet', 'Zeynep', 'Mustafa', 'Elif', 'Emre', 'Büşra', 'Can', 'Şeyma', 'Oğuz', 'İrem', 'Burak', 'Gülşen', 'Çağrı', 'Özge', 'Hüseyin', 'Ebru', 'Kaan', 'Merve'];
+const LAST = ['Yılmaz', 'Kaya', 'Demir', 'Şahin', 'Çelik', 'Yıldız', 'Öztürk', 'Aydın', 'Özdemir', 'Arslan', 'Doğan', 'Kılıç', 'Aslan', 'Çetin', 'Kara', 'Koç', 'Kurt', 'Özkan', 'Şimşek', 'Güneş'];
+const STAFF = ['Ayşe Yılmaz', 'Mehmet Kaya', 'Zeynep Arslan', 'Fatma Çelik', 'Can Öztürk', 'Ali Demir', 'Derya Yalçın'];
+export const sanitize = (page) => page.evaluate(({ first, last, staff }) => {
+  const up = (x) => x.toLocaleUpperCase('tr-TR');
+  const low = (x) => x.toLocaleLowerCase('tr-TR');
+  // Optical records carry the names in capitals.
+  const re = new RegExp(`(?<!\\p{L})(${[...first, ...first.map(up)].join('|')}) (${[...last, ...last.map(up)].join('|')})(?!\\p{L})`, 'gu');
+  const seen = (window.__ornek ??= new Map());
+  const rep = (s) => s.replace(/@selcuk\.edu\.tr/gi, '@ornek.edu.tr').replace(re, (m) => {
+    if (staff.some((x) => low(x) === low(m))) return m;
+    if (!seen.has(low(m))) seen.set(low(m), `Örnek Öğrenci ${String(seen.size + 1).padStart(2, '0')}`);
+    return m === up(m) ? up(seen.get(low(m))) : seen.get(low(m));
+  });
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode());) { const t = rep(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; }
+  document.querySelectorAll('input, textarea').forEach((e) => { const t = rep(e.value); if (t !== e.value) e.value = t; });
+  document.querySelectorAll('[title], [alt], [aria-label]').forEach((e) => ['title', 'alt', 'aria-label'].forEach((a) => e.hasAttribute(a) && e.setAttribute(a, rep(e.getAttribute(a)))));
+  document.querySelectorAll('img[src^="data:image/svg+xml"]').forEach((img) => {
+    const [head, body] = img.src.split(/,(.*)/s);
+    img.src = `${head},${encodeURIComponent(rep(decodeURIComponent(body)))}`;
+  });
+}, { first: FIRST, last: LAST, staff: STAFF });

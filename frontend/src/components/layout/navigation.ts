@@ -159,6 +159,8 @@ export const storedMode = {
 /** The address decides the mode; shared pages (help, password) keep the last one. */
 export function modeFor(user: User, path: string): WorkMode {
   if (user.role !== 'DEKANLIK' && user.role !== 'BOLUM_BASKANI') return user.role === 'BILGI_ISLEM' ? 'yonetim' : 'ders';
+  // A dean without a course has only the faculty workspace.
+  if (user.role === 'DEKANLIK' && !user.teaching) return 'yonetim';
   if (startsWithAny(path, TEACHING_PATHS)) return 'ders';
   if (startsWithAny(path, MANAGEMENT_PATHS)) return 'yonetim';
   return storedMode.get() ?? 'yonetim';

@@ -17,7 +17,7 @@ function CourseRow({ course }: { course: Course }) {
   const others = course.instructors.filter((i) => i._id !== user?._id);
   return (
     <Link to={`/dersler/${course._id}`} className="group flex items-center gap-4 px-5 py-4 hover:bg-page focus-visible:bg-page">
-      <span className="w-24 shrink-0 rounded-md bg-ink px-2 py-1.5 text-center text-sm font-semibold text-gold-400">{course.courseCode}</span>
+      <span className="w-24 shrink-0 rounded-md border border-gold-300 bg-gold-50 px-2 py-1.5 text-center text-sm font-semibold text-ink">{course.courseCode}</span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium text-ink">{course.courseName}</span>
         <span className="block truncate text-sm text-muted">{course.department?.name ?? 'Bölüm belirlenmemiş'}{others.length ? `, birlikte: ${others.map(fullName).join(', ')}` : ''}</span>

@@ -99,13 +99,13 @@ export function ImprovementPanel({ courseId, canEdit }: { courseId: string; canE
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">Düşük başarılı bir konu için ne yapılacağını yazın. Kayıtlar sınav ve MÜDEK raporuna eklenir.</p>
-        {canEdit && <Button icon={<Plus className="size-4" />} onClick={() => setOpen(true)}>Yeni Eylem</Button>}
+        <p className="text-sm text-muted">Başarısı düşük bir konu için ne yapılacağını yazın. Öneriler sınav ve MÜDEK raporuna eklenir.</p>
+        {canEdit && <Button icon={<Plus className="size-4" />} onClick={() => setOpen(true)}>Öneri Ekle</Button>}
       </div>
       <div className="space-y-3">
         {list.isLoading && <LoadingState />}
         {!!list.error && <Card><ErrorState error={list.error} /></Card>}
-        {list.data?.length === 0 && <Card><EmptyState title="Kayıt yok" description="Henüz iyileştirme eylemi eklenmedi." /></Card>}
+        {list.data?.length === 0 && <Card><EmptyState title="Henüz öneri yok" description="Gerekli değilse boş bırakabilirsiniz; rapor önerisiz de gönderilir." /></Card>}
         {list.data?.map((i) => (
           <Card key={i._id}>
             <CardHeader
@@ -138,7 +138,7 @@ export function ImprovementPanel({ courseId, canEdit }: { courseId: string; canE
         ))}
       </div>
 
-      <Dialog open={open} onClose={() => setOpen(false)} title="Yeni iyileştirme eylemi" size="lg" busy={busy === 'create'} footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Vazgeç</Button><Button loading={busy === 'create'} onClick={create}>Kaydet</Button></>}>
+      <Dialog open={open} onClose={() => setOpen(false)} title="Yeni iyileştirme önerisi" size="lg" busy={busy === 'create'} footer={<><Button variant="secondary" onClick={() => setOpen(false)}>Vazgeç</Button><Button loading={busy === 'create'} onClick={create}>Kaydet</Button></>}>
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField label="Öğrenme çıktısı kodu" placeholder="ÖÇ3" value={form.outcomeCode} onChange={(e) => setForm({ ...form, outcomeCode: e.target.value })} />
           <SelectField label="Hedef dönem" value={form.targetTermId} onChange={(e) => setForm({ ...form, targetTermId: e.target.value })}>

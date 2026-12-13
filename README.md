@@ -8,7 +8,7 @@ Selçuk Üniversitesi bitirme projesi. SDS, bir sınavın optik kâğıtlarını
 
 | Rol | Ne yapar | Ne göremez |
 | --- | --- | --- |
-| **Dekanlık** | Dönemler, bölümler ve başkanları, değerlendirme kuralları, optik form şablonları, hesaplar, fakülte toplamları, işlem kayıtları | Başka fakülteler, dersler, öğrenci notları |
+| **Dekanlık** | Dönemler, bölümler ve başkanları, değerlendirme kuralları, optik form şablonları, hesaplar, fakülte toplamları, işlem kayıtları. Kendisine ders atanmışsa üstteki düğmeyle yalnızca o derse geçer | Başka fakülteler, atanmadığı dersler, öğrenci notları |
 | **Bölüm Başkanlığı** | Bologna dersleri, ders açma ve görevlendirme, gelen raporların incelenmesi, revizyon isteme. Üstteki düğmeyle kendi derslerine geçer | Öğretim elemanı göndermeden sınav ayrıntıları, başka bölümler |
 | **Öğretim Elemanı** | Atandığı derslerin sınavları, analizleri, dönem notu ve raporları; yardımcı atama | Atanmadığı dersler |
 | **Yardımcı Öğretim Elemanı** | Atandığı derste sınav işlemlerinin tamamı | Raporu gönderme, not kesinleştirme, atanmadığı dersler |
@@ -27,7 +27,8 @@ Bütün yetkiler sunucuda denetlenir; menüde gizlemek tek başına yeterli say�
 - **Rapor akışı:** taslak → “Bölüm Başkanlığına Gönder” → incelendi veya revizyon istendi. Gönderilen sürüm sabittir.
 - **Yapay zekâ isteğe bağlıdır** (Google Gemini veya Anthropic). Kapalıyken bütün adımlar elle yapılır. Öğrenci adı ve numarası gönderilmez, hiçbir not değiştirilemez.
 - **İşlem kayıtları:** giriş, çıkış ve bütün değişiklikler; süzme, Excel ve CSV.
-- **Rol bazlı hızlı tur** ve ekran görüntülü kullanım kılavuzları.
+- **Giriş yapmadan açılan sayfalar:** karşılama sayfası (`/`), dokuz adımlık genel Hızlı Tur (`/hizli-tur`), rol bazlı kullanım kılavuzları (`/kilavuz`) ve Kullanıcı Rolleri (`/roller`). Bu sayfalar yalnızca genel bilgi ve örnek verili ekran görüntüleri içerir.
+- **Giriş sonrası rol bazlı hızlı tur** ve ekran görüntülü kullanım kılavuzları (PDF ve Word).
 
 ## Teknolojiler ve mimari
 

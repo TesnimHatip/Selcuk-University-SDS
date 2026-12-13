@@ -334,7 +334,44 @@ async function main() {
     check(`${who} cannot open BIL301, its exams, grades, comparison or improvement records`, codes.every((x) => x.status === 403), codes.map((x) => x.status));
   }
   r = await call('GET', '/question-bank', dean.token);
-  check('Dekanlık sees no question of the instructors', r.status === 200 && r.json.data.items.length === 0);
+  check('Dekanlık without a course cannot open the question bank -> 403', r.status === 403 && r.json.code === 'TEACHING_ASSIGNMENT_REQUIRED', r.json);
+
+  console.log('# one account, two workspaces: a dean who also teaches');
+  {
+    const teachingOf = async (t: string) => (await call('GET', '/auth/me', t)).json.data.user.teaching as boolean;
+    r = await call('POST', '/admin/users', dean.token, { name: 'Derya', surname: 'Yalçın', email: 'derya.yalcin@selcuk.edu.tr', personnelNumber: 'D010', role: 'DEKANLIK', department: BM._id });
+    check('Dekanlık creates a dean account that belongs to a department', r.status === 201, r.json);
+    const derya = await firstLogin('derya.yalcin@selcuk.edu.tr', r.json.data.temporaryPassword, 'YeniSifre!63');
+    const accounts = async () => (await call('GET', '/admin/users?search=derya.yalcin', dean.token)).json.data.users as Json[];
+    check('belonging to a department is not teaching: no teaching workspace', derya.user.teaching === false && (await teachingOf(derya.token)) === false);
+    check('the ordinary dean account is not marked as teaching', dean.user.teaching === false);
+    const bil305 = ((await call('GET', `/department/${BM._id}/offerings?termId=${guz._id}`, head.token)).json.data.rows ?? (await call('GET', `/department/${BM._id}/offerings?termId=${guz._id}`, head.token)).json.data.offerings).find((x: Json) => (x.definition?.code ?? x.courseCode) === 'BIL305');
+    const courseId = (bil305.offering?._id ?? bil305._id) as string;
+    const privateExam = ((await call('GET', `/courses/${bil203._id}/exams`, ayse.token)).json.data.exams as Json[])[0]._id as string;
+    const before = await Promise.all([call('GET', `/courses/${courseId}`, derya.token), call('GET', `/courses/${bil301._id}`, derya.token), call('GET', `/exams/${privateExam}`, derya.token), call('GET', `/exams/${privateExam}/papers`, derya.token), call('POST', `/courses/${courseId}/exams`, derya.token, { examType: 'MIDTERM', evaluationType: 'OPEN_ENDED' }), call('GET', '/question-bank', derya.token)]);
+    check('before the assignment every course, exam and question request -> 403', before.every((x) => x.status === 403), before.map((x) => x.status));
+    check('and the course list is empty', (await call('GET', `/courses?termId=${guz._id}`, derya.token)).json.data.courses.length === 0);
+    const assign = (t: string, ids: string[]) => call('PUT', `/department/${BM._id}/offerings/${courseId}/instructors`, t, { instructorIds: ids });
+    const old = (bil305.offering?.instructors ?? bil305.instructors).map((i: Json) => i._id as string);
+    check('the dean cannot assign a course to oneself -> 403', (await assign(derya.token, [...old, derya.user._id])).status === 403);
+    r = await assign(head.token, [...old, derya.user._id]);
+    check('the department head assigns one course to the dean', r.status === 200, r.json);
+    check('the same account is now reported as teaching, its role stays Dekanlık', (await teachingOf(derya.token)) === true && (await accounts()).length === 1 && (await accounts())[0].role === 'DEKANLIK');
+    const mine = (await call('GET', `/courses?termId=${guz._id}`, derya.token)).json.data.courses as Json[];
+    eq('teaching workspace lists exactly the assigned course', mine.map((c) => c.courseCode), ['BIL305']);
+    r = await call('POST', `/courses/${courseId}/exams`, derya.token, { examType: 'MIDTERM', evaluationType: 'OPEN_ENDED' });
+    check('full instructor rights in the own course', r.status === 201 && (await call('GET', `/courses/${courseId}`, derya.token)).json.data.access.assignmentRole === 'SORUMLU');
+    const others = await Promise.all([call('GET', `/courses/${bil301._id}`, derya.token), call('GET', `/exams/${privateExam}`, derya.token), call('GET', `/exams/${privateExam}/statistics`, derya.token), call('GET', `/reports/model?type=SINAV_BASARI&examId=${privateExam}`, derya.token), call('POST', `/courses/${bil301._id}/exams`, derya.token, { examType: 'QUIZ', evaluationType: 'OPEN_ENDED' })]);
+    check('other courses and exams stay closed -> 403', others.every((x) => x.status === 403), others.map((x) => x.status));
+    const admin = async () => Promise.all([call('GET', '/admin/overview', derya.token), call('GET', '/admin/users', derya.token), call('GET', '/reports/model?type=FAKULTE', derya.token)]);
+    check('faculty functions keep working with the same session', (await admin()).every((x) => x.status === 200), (await admin()).map((x) => x.status));
+    check('a faculty function is not widened: opening a faculty is still refused', (await call('POST', '/admin/faculties', derya.token, { code: 'YY', name: 'Deneme Fakültesi' })).status === 403);
+    const views = await Promise.all([call('GET', '/audit/logs', derya.token), call('GET', '/audit/logs?view=ders', derya.token)]);
+    check('records: faculty scope in one workspace, own course in the other', views[0].json.data.logs.length > views[1].json.data.logs.length && views[1].json.data.logs.length > 0, views.map((v) => v.json.data?.logs?.length));
+    await assign(head.token, old);
+    const after = await Promise.all([call('GET', `/courses/${courseId}`, derya.token), call('GET', '/question-bank', derya.token)]);
+    check('when the assignment ends the teaching access ends at once, the dean role stays', after.every((x) => x.status === 403) && (await teachingOf(derya.token)) === false && (await admin()).every((x) => x.status === 200), after.map((x) => x.status));
+  }
 
   console.log('# legacy course records are placed by the department');
   r = await call('GET', '/admin/legacy-courses', dean.token);

@@ -4,10 +4,12 @@ import { Link } from 'react-router-dom';
 import { AuthLayout } from '../../components/layout/AuthLayout';
 import { Button, ButtonLink } from '../../components/ui/Button';
 import { TextField } from '../../components/ui/FormControls';
+import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { getErrorMessage } from '../../lib/api';
 import { authService } from '../../services/authService';
 
 export function ForgotPasswordPage() {
+  useDocumentTitle('Şifremi Unuttum');
   const [email, setEmail] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -16,7 +18,7 @@ export function ForgotPasswordPage() {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      setError('Geçerli bir e-posta adresi giriniz.');
+      setError('E-posta adresi eksik veya hatalı. Örnek: ad.soyad@selcuk.edu.tr');
       return;
     }
     setError('');
@@ -32,11 +34,11 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthLayout>
-      <Link to="/giris" className="mb-8 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink">
+      <Link to="/giris" className="mb-5 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink">
         <ArrowLeft className="size-4" /> Giriş sayfasına dön
       </Link>
 
-      <h1 className="text-2xl font-semibold text-ink sm:text-3xl">Şifremi Unuttum</h1>
+      <h1 className="text-2xl font-semibold text-ink">Şifremi Unuttum</h1>
 
       {doneMessage ? (
         <div className="mt-6 space-y-6">
@@ -54,10 +56,9 @@ export function ForgotPasswordPage() {
       ) : (
         <>
           <p className="mt-2 text-sm text-muted">
-            Kurumsal e-posta adresinizi girin. Şifre sıfırlama talebiniz sistem yöneticisine iletilecek; onaylandığında
-            size geçici bir şifre verilecektir.
+            Kurumsal e-posta adresinizi yazın. Talebiniz biriminizin yöneticisine iletilir; onaylanınca size geçici bir şifre verilir.
           </p>
-          <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-5">
+          <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
             <TextField
               label="E-posta"
               type="email"
@@ -70,7 +71,7 @@ export function ForgotPasswordPage() {
               autoFocus
             />
             <Button type="submit" size="lg" className="w-full" loading={submitting} icon={<Send className="size-4" />}>
-              Sıfırlama Talebi Gönder
+              Talep Gönder
             </Button>
           </form>
         </>

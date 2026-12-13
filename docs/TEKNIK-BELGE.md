@@ -141,13 +141,15 @@ Son sonuçlar [TEST-SONUCLARI-2026-12-12](TEST-SONUCLARI-2026-12-12.md) belgesin
 
 | Rol | Erişim |
 | --- | ------ |
-| Dekanlık (`DEKANLIK`) | Yalnızca `User.faculty` ile bağlı olduğu fakülte: bölümler, başkan ataması, dönemler, değerlendirme kuralları, optik şablonlar, hesaplar, işlem kayıtları, YZ izni, gönderilen raporların bölüm toplamı. Ders, sınav, öğrenci ve soru verisine erişemez (403). |
+| Dekanlık (`DEKANLIK`) | Yalnızca `User.faculty` ile bağlı olduğu fakülte: bölümler, başkan ataması, dönemler, değerlendirme kuralları, optik şablonlar, hesaplar, işlem kayıtları, YZ izni, gönderilen raporların bölüm toplamı. Ders, sınav, öğrenci ve soru verisine erişemez (403). Bölümüne bağlı bir Dekanlık hesabı bölüm başkanınca bir derse atanırsa yalnızca o derste öğretim elemanı gibi çalışır; atama bitince erişim de biter. |
 | Bölüm Başkanlığı (`BOLUM_BASKANI`) | Etkin başkanlık ataması olan bölüm: Bologna içe aktarma, ders açma, sorumlu ataması, ders planı, sınav takibi (notsuz), gönderilmiş raporlar ve revizyon. Canlı ders verisini ancak o derse ayrıca atanmışsa görür. |
 | Öğretim Elemanı | Atandığı dersler. Sorumlu: yardımcı atama, plan, kesinleştirme, sınav silme, rapor gönderme. |
 | Yardımcı Öğretim Elemanı | Atandığı derste sınav oluşturma, yükleme, anahtar, eşleştirme, puanlama, analiz, rapor önizleme. Yukarıdaki sorumlu işleri yapamaz. |
 | Bilgi İşlem (`BILGI_ISLEM`) | Fakülteler, Dekanlık ve Bilgi İşlem hesapları, hata kayıtları, hesap işlemleri. Akademik veri yok. |
 
-**Gezinme:** her rolün tek bir sol menüsü vardır. Bölüm başkanı üst çubuktaki “Bölüm Yönetimi | Öğretim Elemanı” düğmesiyle iki menü arasında geçer. Menü yalnızca bağlantıları gösterir; yetki sunucuda denetlenir.
+**Gezinme:** her rolün tek bir sol menüsü vardır. Bölüm başkanı “Bölüm Yönetimi | Öğretim Elemanı”, ders ataması olan Dekanlık hesabı “Dekanlık Yönetimi | Öğretim Elemanı” düğmesiyle iki menü arasında geçer. Düğme yalnızca arayüzdeki menüyü değiştirir; rol, oturum ve yetki aynı kalır. Ders ataması olmayan Dekanlık hesabında düğme görünmez ve ders ekranları “Erişim yetkiniz yok” gösterir.
+
+**Ders atamasının bildirilmesi:** giriş, `/api/auth/me` ve şifre değişikliği yanıtlarındaki `user.teaching` alanı hesabın etkin bir ders ataması olup olmadığını söyler (`hasTeachingAssignment`). Arayüz bu alana göre düğmeyi gösterir; karar her istekte sunucuda yeniden verilir. Ders ve sınav uçları `CourseInstructor` atamasını ister; soru bankası `requireTeaching` ile korunur (Dekanlık ve Bilgi İşlem için etkin atama yoksa **403 `TEACHING_ASSIGNMENT_REQUIRED`**).
 
 Yetki arka uçta denetlenir: her istekte kullanıcı veritabanından yeniden okunur; `/api/courses/:id*` ve `/api/exams/:id*` aktif atama ister, yazma işlemleri açık dönemde aktif ders ister (aksi halde **403 `COURSE_READ_ONLY`**). Kaldırılan atama bir sonraki istekte erişimi kaybeder.
 
@@ -402,8 +404,9 @@ npm run db:restore -- --from <klasör> --to <veritabanı> [--replace]
 
 | Sayfa | Yol |
 | ----- | --- |
-| Giriş, şifre, kılavuz | `/giris`, `/sifremi-unuttum`, `/sifre-degistir`, `/kilavuz` |
-| Dersler | `/dersler`, `/dersler/:id` (sekmeler: Sınavlar, Dönem Notu, Raporlar, İyileştirme, Ders Ekibi), `/dersler/:id/donem-karsilastirmasi` |
+| Herkese açık (oturum gerekmez) | `/` (karşılama; oturum açıksa kişinin ana sayfasına yönlendirir), `/hizli-tur?adim=N`, `/kilavuz`, `/roller`. Bu sayfalar yalnızca genel bilgi içerir ve akademik API çağırmaz |
+| Giriş ve şifre | `/giris`, `/sifremi-unuttum`, `/sifre-degistir` |
+| Dersler | `/dersler`, `/dersler/:id` (sekmeler: Sınavlar, Dönem Notu, Raporlar, Ders Ekibi; iyileştirme önerileri Raporlar sekmesindedir, eski `?sekme=iyilestirme` bağlantısı Raporlar’ı açar), `/dersler/:id/donem-karsilastirmasi` |
 | Sınav | `/sinavlar/:id?adim=N`, `/cevap-anahtari-kontrolu`, `/optik-tara`, `/ogrenme-ciktisi-eslestir`, `/acik-uclu-puanlama` |
 | Sonuçlar | `/sinavlar/:id/analiz` (Genel Başarı, Sorular, Öğrenme Çıktıları, Öğrenciler, Sınav Kâğıtları, Değerlendirme Metni, Rapor) |
 | Öğretim elemanı | `/raporlar`, `/soru-bankasi`, `/arsiv`, `/kayitlar` |

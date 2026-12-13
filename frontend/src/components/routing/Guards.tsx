@@ -1,6 +1,9 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { homePathFor } from '../../lib/roles';
+import { canTeach, homePathFor } from '../../lib/roles';
+import { AppLayout } from '../layout/AppLayout';
+import { PublicLayout } from '../layout/PublicLayout';
+import { WelcomePage } from '../../pages/public/WelcomePage';
 import { ForbiddenPage } from '../../pages/ErrorPages';
 import type { Role } from '../../types';
 import { Button } from '../ui/Button';
@@ -51,15 +54,32 @@ export function RoleRoute({ roles }: { roles: Role[] }) {
   return <Outlet />;
 }
 
+/** Teaching screens: a dean needs an own course assignment. The backend refuses the data anyway. */
+export function TeachingRoute() {
+  const { user } = useAuth();
+  if (!canTeach(user)) return <ForbiddenPage text="Bu ekranlar yalnızca ders ataması olan kullanıcılara açıktır." />;
+  return <Outlet />;
+}
+
+/** Help pages open to everyone: inside the application after signing in, otherwise on the public site. */
+export function OpenLayout() {
+  const { status, user } = useAuth();
+  if (status === 'loading') return <FullPageLoader />;
+  return status === 'authenticated' && user && !user.mustChangePassword ? <AppLayout /> : <PublicLayout />;
+}
+
+/** "/": the welcome page for visitors, the own start page for signed-in users. */
+export function StartPage() {
+  const { status, user } = useAuth();
+  if (status === 'loading') return <FullPageLoader />;
+  if (status === 'authenticated' && user) return <Navigate to={homePathFor(user)} replace />;
+  return <PublicLayout><WelcomePage /></PublicLayout>;
+}
+
 /** Login / forgot-password pages: signed-in users are sent to their home page. */
 export function PublicOnlyRoute() {
   const { status, user } = useAuth();
   if (status === 'loading') return <FullPageLoader />;
   if (status === 'authenticated' && user) return <Navigate to={homePathFor(user)} replace />;
   return <Outlet />;
-}
-
-export function HomeRedirect() {
-  const { user } = useAuth();
-  return <Navigate to={user ? homePathFor(user) : '/giris'} replace />;
 }

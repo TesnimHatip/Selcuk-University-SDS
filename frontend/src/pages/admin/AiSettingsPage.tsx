@@ -10,13 +10,18 @@ import { ErrorState, LoadingState } from '../../components/ui/States';
 import { Table, TBody, TD, TH, THead, TR } from '../../components/ui/Table';
 import { formatDateTime } from '../../lib/format';
 import { p4, useAiStatus } from '../../services/phase4Service';
+import { useAuth } from '../../context/AuthContext';
+import { isTechnical } from '../../lib/roles';
 import { useSettingsForm } from './useSettingsForm';
 
 const TASK: Record<string, string> = { CEVAP_ANAHTARI: 'Cevap anahtarı', OC_ESLESTIRME: 'Çıktı eşleştirme', DEGERLENDIRME: 'Değerlendirme', PUAN_ONERISI: 'Puan önerisi' };
 const STATUS: Record<string, string> = { BASARILI: 'Başarılı', HATA: 'Hata', REDDEDILDI_MODEL: 'Model yanıtlamadı' };
 
-/** /yonetim/yapay-zeka — Dekanlık: AI data policy (KVKK), analysis thresholds, AI request log. */
+const SERVICE: Record<string, string> = { gemini: 'Google Gemini', anthropic: 'Anthropic' };
+
+/** /yonetim/ayarlar — AI data policy (KVKK), analysis thresholds, AI request log; model names only for Bilgi İşlem. */
 export function AiSettingsPage() {
+  const technical = isTechnical(useAuth().user);
   const status = useAiStatus();
   const queryClient = useQueryClient();
   const save = async () => {
@@ -35,13 +40,13 @@ export function AiSettingsPage() {
       {form.query.isLoading && <LoadingState />}
       {!!form.query.error && <ErrorState error={form.query.error} />}
       <Card>
-        <CardHeader title="Durum" description="Anahtar yalnızca sunucuda tutulur ve hiçbir ekranda gösterilmez." />
+        <CardHeader title="Durum" description={technical ? 'Erişim anahtarı yalnızca sunucuda tutulur ve hiçbir ekranda gösterilmez.' : undefined} />
         <CardBody className="text-sm">
           {status.data ? (
             <div className="flex flex-wrap items-center gap-2">
               {status.data.available ? <Badge tone="success">Kullanılabilir</Badge> : <Badge tone="gold">Kullanılamıyor</Badge>}
               {status.data.testFixture && <Badge tone="danger">Test ortamı (sahte sunucu)</Badge>}
-              <span>Sağlayıcı: {status.data.provider ?? '—'} · Model: {status.data.model ?? '—'}</span>
+              <span>Hizmet: {SERVICE[status.data.provider ?? ''] ?? 'Tanımlı değil'}{technical && status.data.model ? ` (${status.data.model})` : ''}</span>
               {status.data.reason && <span className="w-full text-muted">{status.data.reason}</span>}
             </div>
           ) : <LoadingState />}
@@ -77,10 +82,10 @@ export function AiSettingsPage() {
         </>
       )}
       <Card className="mt-6">
-        <CardHeader title="Yapay zekâ istek kayıtları" description="Her istek görev, sağlayıcı, istenen ve yanıt veren model, süre ve sonuçla saklanır. İçerik değil, yalnızca kısa özet tutulur." />
+        <CardHeader title="Yapay zekâ istek kayıtları" description="Kimin, ne zaman, hangi iş için kullandığı. İçerik saklanmaz." />
         <div className="overflow-x-auto">
           <Table>
-            <THead><TR><TH>Zaman</TH><TH>Görev</TH><TH>Model</TH><TH>Durum</TH><TH>Kullanıcı</TH><TH>Özet</TH></TR></THead>
+            <THead><TR><TH>Zaman</TH><TH>Görev</TH>{technical && <TH>Model</TH>}<TH>Durum</TH><TH>Kullanıcı</TH><TH>Özet</TH></TR></THead>
             <TBody>
               {(requests.data?.items ?? []).map((r) => {
                 const x = r as { _id: string; startedAt: string; task: string; requestedModel: string; servedModel?: string; status: string; testFixture: boolean; error?: string; inputSummary: string; actor?: { name: string; surname: string } };
@@ -88,7 +93,7 @@ export function AiSettingsPage() {
                   <TR key={x._id}>
                     <TD className="whitespace-nowrap">{formatDateTime(x.startedAt)}</TD>
                     <TD>{TASK[x.task] ?? x.task}</TD>
-                    <TD className="text-xs">{x.servedModel ?? x.requestedModel}{x.testFixture && <Badge tone="danger" className="ml-1">Test</Badge>}</TD>
+                    {technical && <TD className="text-xs">{x.servedModel ?? x.requestedModel}{x.testFixture && <Badge tone="danger" className="ml-1">Test</Badge>}</TD>}
                     <TD>{STATUS[x.status] ?? x.status}{x.error && <span className="block text-xs text-danger">{x.error}</span>}</TD>
                     <TD>{x.actor ? `${x.actor.name} ${x.actor.surname}` : '—'}</TD>
                     <TD className="max-w-96 text-xs text-muted">{x.inputSummary}</TD>

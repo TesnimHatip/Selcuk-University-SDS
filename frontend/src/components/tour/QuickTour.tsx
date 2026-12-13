@@ -12,7 +12,7 @@ interface Step {
   text: string;
 }
 
-const MODE_STEP: Step = { target: 'mod', title: 'İki ayrı çalışma alanı', text: 'Bölüm yönetimi ile kendi dersleriniz ayrı menülerde çalışır. Bu düğmeyle birinden diğerine geçersiniz.' };
+const MODE_STEP: Step = { target: 'mod', title: 'İki ayrı çalışma alanı', text: 'Yönetim işleri ile kendi dersleriniz ayrı menülerdedir. Bu düğmeyle birinden diğerine geçersiniz.' };
 const HELP_STEP: Step = { target: 'yardim', title: 'Yardım', text: 'Hızlı Tur’u buradan yeniden başlatabilir, ekran görüntülü kullanım kılavuzunu açabilirsiniz.' };
 
 const TEXTS: Record<string, Record<string, [string, string]>> = {
@@ -158,7 +158,7 @@ export function QuickTour({ user, mode, auto, canSwitch, openMenu, onClose }: { 
     <div className="fixed inset-0 z-50 print:hidden">
       <div className="absolute inset-0" aria-hidden />
       {box ? (
-        <div aria-hidden className="pointer-events-none absolute rounded-xl ring-3 ring-gold-500 transition-all duration-200" style={{ left: box.left - pad, top: box.top - pad, width: box.width + pad * 2, height: box.height + pad * 2, boxShadow: '0 0 0 9999px rgb(23 25 31 / 0.55)' }} />
+        <div aria-hidden className="pointer-events-none absolute rounded-xl ring-3 ring-gold-500 transition-all duration-200" style={{ left: box.left - pad, top: box.top - pad, width: box.width + pad * 2, height: box.height + pad * 2, boxShadow: '0 0 0 9999px rgb(38 38 38 / 0.5)' }} />
       ) : (
         <div aria-hidden className="absolute inset-0 bg-ink/55" />
       )}

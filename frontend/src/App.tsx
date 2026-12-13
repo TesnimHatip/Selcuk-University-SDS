@@ -1,8 +1,8 @@
 import { lazy } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './components/layout/AppLayout';
-import { HomeRedirect, ProtectedRoute, PublicOnlyRoute, RoleRoute } from './components/routing/Guards';
-import { MANAGEMENT_ROLES, TEACHING_ROLES } from './lib/roles';
+import { OpenLayout, ProtectedRoute, PublicOnlyRoute, RoleRoute, StartPage, TeachingRoute } from './components/routing/Guards';
+import { MANAGEMENT_ROLES } from './lib/roles';
 import { AdminOverviewPage } from './pages/admin/AdminOverviewPage';
 import { AuditLogPage } from './pages/admin/AuditLogPage';
 import { DepartmentsPage } from './pages/admin/DepartmentsPage';
@@ -25,6 +25,8 @@ import { SubmittedReportPage, SubmittedReportsPage } from './pages/department/Su
 import { NotFoundPage } from './pages/ErrorPages';
 import { ExamWizardPage } from './pages/exams/ExamWizardPage';
 import { HelpPage } from './pages/HelpPage';
+import { OverviewTourPage } from './pages/public/OverviewTourPage';
+import { RolesPage } from './pages/public/RolesPage';
 
 // Larger screens are loaded on demand (Suspense boundary in AppLayout).
 const AiSettingsPage = lazy(() => import('./pages/admin/AiSettingsPage').then((m) => ({ default: m.AiSettingsPage })));
@@ -45,6 +47,14 @@ const TermComparisonPage = lazy(() => import('./pages/phase4/TermComparisonPage'
 export default function App() {
   return (
     <Routes>
+      {/* Open to everyone: general information, no academic data */}
+      <Route index element={<StartPage />} />
+      <Route element={<OpenLayout />}>
+        <Route path="/hizli-tur" element={<OverviewTourPage />} />
+        <Route path="/kilavuz" element={<HelpPage />} />
+        <Route path="/roller" element={<RolesPage />} />
+      </Route>
+
       <Route element={<PublicOnlyRoute />}>
         <Route path="/giris" element={<LoginPage />} />
         <Route path="/sifremi-unuttum" element={<ForgotPasswordPage />} />
@@ -54,11 +64,8 @@ export default function App() {
         <Route path="/sifre-degistir" element={<ChangePasswordPage />} />
 
         <Route element={<AppLayout />}>
-          <Route index element={<HomeRedirect />} />
-          <Route path="/kilavuz" element={<HelpPage />} />
-
           {/* Teaching workspace: whoever is assigned to a course (the backend checks the assignment). */}
-          <Route element={<RoleRoute roles={TEACHING_ROLES} />}>
+          <Route element={<TeachingRoute />}>
             <Route path="/dersler" element={<CoursesPage />} />
             <Route path="/dersler/:courseId" element={<CourseDetailPage />} />
             <Route path="/dersler/:courseId/donem-karsilastirmasi" element={<TermComparisonPage />} />

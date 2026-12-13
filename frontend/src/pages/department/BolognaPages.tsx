@@ -97,7 +97,7 @@ export function BolognaPage() {
         {definitions.isLoading && <LoadingState />}
         {definitions.error && <ErrorState error={definitions.error} onRetry={() => definitions.refetch()} />}
         {definitions.data && definitions.data.length === 0 && (
-          <EmptyState title="Henüz Bologna dersi yok" description="Dersleri resmî servisten veya bir XLSX/CSV/JSON dosyasından içe aktarın." />
+          <EmptyState title="Henüz Bologna dersi yok" description="Dersleri resmî siteden veya bir Excel dosyasından alın." />
         )}
         {definitions.data && definitions.data.length > 0 && (
           <Table>
@@ -109,7 +109,7 @@ export function BolognaPage() {
                   <TD>
                     {d.name}
                     {d.sourceStatus === 'KAYNAKTA_YOK' && <Badge tone="danger" className="ml-2">Kaynakta bulunamadı</Badge>}
-                    {d.source.type === 'SYNTHETIC' && <Badge className="ml-2">Sentetik</Badge>}{d.source.type === 'WEB' && <Badge tone="success" className="ml-2">Resmî site</Badge>}
+                    {d.source.type === 'SYNTHETIC' && <Badge className="ml-2">Örnek veri</Badge>}{d.source.type === 'WEB' && <Badge tone="success" className="ml-2">Resmî site</Badge>}
                   </TD>
                   <TD>{d.semester ?? '—'}</TD>
                   <TD>{d.category ? CATEGORY[d.category] : '—'}</TD>
@@ -182,7 +182,7 @@ export function BolognaPage() {
               </Button>
             </div>
           ))}
-          <p className="text-xs text-muted">Alınan veriler önce karşılaştırma ekranında gösterilir; onaylamadan hiçbir ders değişmez. Alternatif: XLSX, CSV veya JSON dosyası.</p>
+          <p className="text-xs text-muted">Alınan veriler önce karşılaştırma ekranında gösterilir; onaylamadan hiçbir ders değişmez. İsterseniz dersleri Excel dosyasından da alabilirsiniz.</p>
         </div>
       </Dialog>
 

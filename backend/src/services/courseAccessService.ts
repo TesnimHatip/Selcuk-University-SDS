@@ -12,6 +12,11 @@ export async function getAssignedCourseIds(userId: Types.ObjectId): Promise<Type
   return assignments.map((a) => a.course);
 }
 
+/** Whether the person teaches (or assists) at least one course now. The role alone never counts as teaching. */
+export async function hasTeachingAssignment(userId: Types.ObjectId): Promise<boolean> {
+  return !!(await CourseInstructor.exists({ instructor: userId, ...ACTIVE_ASSIGNMENT }));
+}
+
 export async function getAssignment(userId: Types.ObjectId, courseId: Types.ObjectId) {
   return CourseInstructor.findOne({ instructor: userId, course: courseId, ...ACTIVE_ASSIGNMENT });
 }

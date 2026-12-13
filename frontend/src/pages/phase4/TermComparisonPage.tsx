@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Badge } from '../../components/ui/Badge';
-import { ButtonLink } from '../../components/ui/Button';
 import { Card, CardBody, CardHeader } from '../../components/ui/Card';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/States';
@@ -29,7 +28,6 @@ export function TermComparisonPage() {
         breadcrumbs={[{ label: 'Derslerim', to: '/dersler' }, { label: course.code, to: `/dersler/${courseId}` }, { label: 'Dönem Karşılaştırması' }]}
         title="Dönem Karşılaştırması"
         description="Aynı dersin farklı dönemleri. Kural veya ÖÇ tanımı farklı dönemler işaretlenir."
-        actions={<ButtonLink to={`/dersler/${courseId}?sekme=iyilestirme`} variant="secondary">İyileştirme Kayıtları</ButtonLink>}
       />
       {rows.length < 2 && <Card className="mb-4"><EmptyState title="Karşılaştırılacak başka dönem yok" description="Bu dersin yalnızca bir dönem kaydı bulunuyor." /></Card>}
       <Card>
@@ -57,12 +55,12 @@ export function TermComparisonPage() {
             <div className="h-64" role="img" aria-label="Dönem ortalaması ve geçme oranı">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chart}>
-                  <CartesianGrid vertical={false} stroke="#E5E7EB" />
-                  <XAxis dataKey="term" tick={{ fontSize: 12, fill: '#6B7280' }} tickLine={false} axisLine={{ stroke: '#E5E7EB' }} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: '#6B7280' }} tickLine={false} axisLine={false} />
+                  <CartesianGrid vertical={false} stroke="#E6E5E0" />
+                  <XAxis dataKey="term" tick={{ fontSize: 12, fill: '#64645F' }} tickLine={false} axisLine={{ stroke: '#E6E5E0' }} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: '#64645F' }} tickLine={false} axisLine={false} />
                   <Tooltip />
                   <Legend formatter={(v) => <span className="text-sm text-ink-700">{v}</span>} />
-                  <Bar dataKey="Ortalama" fill="#1B1C20" radius={[4, 4, 0, 0]} maxBarSize={48} isAnimationActive={false} />
+                  <Bar dataKey="Ortalama" fill="#454543" radius={[4, 4, 0, 0]} maxBarSize={48} isAnimationActive={false} />
                   <Bar dataKey="Geçme oranı" fill="#F5C400" radius={[4, 4, 0, 0]} maxBarSize={48} isAnimationActive={false} />
                 </BarChart>
               </ResponsiveContainer>
@@ -91,12 +89,12 @@ export function TermComparisonPage() {
         </div>
       </Card>
       <Card className="mt-4">
-        <CardHeader title="İyileştirme eylemleri ve sonuçları" />
+        <CardHeader title="İyileştirme önerileri ve sonuçları" />
         <CardBody className="space-y-2 text-sm">
           {rows.flatMap((r) => r.improvements.map((i) => (
             <p key={i.id}><strong>{r.term}</strong> · {i.outcomeCode ?? '—'} · {i.issue} · {STATUS[i.status]}{i.followUp ? ` · izleme: ${i.followUp.result}${i.followUp.comparable ? ` (${fmtCell(i.followUp.previousValue ?? null)} → ${fmtCell(i.followUp.currentValue ?? null)})` : ' (karşılaştırılabilir değil)'}` : ''}</p>
           )))}
-          {!rows.some((r) => r.improvements.length) && <p className="text-muted">Kayıtlı iyileştirme eylemi yok.</p>}
+          {!rows.some((r) => r.improvements.length) && <p className="text-muted">Kayıtlı öneri yok.</p>}
         </CardBody>
       </Card>
     </>

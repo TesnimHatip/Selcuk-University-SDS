@@ -20,6 +20,8 @@ export interface User {
   faculty?: string | DepartmentRef | null;
   isActive: boolean;
   mustChangePassword: boolean;
+  /** Signed-in account only: has at least one active course assignment (decided by the backend). */
+  teaching?: boolean;
   lastLoginAt?: string;
   createdAt: string;
   updatedAt: string;

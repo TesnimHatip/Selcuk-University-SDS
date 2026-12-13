@@ -3,7 +3,8 @@ import jwt from 'jsonwebtoken';
 import { User } from '../models/User';
 import { AppError } from '../utils/AppError';
 import { asyncHandler } from '../utils/asyncHandler';
-import { effectiveRole, type Role } from '../utils/constants';
+import { ROLES, effectiveRole, type Role } from '../utils/constants';
+import { hasTeachingAssignment } from '../services/courseAccessService';
 import { RevokedSession } from '../models/RevokedSession';
 import { tokenHash, verifyToken } from '../utils/token';
 
@@ -62,3 +63,15 @@ export const authorize =
     }
     next();
   };
+
+/**
+ * Private teaching material (question bank). Faculty and technical accounts need an own, active
+ * course assignment; choosing a workspace in the browser changes nothing here.
+ */
+export const requireTeaching: RequestHandler = asyncHandler(async (req, _res, next) => {
+  const role = effectiveRole(req.user!.role);
+  if ((role === ROLES.DEKANLIK || role === ROLES.BILGI_ISLEM) && !(await hasTeachingAssignment(req.user!._id))) {
+    throw AppError.forbidden('Bu bölüm yalnızca ders ataması olan kullanıcılara açıktır.', 'TEACHING_ASSIGNMENT_REQUIRED');
+  }
+  next();
+});

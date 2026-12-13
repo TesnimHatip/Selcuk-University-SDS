@@ -164,7 +164,7 @@ function UserFormDialog({ open, onClose, user }: { open: boolean; onClose: () =>
               {faculties.data?.map((f) => <option key={f._id} value={f._id}>{f.name}</option>)}
             </SelectField>
           )}
-          {!technical && <SelectField label="Bölüm" value={values.department ?? ''} onChange={set('department')} error={errors.department} hint={dean ? 'Dekanlık hesabı için boş bırakın.' : undefined}>
+          {!technical && <SelectField label="Bölüm" value={values.department ?? ''} onChange={set('department')} error={errors.department} hint={dean ? 'Dekanlık hesabında yalnızca kişi ders de veriyorsa bölümünü seçin.' : undefined}>
             {dean && <option value="">Bölüm yok (fakülte düzeyi)</option>}
             {departments.data?.map((d) => (
               <option key={d._id} value={d._id}>

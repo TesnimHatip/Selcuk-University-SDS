@@ -7,7 +7,7 @@ import { cn } from '../../lib/cn';
  */
 export const LOGO_PATH = '/assets/selcuk-logo.png';
 
-export function BrandLogo({ size = 40, className, inverted }: { size?: number; className?: string; inverted?: boolean }) {
+export function BrandLogo({ size = 40, className }: { size?: number; className?: string }) {
   const [failed, setFailed] = useState(false);
 
   if (failed) {
@@ -17,8 +17,7 @@ export function BrandLogo({ size = 40, className, inverted }: { size?: number; c
         role="img"
         style={{ width: size, height: size, fontSize: size * 0.34 }}
         className={cn(
-          'flex shrink-0 items-center justify-center rounded-full border-2 font-bold tracking-tight',
-          inverted ? 'border-gold-500 text-gold-500' : 'border-gold-500 bg-ink text-gold-500',
+          'flex shrink-0 items-center justify-center rounded-full border-2 border-gold-500 bg-gold-50 font-bold tracking-tight text-ink',
           className,
         )}
       >
@@ -40,20 +39,26 @@ export function BrandLogo({ size = 40, className, inverted }: { size?: number; c
   );
 }
 
-export function BrandTitle({ inverted, compact }: { inverted?: boolean; compact?: boolean }) {
+/** `narrow`: on phones the abbreviation only, for headers that share the row with a button. */
+export function BrandTitle({ compact, narrow }: { compact?: boolean; narrow?: boolean }) {
   return (
     <div className="min-w-0 leading-tight">
-      <div className={cn('text-xs font-semibold tracking-wide uppercase', inverted ? 'text-gold-400' : 'text-gold-700')}>
-        Selçuk Üniversitesi
-      </div>
+      <div className="text-xs font-medium text-gold-700">Selçuk Üniversitesi</div>
       <div
         className={cn(
           'font-semibold',
           compact ? 'text-sm leading-snug' : 'text-base',
-          inverted ? 'text-white' : 'text-ink',
+          'text-ink',
         )}
       >
-        Sınav Değerlendirme Sistemi
+        {narrow ? (
+          <>
+            <abbr title="Sınav Değerlendirme Sistemi" className="no-underline sm:hidden">SDS</abbr>
+            <span className="hidden sm:inline">Sınav Değerlendirme Sistemi</span>
+          </>
+        ) : (
+          'Sınav Değerlendirme Sistemi'
+        )}
       </div>
     </div>
   );

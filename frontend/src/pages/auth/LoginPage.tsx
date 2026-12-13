@@ -5,10 +5,12 @@ import { AuthLayout } from '../../components/layout/AuthLayout';
 import { Button } from '../../components/ui/Button';
 import { PasswordField, TextField } from '../../components/ui/FormControls';
 import { useAuth } from '../../context/AuthContext';
+import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { getErrorMessage } from '../../lib/api';
 import { homePathFor } from '../../lib/roles';
 
 export function LoginPage() {
+  useDocumentTitle('Giriş');
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -23,9 +25,9 @@ export function LoginPage() {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const nextErrors: typeof errors = {};
-    if (!email.trim()) nextErrors.email = 'E-posta adresinizi giriniz.';
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) nextErrors.email = 'Geçerli bir e-posta adresi giriniz.';
-    if (!password) nextErrors.password = 'Şifrenizi giriniz.';
+    if (!email.trim()) nextErrors.email = 'E-posta adresinizi yazın.';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) nextErrors.email = 'E-posta adresi eksik veya hatalı. Örnek: ad.soyad@selcuk.edu.tr';
+    if (!password) nextErrors.password = 'Şifrenizi yazın.';
     setErrors(nextErrors);
     setFormError('');
     if (Object.keys(nextErrors).length > 0) return;
@@ -43,9 +45,9 @@ export function LoginPage() {
 
   return (
     <AuthLayout>
-      <div className="mb-8">
-        <h1 className="text-2xl font-semibold text-ink sm:text-3xl">Giriş Yap</h1>
-        <p className="mt-2 text-sm text-muted">Kurumsal e-posta adresiniz ve şifrenizle giriş yapın.</p>
+      <div className="mb-6 border-b border-line pb-5">
+        <h1 className="text-2xl font-semibold text-ink">Sisteme Giriş</h1>
+        <p className="mt-1.5 text-sm text-muted">Kurumsal e-posta adresiniz ve şifrenizle giriş yapın.</p>
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="space-y-5">
@@ -77,20 +79,17 @@ export function LoginPage() {
           error={errors.password}
         />
 
-        <div className="flex justify-end">
-          <Link to="/sifremi-unuttum" className="text-sm font-medium text-ink-700 underline-offset-4 hover:text-ink hover:underline">
-            Şifremi Unuttum
-          </Link>
-        </div>
-
         <Button type="submit" size="lg" className="w-full" loading={submitting} icon={<LogIn className="size-4" />}>
           Giriş Yap
         </Button>
+        <p className="text-center">
+          <Link to="/sifremi-unuttum" className="text-sm font-medium text-ink-700 underline underline-offset-4 hover:text-ink">
+            Şifremi Unuttum
+          </Link>
+        </p>
       </form>
 
-      <p className="mt-10 text-center text-xs text-muted">
-        Hesabınız yoksa bölüm başkanlığınıza başvurun.
-      </p>
+      <p className="mt-6 border-t border-line pt-5 text-center text-sm text-muted">Hesabınız yoksa bölüm başkanlığınıza başvurun.</p>
     </AuthLayout>
   );
 }

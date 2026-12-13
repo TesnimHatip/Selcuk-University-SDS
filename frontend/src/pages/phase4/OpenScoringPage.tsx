@@ -90,10 +90,10 @@ export function OpenScoringPage() {
               </SelectField>
               <div className="grid gap-3">
                 <TextAreaField label="Soru metni" rows={2} value={qText} onChange={(ev) => setQText(ev.target.value)} disabled={!writable} />
-                <TextAreaField label="Puanlama anahtarı (rubrik)" hint="Kaydettiğinizde onaylanmış sayılır." rows={4} value={rubric} onChange={(ev) => setRubric(ev.target.value)} disabled={!writable} />
+                <TextAreaField label="Puanlama anahtarı" hint="Kaydettiğinizde onaylanmış sayılır." rows={4} value={rubric} onChange={(ev) => setRubric(ev.target.value)} disabled={!writable} />
                 <div className="flex flex-wrap items-center justify-end gap-2">
-                  {current?.rubricApproved ? <Badge tone="success">Rubrik onaylı</Badge> : <Badge tone="gold">Rubrik yok</Badge>}
-                  <Button variant="secondary" icon={<Save className="size-4" />} loading={busy === 'rubric'} disabled={!writable || rubric.trim().length < 10} onClick={() => run('rubric', async () => { const r = await p4.saveRubric(examId, question!, rubric, qText); qc.setQueryData(examKeys.detail(examId), r.exam); }, 'Puanlama anahtarı kaydedildi.')}>Rubriği Kaydet</Button>
+                  {current?.rubricApproved ? <Badge tone="success">Anahtar onaylı</Badge> : <Badge tone="gold">Anahtar yok</Badge>}
+                  <Button variant="secondary" icon={<Save className="size-4" />} loading={busy === 'rubric'} disabled={!writable || rubric.trim().length < 10} onClick={() => run('rubric', async () => { const r = await p4.saveRubric(examId, question!, rubric, qText); qc.setQueryData(examKeys.detail(examId), r.exam); }, 'Puanlama anahtarı kaydedildi.')}>Anahtarı Kaydet</Button>
                 </div>
               </div>
             </CardBody>
@@ -105,7 +105,7 @@ export function OpenScoringPage() {
               actions={
                 <div className="flex flex-wrap gap-2">
                   <Button variant="secondary" icon={<Save className="size-4" />} loading={busy === 'answers'} disabled={!writable} onClick={() => run('answers', () => p4.saveAnswers(examId, question!, Object.entries(drafts).map(([studentId, text]) => ({ studentId, text }))), 'Cevaplar kaydedildi.')}>Cevapları Kaydet</Button>
-                  {ai.data?.available && ai.data.studentAnswerProcessingAllowed && <Button icon={<Sparkles className="size-4" />} loading={busy === 'ai'} disabled={!writable || !current?.rubricApproved || !data.data?.answers.length} title={!current?.rubricApproved ? 'Önce rubriği kaydedin.' : ai.data?.reason} onClick={() => run('ai', async () => { const r = await p4.suggestScores(examId, question!); toast.success(r.message); })}>
+                  {ai.data?.available && ai.data.studentAnswerProcessingAllowed && <Button icon={<Sparkles className="size-4" />} loading={busy === 'ai'} disabled={!writable || !current?.rubricApproved || !data.data?.answers.length} title={!current?.rubricApproved ? 'Önce puanlama anahtarını kaydedin.' : ai.data?.reason} onClick={() => run('ai', async () => { const r = await p4.suggestScores(examId, question!); toast.success(r.message); })}>
                     Yapay Zekâdan Puan Önerisi Al
                   </Button>}
                 </div>
@@ -130,7 +130,6 @@ export function OpenScoringPage() {
                             <>
                               <p><strong className="tabular-nums">{fmtCell(p.suggestedScore)}</strong> / {p.maxScore} {p.needsReview && <Badge tone="gold">İnceleme gerekli</Badge>}</p>
                               <p className="text-xs text-muted">{p.explanation}</p>
-                              <p className="text-xs text-subtle">{p.model}</p>
                             </>
                           ) : last ? (
                             <p className="text-xs text-muted">Son öneri {fmtCell(last.suggestedScore)} → {last.status === 'REDDEDILDI' ? 'reddedildi' : `uygulandı (${fmtCell(last.finalScore ?? null)})`}</p>

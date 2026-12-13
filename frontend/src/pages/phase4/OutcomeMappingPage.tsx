@@ -220,7 +220,7 @@ export function OutcomeMappingPage() {
 
           {shown && (
             <Card className="border-gold-300">
-              <CardHeader title="Yapay zekâ eşleştirme önerisi" description={`${shown.provider} / ${shown.model} · ${formatDateTime(shown.createdAt)}. Önerilen paylar yalnızca kabul ettiğinizde kaydedilir.`} />
+              <CardHeader title="Yapay zekâ eşleştirme önerisi" description={`${formatDateTime(shown.createdAt)}. Önerilen paylar yalnızca kabul ettiğinizde kaydedilir.`} />
               <CardBody>
                 <Table>
                   <THead><TR><TH>Soru</TH><TH>Çıktı</TH><TH>İlişki</TH><TH>Pay</TH><TH>Gerekçe</TH><TH /></TR></THead>

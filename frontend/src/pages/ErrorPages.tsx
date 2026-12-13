@@ -11,7 +11,7 @@ function ErrorScreen({ icon, code, title, text }: { icon: React.ReactNode; code:
       <p className="text-sm font-semibold text-gold-700">{code}</p>
       <h1 className="mt-1 text-2xl font-semibold text-ink">{title}</h1>
       <p className="mx-auto mt-2 max-w-sm text-sm text-muted">{text}</p>
-      <ButtonLink to="/" variant="dark" className="mt-6">
+      <ButtonLink to="/" className="mt-6">
         Ana Sayfaya Dön
       </ButtonLink>
     </Card>
@@ -29,13 +29,13 @@ export function NotFoundPage() {
   );
 }
 
-export function ForbiddenPage() {
+export function ForbiddenPage({ text }: { text?: string }) {
   return (
     <ErrorScreen
       icon={<ShieldX className="size-7" />}
       code="403"
       title="Erişim yetkiniz yok"
-      text="Bu sayfayı görüntülemek için gerekli yetkiye sahip değilsiniz. Bir hata olduğunu düşünüyorsanız sistem yöneticisiyle iletişime geçin."
+      text={text ?? 'Bu sayfayı görüntüleme yetkiniz bulunmuyor. Bir hata olduğunu düşünüyorsanız biriminizin yöneticisine başvurun.'}
     />
   );
 }

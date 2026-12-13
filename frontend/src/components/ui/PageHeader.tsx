@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { Breadcrumb, type BreadcrumbItem } from './Breadcrumb';
 
 interface PageHeaderProps {
@@ -9,6 +10,7 @@ interface PageHeaderProps {
 }
 
 export function PageHeader({ title, description, breadcrumbs, actions }: PageHeaderProps) {
+  useDocumentTitle(typeof title === 'string' ? title : undefined);
   return (
     <header className="mb-6">
       {breadcrumbs && <Breadcrumb items={breadcrumbs} />}

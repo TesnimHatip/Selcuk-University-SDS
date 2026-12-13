@@ -115,7 +115,7 @@ export function EvaluationPanel({ examId, writable }: { examId: string; writable
         {pending && mode !== 'own' && (
           <div className="rounded-lg border border-gold-300 p-4">
             <p className="text-sm text-muted">
-              Yapay zekâ taslağı ({pending.model}{pending.generatedAt && `, ${formatDateTime(pending.generatedAt)}`}). Öğrenci adı ve numarası gönderilmedi.
+              Yapay zekâ taslağı{pending.generatedAt && ` (${formatDateTime(pending.generatedAt)})`}. Öğrenci adı ve numarası gönderilmedi.
               {pending.evidence?.testFixture ? <Badge tone="danger" className="ml-2">Test ortamı yanıtı — gerçek model değil</Badge> : null}
             </p>
             {mode === 'edit' ? (
@@ -155,7 +155,7 @@ export function EvaluationPanel({ examId, writable }: { examId: string; writable
         )}
         {approved && (
           <div className="rounded-lg border border-line p-4">
-            <p className="text-sm text-muted">Onaylı değerlendirme · {STATUS[approved.status]}{approved.model ? ` · ${approved.model}` : ''} · {approved.decisions.at(-1) && `${approved.decisions.at(-1)!.byName}, ${formatDateTime(approved.decisions.at(-1)!.at)}`}</p>
+            <p className="text-sm text-muted">Onaylı değerlendirme · {STATUS[approved.status]} · {approved.decisions.at(-1) && `${approved.decisions.at(-1)!.byName}, ${formatDateTime(approved.decisions.at(-1)!.at)}`}</p>
             {EVALUATION_SECTIONS.filter((s) => approved.finalText[s]).map((s) => (
               <div key={s} className="mt-2"><p className="font-semibold text-ink">{LABELS[s]}</p><p className="text-sm whitespace-pre-wrap text-ink-700">{approved.finalText[s]}</p></div>
             ))}
@@ -166,7 +166,7 @@ export function EvaluationPanel({ examId, writable }: { examId: string; writable
           <details className="text-sm">
             <summary className="cursor-pointer text-muted">Geçmiş ({list.length})</summary>
             <ul className="mt-2 space-y-1">
-              {list.map((e) => <li key={e._id}>{formatDateTime(e.createdAt)} · {STATUS[e.status]}{e.model ? ` · ${e.model}` : ''}{e.decisions.length ? ` · ${e.decisions.map((d) => d.byName).join(', ')}` : ''}</li>)}
+              {list.map((e) => <li key={e._id}>{formatDateTime(e.createdAt)} · {STATUS[e.status]}{e.decisions.length ? ` · ${e.decisions.map((d) => d.byName).join(', ')}` : ''}</li>)}
             </ul>
           </details>
         )}

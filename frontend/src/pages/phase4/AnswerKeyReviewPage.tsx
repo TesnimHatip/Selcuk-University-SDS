@@ -235,7 +235,7 @@ export function AnswerKeyReviewPage() {
                               disabled={!writable}
                               aria-pressed={on}
                               onClick={() => update(i, { answer: on ? r.answer.filter((x) => x !== L) : [...r.answer, L].sort() })}
-                              className={`size-9 rounded-md border text-sm font-semibold ${on ? 'border-ink bg-ink text-gold-400' : 'border-line bg-white text-ink-700 hover:bg-page'}`}
+                              className={`size-9 rounded-md border text-sm font-semibold ${on ? 'border-ink bg-ink text-white' : 'border-line bg-white text-ink-700 hover:bg-page'}`}
                             >
                               {L}
                             </button>
@@ -272,7 +272,7 @@ export function AnswerKeyReviewPage() {
                 <div key={x._id} className="flex flex-wrap items-center gap-2 border-b border-line/60 pb-2">
                   <Badge tone={x.status === 'ONAYLANDI' ? 'success' : 'neutral'}>{x.status === 'ONAYLANDI' ? 'Onaylandı' : 'Reddedildi'}</Badge>
                   <span>{x.fileName}</span>
-                  <span className="text-muted">{METHOD[x.method]}{x.model ? ` · ${x.model}` : ''}</span>
+                  <span className="text-muted">{METHOD[x.method]}</span>
                   {x.approvedVersion && <span className="text-muted">Cevap anahtarı sürüm {x.approvedVersion}</span>}
                   <span className="ml-auto text-xs text-muted">{x.decisions.map((d) => `${d.byName} · ${formatDateTime(d.at)}${d.note ? ` (${d.note})` : ''}`).join(' — ')}</span>
                 </div>
