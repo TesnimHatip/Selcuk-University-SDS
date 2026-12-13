@@ -240,7 +240,8 @@ export async function applyImport(actor: UserDocument, department: DepartmentDoc
     entityType: 'BolognaImport',
     entityId: batch._id,
     department: department._id,
-    summary: `${department.name}: ${applied} Bologna değişikliği onaylanıp uygulandı (${selected.map((s) => s.code).join(', ')}).`,
+    summary: `${department.name}: ${applied} Bologna değişikliği onaylanıp uygulandı (${selected.slice(0, 25).map((s) => s.code).join(', ')}${selected.length > 25 ? ` ve ${selected.length - 25} ders daha` : ''}).`,
+    after: { codes: selected.map((s) => s.code) },
     reason: note,
   });
   return batch;

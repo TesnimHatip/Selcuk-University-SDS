@@ -56,10 +56,11 @@ export const courseService = {
   finalizeTermEvaluation: (id: string, reason?: string) => unwrap<TermEvaluationResponse>(api.post(`/courses/${id}/term-evaluation/finalize`, { reason })),
 };
 
-export const usePeriods = (enabled = true) => useQuery({ queryKey: courseKeys.periods, queryFn: courseService.periods, enabled });
+// Assignments change in other sessions (the department head assigns a course): refresh on return to the window.
+export const usePeriods = (enabled = true) => useQuery({ queryKey: courseKeys.periods, queryFn: courseService.periods, enabled, refetchOnWindowFocus: true });
 
 export const useMyCourses = (f: CourseListFilter, enabled = true) =>
-  useQuery({ queryKey: courseKeys.list(f), queryFn: () => courseService.list(f), enabled });
+  useQuery({ queryKey: courseKeys.list(f), queryFn: () => courseService.list(f), enabled, refetchOnWindowFocus: true, refetchOnMount: 'always' });
 
 export const useCourseDetail = (id: string) =>
   useQuery({ queryKey: courseKeys.detail(id), queryFn: () => courseService.get(id), enabled: !!id, retry: false });

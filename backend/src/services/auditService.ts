@@ -105,6 +105,8 @@ export async function audit(actor: UserDocument | null, input: AuditInput) {
       actorName: displayName(actor),
       ...(actor && { actorRole: effectiveRole(actor.role) }),
       ...input,
+      // A long summary must never cost the record itself (the field holds at most 1000 characters).
+      summary: input.summary.length > 1000 ? `${input.summary.slice(0, 990)}…` : input.summary,
       department,
       faculty,
     });

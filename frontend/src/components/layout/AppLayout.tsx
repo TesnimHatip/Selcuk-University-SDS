@@ -1,5 +1,6 @@
 import { BookOpenText, ChevronDown, CircleHelp, KeyRound, LogOut, Menu, Route as RouteIcon, X } from 'lucide-react';
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { cn } from '../../lib/cn';
@@ -46,6 +47,7 @@ const menuItem = 'flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm
 function ModeSwitch({ user, mode }: { user: User; mode: WorkMode }) {
   const navigate = useNavigate();
   const { refreshUser } = useAuth();
+  const queryClient = useQueryClient();
   const labels: [WorkMode, string][] = [
     ['yonetim', user.role === 'BOLUM_BASKANI' ? 'Bölüm Yönetimi' : 'Dekanlık Yönetimi'],
     ['ders', 'Öğretim Elemanı'],
@@ -61,6 +63,7 @@ function ModeSwitch({ user, mode }: { user: User; mode: WorkMode }) {
             storedMode.set(m);
             // A course may have been assigned since signing in.
             if (m === 'ders' && user.role === 'DEKANLIK') await refreshUser().catch(() => undefined);
+            if (m === 'ders') await queryClient.invalidateQueries({ queryKey: ['courses'] });
             if (mode !== m) navigate(modeHome(user, m));
           }}
           className={cn('rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap', mode === m ? 'bg-gold-500 text-ink shadow-card' : 'text-ink-700 hover:text-ink')}

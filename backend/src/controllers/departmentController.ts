@@ -124,7 +124,7 @@ async function offeringOf(req: Request) {
 
 export const eligibleInstructors = asyncHandler(async (req, res) => {
   const department = await departmentOf(req);
-  const users = await User.find(courseService.teachingEligibilityFilter(department._id))
+  const users = await User.find(courseService.teachingEligibilityFilter(department._id, department.faculty))
     .select('name surname email role department')
     .sort({ surname: 1, name: 1 })
     .lean();

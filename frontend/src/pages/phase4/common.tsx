@@ -24,11 +24,13 @@ export function AiStatusNotice({ needStudentData = false, children }: { needStud
   const { data } = useAiStatus();
   if (!data) return null;
   if (!data.available) {
+    // The AI functions stay on screen (disabled) so the instructor sees what exists and why it is closed.
     return (
-      <div className="flex items-start gap-2 text-sm text-muted" role="status">
-        <Sparkles className="mt-0.5 size-4 shrink-0 text-subtle" />
-        <div>
-          <p>{data.reason}</p>
+      <div className="flex items-start gap-3 rounded-lg border border-gold-300 bg-gold-50 px-4 py-3 text-sm" role="status">
+        <Sparkles className="mt-0.5 size-4 shrink-0 text-gold-700" />
+        <div className="space-y-1">
+          <p className="font-medium text-ink">Yapay zekâ desteği şu anda kapalı.</p>
+          <p className="text-ink-700">{data.reason} Bilgi İşlem Yöneticisi izin verdiğinde yapay zekâ düğmeleri kullanılabilir olur. Bütün işlemleri elle yapmaya devam edebilirsiniz.</p>
           {children}
         </div>
       </div>

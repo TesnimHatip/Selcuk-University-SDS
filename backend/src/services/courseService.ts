@@ -4,7 +4,7 @@ import { Course, type CourseDocument } from '../models/Course';
 import { ACTIVE_ASSIGNMENT, CourseInstructor } from '../models/CourseInstructor';
 import { Exam } from '../models/Exam';
 import { TermEvaluation } from '../models/Governance';
-import { AcademicTerm, termLabel } from '../models/Organization';
+import { AcademicTerm, Department, termLabel } from '../models/Organization';
 import { User, type UserDocument } from '../models/User';
 import { AppError } from '../utils/AppError';
 import {
@@ -51,20 +51,33 @@ export async function listAssignments(courseId: Types.ObjectId) {
  * that department (or not yet bound to one). A Dekanlık account is an administrative
  * account and is eligible only when it belongs to this department (a dean who also teaches).
  */
-export function teachingEligibilityFilter(departmentId: Types.ObjectId | null) {
+/**
+ * Who can be made responsible for a course of the department: instructors of the department (or without a
+ * department) and the Dekanlık accounts of the same faculty. A Dekanlık account does not need a department of
+ * its own; being assigned gives it this course only, and the assignment is what the backend checks later.
+ */
+export function teachingEligibilityFilter(departmentId: Types.ObjectId | null, facultyId: Types.ObjectId | null = null) {
   const teaching = RESPONSIBLE_ELIGIBLE_ROLES.filter((r) => r !== ROLES.DEKANLIK);
+  const deanScopes = [...(departmentId ? [{ department: departmentId }] : []), ...(facultyId ? [{ faculty: facultyId }] : [])];
   return {
     isActive: true,
     $or: [
       { role: { $in: storedRolesFor(teaching) }, department: { $in: [departmentId, null] } },
-      ...(departmentId ? [{ role: { $in: storedRolesFor([ROLES.DEKANLIK]) }, department: departmentId }] : []),
+      ...deanScopes.map((scope) => ({ role: { $in: storedRolesFor([ROLES.DEKANLIK]) }, ...scope })),
     ],
   };
 }
 
+/** Faculty of a department, for the eligibility of Dekanlık accounts. */
+export async function facultyOfDepartment(departmentId: Types.ObjectId | null): Promise<Types.ObjectId | null> {
+  if (!departmentId) return null;
+  const department = await Department.findById(departmentId).select('faculty').lean();
+  return (department?.faculty as Types.ObjectId | undefined) ?? null;
+}
+
 export async function setResponsibleInstructors(actor: UserDocument, course: CourseDocument, instructorIds: string[]) {
   const ids = [...new Set(instructorIds)].map((id) => new Types.ObjectId(id));
-  const count = await User.countDocuments({ _id: { $in: ids }, ...teachingEligibilityFilter(course.department) });
+  const count = await User.countDocuments({ _id: { $in: ids }, ...teachingEligibilityFilter(course.department, await facultyOfDepartment(course.department)) });
   if (count !== ids.length) {
     throw AppError.badRequest('Seçilen öğretim elemanlarından biri bulunamadı, pasif durumda veya sorumlu öğretim elemanı olarak atanamaz.');
   }

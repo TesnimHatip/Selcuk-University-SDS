@@ -165,9 +165,9 @@ export function OutcomeMappingPage() {
               description={<>{e.learningOutcomes.map((o) => <span key={o.code} className="mr-4 inline-block"><strong className="text-ink">{o.code}</strong> {o.description}</span>)}</>}
               actions={
                 <div className="flex flex-wrap gap-2">
-                  {ai.data?.available && <Button variant="secondary" icon={<Sparkles className="size-4" />} loading={busy === 'ai'} disabled={!writable || !!busy} onClick={suggest}>
+                  <Button variant="secondary" icon={<Sparkles className="size-4" />} loading={busy === 'ai'} disabled={!ai.data?.available || !writable || !!busy} title={ai.data && !ai.data.available ? ai.data.reason : undefined} onClick={suggest}>
                     Yapay Zekâdan Öneri Al
-                  </Button>}
+                  </Button>
                   <Button icon={<Save className="size-4" />} loading={busy === 'save'} disabled={!writable || Object.keys(problems).length > 0 || !!busy} onClick={save}>Kaydet</Button>
                 </div>
               }

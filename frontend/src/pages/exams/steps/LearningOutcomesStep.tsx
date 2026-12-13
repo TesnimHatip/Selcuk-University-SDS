@@ -1,4 +1,4 @@
-import { CloudDownload, Link2, Plus, Save, Trash2 } from 'lucide-react';
+import { CloudDownload, Plus, Save, Sparkles, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button, ButtonLink, IconButton } from '../../../components/ui/Button';
 import { Card, CardHeader } from '../../../components/ui/Card';
@@ -114,8 +114,8 @@ export function LearningOutcomesStep({ exam, onBack, onNext }: StepProps) {
                 Bologna’dan Getir
               </Button>
               {exam.learningOutcomes.length > 0 && (
-                <ButtonLink size="sm" variant="secondary" icon={<Link2 className="size-4" />} to={`/sinavlar/${exam._id}/ogrenme-ciktisi-eslestir`}>
-                  Puan Paylarını Düzenle
+                <ButtonLink size="sm" variant="secondary" icon={<Sparkles className="size-4" />} to={`/sinavlar/${exam._id}/ogrenme-ciktisi-eslestir`}>
+                  Puan Payları ve Yapay Zekâ Önerisi
                 </ButtonLink>
               )}
               <Button size="sm" icon={<Plus className="size-4" />} onClick={add}>

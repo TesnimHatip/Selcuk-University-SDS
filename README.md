@@ -90,6 +90,15 @@ MONGODB_URI=<adres>/sds_canli npm run setup:production -- ../docs/kurulum-ornegi
 
 Yalnızca fakülte, bölüm, açık dönem, değerlendirme kuralı, optik şablon ve ilk yönetici hesapları oluşur. Komut boş olmayan veritabanında çalışmaz. Örnek dosyayı kopyalayıp kendi bilgilerinizle doldurun.
 
+Kurulum dosyası isteğe bağlı olarak şunları da içerebilir (ayrıntı: [docs/TEKNIK-BELGE.md](docs/TEKNIK-BELGE.md), “İlk kurulum”):
+
+- `ogretimElemanlari`: öğretim elemanı ve yardımcı öğretim elemanı hesapları,
+- `bologna`: resmî Bologna aktarımının JSON kopyası; bölüm kataloğu olur,
+- `dersler`: açık dönemde açılacak dersler (Bologna koduyla) ve sorumlu öğretim elemanları,
+- `yapayZeka`: başlangıçtaki yapay zekâ veri izni (verilmezse kapalı).
+
+Her hesap ilk girişte değiştirilmesi zorunlu, rastgele bir geçici şifre alır. Şifreler yalnızca proje klasöründeki `ILK-GIRIS-BILGILERI-<veritabanı>.txt` dosyasına bir kez yazılır; git bu dosyayı yok sayar, ZIP’e de konmaz. Dosyayı güvenli bir yere taşıyın. Adım adım temiz kurulum: [docs/kurulum/README.md](docs/kurulum/README.md). Öğrenci, sınav ve not oluşturulmaz; kurulumun yaptığı işlemler işlem kayıtlarında “Sistem (ilk kurulum)” adıyla görünür. Bologna kopyasında olmayan bir ders koduyla kurulum durur; ders bilgisi uydurulmaz.
+
 ### Canlı yayın
 
 Ön yüz ve API tek bir hizmet olarak çalışır; `render.yaml` hazırdır. Adım adım anlatım, ücretsiz planların sınırları ve yayından sonra yapılacak kontroller: [docs/CANLI-YAYIN-REHBERI.md](docs/CANLI-YAYIN-REHBERI.md).
@@ -105,6 +114,8 @@ Yalnızca fakülte, bölüm, açık dönem, değerlendirme kuralı, optik şablo
 ## Bologna dersleri
 
 Bölüm Başkanlığı dersleri resmî Bologna sitesinden veya XLSX/CSV/JSON dosyasından alır. Alınan bilgiler önce değişiklik listesi olarak gösterilir; onaylanmadan uygulanmaz, her değişiklik yeni sürüm olur. Kaynakta bulunmayan alan (örneğin ulusal kredi) boş bırakılır. Site yapısı değişirse veya erişim kapalıysa dosyadan alma kullanılır.
+
+Bağlantı yalnızca HTTPS ile kurulur. Sitenin güvenlik sertifikası geçersizse (13 Aralık 2026’da sertifikanın süresi dolmuştu) veriler şifresiz bağlantıyla alınmaz; ekranda bu neden açıkça yazar. Bologna’da öğretim elemanı bilgisi yayımlanmadığı için ders–öğretim elemanı eşleştirmesini Bölüm Başkanlığı yapar.
 
 ## Testler
 
@@ -141,6 +152,7 @@ npm run test:seed-guard
 - Taranmış (metin katmanı olmayan) soru kitapçığı yapay zekâ olmadan okunamaz. PDF’te yalnızca yazı rengiyle işaretlenmiş cevap algılanmaz; kalın yazı, arka plan rengi ve vurgu algılanır.
 - Üniversitenin tek oturum açma sistemi ve e-posta gönderimi bağlı değildir. Geçici şifreler kişilere ayrıca iletilir.
 - Yapay zekâ denemeleri yalnızca uydurma verilerle yapıldı. Gerçek öğrenci verisiyle kullanmadan önce kurumun KVKK onayı gerekir.
+- Resmî Bologna sitesinin HTTPS sertifikası 13 Aralık 2026 itibarıyla geçersiz; site düzelene kadar siteden canlı aktarım çalışmaz, dosyadan aktarma çalışır.
 - Sistem tek fakülteyle kullanılmak üzere kuruldu. Birden fazla fakülte eklenirse akademik takvim ortak kalır: bir Dekanlığın dönemi kapatması diğer fakülteyi de etkiler. Yapay zekâ ve analiz ayarını o durumda yalnızca Bilgi İşlem değiştirir.
 - Açık uçlu cevaplar sisteme metin olarak girilir; el yazısı okunmaz.
 

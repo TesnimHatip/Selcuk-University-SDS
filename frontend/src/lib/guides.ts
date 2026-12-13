@@ -67,7 +67,7 @@ export const GUIDES: Record<string, Guide> = {
     steps: [
       ['Dersleri alın', 'Bologna Dersleri ekranında dersleri resmî siteden veya dosyadan alın, değişiklikleri inceleyip onaylayın.'],
       ['Dersleri açın', 'Ders Açma ve Görevlendirme ekranında dönemi seçin, açılacak derslerde “Aç” deyin.'],
-      ['Öğretim elemanı atayın', 'Aynı ekranda “Görevlendir” ile dersin sorumlularını seçin. Yardımcıları dersin sorumlusu atar.'],
+      ['Öğretim elemanı atayın', 'Aynı ekranda “Görevlendir” ile dersin sorumlularını seçin; ders veren Dekanlık üyeleri de listelenir. Yardımcıları dersin sorumlusu atar.'],
       ['Hesapları yönetin', 'Kullanıcılar ekranından hesap açın ve şifre taleplerini yanıtlayın. Geçici şifreyi kişiye ayrı bir kanaldan iletin.'],
       ['Raporları inceleyin', 'Gelen Raporlar ekranında raporu açın. Düzeltme gerekiyorsa nedenini yazıp “Revizyon İste” deyin.'],
       ['Kendi derslerinize geçin', 'Üstteki “Öğretim Elemanı” düğmesi kendi derslerinizin menüsünü açar.'],
@@ -83,7 +83,8 @@ export const GUIDES: Record<string, Guide> = {
       ['Kitapçıkları eşleyin', 'Birden fazla kitapçık varsa B, C… kitapçığını yükleyip karşılaştırın; soru ve şık eşlemesini onaylayın.'],
       ['Eşleştirmeyi tamamlayın', 'Numarası okunamayan, çakışan veya kitapçığı belirsiz kayıtları tek tek çözün.'],
       ['Notları kontrol edin', 'Gerekirse puanı düzeltin veya bonus verin; gerekçe istenir ve kayda geçer.'],
-      ['Sonuçları inceleyin', 'Sınıf, soru ve çıktı analizini, en iyi, orta ve zayıf kâğıtları görün; değerlendirme metnini yazın.'],
+      ['Sonuçları inceleyin', 'Sınıf, soru ve çıktı analizini, en iyi, orta ve zayıf kâğıtları görün.'],
+      ['Genel değerlendirme', '“Değerlendirme Metni” sekmesinde yapay zekâdan taslak isteyin (yalnızca hesaplanmış istatistiklerden hazırlanır), düzenleyip onaylayın veya kendi metninizi yazın.'],
       ['Raporu gönderin', 'Dersin Raporlar sekmesinde raporu önizleyin ve “Bölüm Başkanlığına Gönder” deyin. İyileştirme önerilerini aynı sekmede yazabilirsiniz.'],
     ],
   },

@@ -183,7 +183,7 @@ export function OmrPage() {
       <PageHeader
         breadcrumbs={[{ label: 'Derslerim', to: '/dersler' }, { label: e.course.courseCode, to: `/dersler/${e.course._id}` }, { label: e.label, to: examPath(examId) }, { label: 'Form görüntüleri' }]}
         title="Form Görüntülerinden Okuma"
-        description="Taranmış formlardaki işaretler okunur; emin olunamayan işaretleri siz seçersiniz."
+        description="Taranmış formlardaki işaretler görüntü işlemeyle okunur (yapay zekâ kullanılmaz); emin olunamayan işaretleri ve kitapçık türünü siz seçersiniz. Puanlama, onayladığınız cevap anahtarıyla yapılır."
         actions={<ButtonLink to={examPath(examId, 1)} variant="secondary">Sınava Dön</ButtonLink>}
       />
       <div className="space-y-4">

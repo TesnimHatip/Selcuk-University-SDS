@@ -381,6 +381,13 @@ async function main() {
     check('AI data permissions: Bilgi İşlem saves them', r.status === 200 && r.json.data.settings.aiPolicy.allowExternalProcessing === false, r.json);
     check('AI request log: Dekanlık -> 403, Bilgi İşlem -> 200', (await call('GET', '/ai/requests', dean.token)).status === 403 && (await call('GET', '/ai/requests', it.token)).status === 200);
     check('analysis thresholds stay readable for the Dekanlık', (await call('GET', '/admin/settings', dean.token)).json.data.settings.analysis.outcomeThreshold >= 0);
+    const eligibleBM = ((await call('GET', `/department/${BM._id}/instructors`, head.token)).json.data.users as Json[]).map((u) => u.email);
+    check('assignment list: the Dekanlık account of the same faculty is offered, the other faculty\'s is not', eligibleBM.includes('admin@selcuk.edu.tr') && !eligibleBM.includes('derya.dekan@selcuk.edu.tr'), eligibleBM);
+    const bil305 = ((await call('GET', `/department/${BM._id}/offerings?termId=${guz._id}`, head.token)).json.data.rows as Json[]).find((x) => x.definition?.code === 'BIL305');
+    const offering305 = bil305.offering._id as string;
+    const keep305 = (bil305.offering.instructors as Json[]).map((i) => String(i._id ?? i));
+    r = await call('PUT', `/department/${BM._id}/offerings/${offering305}/instructors`, head.token, { instructorIds: [...keep305, dean2.user._id] });
+    check('a Dekanlık account of another faculty cannot be assigned -> 400', r.status === 400, r.json);
     r = await call('GET', `/program-outcomes/departments/${BM._id}/sets`, head.token);
     check('program outcomes: no screen any more, data and API kept for the department head', r.status === 200 && Array.isArray(r.json.data.sets), r.json);
     check('program outcomes: other roles still refused', (await call('GET', `/program-outcomes/departments/${BM._id}/sets`, ayse.token)).status === 403);

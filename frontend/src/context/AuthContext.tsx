@@ -40,6 +40,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('authenticated');
   }, []);
 
+  // The account's course assignments (user.teaching) can change while the person is signed in:
+  // re-read the account when the window comes back into focus, at most once every 20 seconds.
+  useEffect(() => {
+    if (status !== 'authenticated') return;
+    let last = Date.now();
+    const onFocus = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 20_000) return;
+      last = Date.now();
+      refreshUser().catch(() => undefined);
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
+  }, [status, refreshUser]);
+
   // Restore the session from a stored token. Only an explicit 401/403 ends the
   // session; a network error (e.g. the API restarting) keeps the token.
   const restore = useCallback(() => {

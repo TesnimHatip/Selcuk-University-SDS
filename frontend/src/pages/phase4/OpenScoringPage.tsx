@@ -105,7 +105,7 @@ export function OpenScoringPage() {
               actions={
                 <div className="flex flex-wrap gap-2">
                   <Button variant="secondary" icon={<Save className="size-4" />} loading={busy === 'answers'} disabled={!writable} onClick={() => run('answers', () => p4.saveAnswers(examId, question!, Object.entries(drafts).map(([studentId, text]) => ({ studentId, text }))), 'Cevaplar kaydedildi.')}>Cevapları Kaydet</Button>
-                  {ai.data?.available && ai.data.studentAnswerProcessingAllowed && <Button icon={<Sparkles className="size-4" />} loading={busy === 'ai'} disabled={!writable || !current?.rubricApproved || !data.data?.answers.length} title={!current?.rubricApproved ? 'Önce puanlama anahtarını kaydedin.' : ai.data?.reason} onClick={() => run('ai', async () => { const r = await p4.suggestScores(examId, question!); toast.success(r.message); })}>
+                  {<Button icon={<Sparkles className="size-4" />} loading={busy === 'ai'} disabled={!ai.data?.available || !ai.data.studentAnswerProcessingAllowed || !writable || !current?.rubricApproved || !data.data?.answers.length} title={!current?.rubricApproved ? 'Önce puanlama anahtarını kaydedin.' : ai.data?.reason} onClick={() => run('ai', async () => { const r = await p4.suggestScores(examId, question!); toast.success(r.message); })}>
                     Yapay Zekâdan Puan Önerisi Al
                   </Button>}
                 </div>

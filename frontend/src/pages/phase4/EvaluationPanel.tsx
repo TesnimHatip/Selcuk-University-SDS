@@ -90,14 +90,14 @@ export function EvaluationPanel({ examId, writable }: { examId: string; writable
   return (
     <Card>
       <CardHeader
-        title="Değerlendirme metni"
-        description="Rapora eklenir. Kendiniz yazabilir veya sınav istatistiklerinden hazırlanan taslağı düzenleyebilirsiniz."
+        title="Genel değerlendirme (yapay zekâ destekli)"
+        description="Sınavın genel başarısı, zorlanılan sorular, öğrenme çıktıları ve iyileştirme önerileri. Yapay zekâ yalnızca hesaplanmış istatistiklerden taslak hazırlar; taslağı düzenler, onaylar veya kendi değerlendirmenizi yazarsınız. Onaylanan metin rapora eklenir."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant={ai.data?.available ? 'secondary' : 'primary'} icon={<PenLine className="size-4" />} disabled={!writable || !!busy} onClick={() => { setTexts({}); setMode('own'); }}>Kendi Değerlendirmemi Yaz</Button>
-            {ai.data?.available && <Button icon={<Sparkles className="size-4" />} loading={busy === 'gen'} disabled={!writable || !!busy} onClick={() => act('gen', () => p4.generateEvaluation(examId), 'Değerlendirme taslağı hazır.')}>
+            <Button icon={<Sparkles className="size-4" />} loading={busy === 'gen'} disabled={!ai.data?.available || !writable || !!busy} title={ai.data && !ai.data.available ? ai.data.reason : undefined} onClick={() => act('gen', () => p4.generateEvaluation(examId), 'Değerlendirme taslağı hazır.')}>
               Yapay Zekâdan Taslak İste
-            </Button>}
+            </Button>
           </div>
         }
       />

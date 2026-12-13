@@ -135,13 +135,24 @@ Son sonuçlar [TEST-SONUCLARI-2026-12-12](TEST-SONUCLARI-2026-12-12.md) belgesin
 
 Örnek verisiz kurulum: `npm run setup:production -- kurulum.json` (bkz. `docs/kurulum-ornegi.json`).
 
+**İlk kurulum (genişletilmiş).** `setupProduction.ts` yalnızca boş veritabanında çalışır ve korunan adlara (`sds`, `sds_dev`, `sds_demo`, `sds_ai_demo`) kurulmaz. Zorunlu bölümler: `fakulte`, `bolumler` (isteğe bağlı `baskan`), `dekanlik`, `donem`; isteğe bağlı `bilgiIslem`. Ek bölümler:
+
+| Bölüm | Biçim | Etkisi |
+| --- | --- | --- |
+| `ogretimElemanlari` | `[{ ad, soyad, eposta, personelNo, rol: OGRETIM_ELEMANI \| YARDIMCI_OGRETIM_ELEMANI, bolum }]` | Bölüme bağlı hesaplar |
+| `bologna` | `[{ bolum, dosya }]` | `dosya`: `{ kaynak: { adres, alinmaZamani, protokol }, fields, courses }` biçimindeki resmî aktarım kopyası. Bölüm başkanının “Bologna Dersleri” ekranındaki aktarımla aynı servisle (`createImport` + `applyImport`) katalog olur |
+| `dersler` | `[{ bolum, kod, sorumlular: [e-posta] }]` | Ders açık dönemde açılır (`setOfferingStatus`) ve sorumlular atanır (`setResponsibleInstructors`); sorumlu Dekanlık, bölüm başkanı veya dosyadaki öğretim elemanı olmalıdır |
+| `yapayZeka` | `{ hariciHizmet, ogrenciCevaplari }` | Başlangıçtaki yapay zekâ veri izni |
+
+Dosyadaki her ders kodu ve e-posta, veritabanına bir şey yazılmadan önce denetlenir. Kurulumun oluşturduğu işlem kayıtları `actorName: "Sistem (ilk kurulum)"` ile yazılır.
+
 ## 5. Akademik hiyerarşi, roller ve yetkiler
 
 `Faculty → Department → DepartmentHeadAssignment`, `AcademicYear → AcademicTerm (TASLAK → ACIK → KAPALI → ARSIV)`, `CourseDefinition (Bologna) → Course (dönemlik ders açılışı) → CourseInstructor (SORUMLU / YARDIMCI)`.
 
 | Rol | Erişim |
 | --- | ------ |
-| Dekanlık (`DEKANLIK`) | Yalnızca `User.faculty` ile bağlı olduğu fakülte: bölümler, başkan ataması, dönemler, değerlendirme kuralları, optik şablonlar, hesaplar, işlem kayıtları, analiz eşikleri (Değerlendirme Kuralları ekranında), gönderilen raporların bölüm toplamı. Yapay zekâ veri izinlerini ve istek kayıtlarını göremez (403 `AI_POLICY_TECHNICAL_ONLY`). Ders, sınav, öğrenci ve soru verisine erişemez (403). Bölümüne bağlı bir Dekanlık hesabı bölüm başkanınca bir derse atanırsa yalnızca o derste öğretim elemanı gibi çalışır; atama bitince erişim de biter. |
+| Dekanlık (`DEKANLIK`) | Yalnızca `User.faculty` ile bağlı olduğu fakülte: bölümler, başkan ataması, dönemler, değerlendirme kuralları, optik şablonlar, hesaplar, işlem kayıtları, analiz eşikleri (Değerlendirme Kuralları ekranında), gönderilen raporların bölüm toplamı. Yapay zekâ veri izinlerini ve istek kayıtlarını göremez (403 `AI_POLICY_TECHNICAL_ONLY`). Ders, sınav, öğrenci ve soru verisine erişemez (403). Bölüm başkanı kendi fakültesinin Dekanlık hesabını bir derse sorumlu olarak atayabilir (`teachingEligibilityFilter`: aynı fakülte veya aynı bölüm; başka fakültenin Dekanlığı atanamaz). Atanan Dekanlık hesabı yalnızca o derste öğretim elemanı gibi çalışır; atama bitince erişim de biter. |
 | Bölüm Başkanlığı (`BOLUM_BASKANI`) | Etkin başkanlık ataması olan bölüm: Bologna içe aktarma, ders açma, sorumlu ataması, ders planı, sınav takibi (notsuz), gönderilmiş raporlar ve revizyon. Canlı ders verisini ancak o derse ayrıca atanmışsa görür. |
 | Öğretim Elemanı | Atandığı dersler. Sorumlu: yardımcı atama, plan, kesinleştirme, sınav silme, rapor gönderme. |
 | Yardımcı Öğretim Elemanı | Atandığı derste sınav oluşturma, yükleme, anahtar, eşleştirme, puanlama, analiz, rapor önizleme. Yukarıdaki sorumlu işleri yapamaz. |

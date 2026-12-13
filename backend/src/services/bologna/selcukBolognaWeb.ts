@@ -254,7 +254,14 @@ function getHtml(url: URL): Promise<string> {
       res.on('error', () => reject(unreachable()));
     });
     req.on('timeout', () => req.destroy(new Error('timeout')));
-    req.on('error', () => reject(unreachable()));
+    req.on('error', (e: NodeJS.ErrnoException) => {
+      // An expired or invalid certificate is not a network problem: say so instead of "check the connection".
+      if (/CERT|SELF_SIGNED|UNABLE_TO_VERIFY|ERR_TLS/i.test(String(e.code ?? ''))) {
+        reject(new AppError(`Bologna sitesiyle güvenli bağlantı kurulamadı: sitenin güvenlik sertifikası geçersiz (${e.code === 'CERT_HAS_EXPIRED' ? 'süresi dolmuş' : e.code}). Veriler güvenli olmayan bağlantıyla alınmaz; site düzeltilince yeniden deneyin veya dosyadan içe aktarın.`, 502));
+        return;
+      }
+      reject(unreachable());
+    });
   });
 }
 

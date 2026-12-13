@@ -261,9 +261,20 @@ async function main() {
   const BM = (await call('GET', '/org/departments', head.token)).json.data.departments.find((d: Json) => d.code === 'BM') ?? (await call('GET', '/org/departments', head.token)).json.data.departments[0];
   r = await call('GET', `/department/${BM._id}/instructors`, head.token);
   const eligible = (r.json?.data?.instructors ?? r.json?.data?.users ?? []) as Json[];
-  check('eligible instructors exclude the faculty-level dean account', r.status === 200 && eligible.length > 0 && !eligible.some((u) => u.email === 'admin@selcuk.edu.tr' || u.role === 'DEKANLIK'), eligible.map((u) => u.email));
-  r = await call('PUT', `/department/${BM._id}/offerings/${bil301._id}/instructors`, head.token, { instructorIds: [dean.user._id] });
-  check('assigning the non-teaching dean as instructor rejected -> 400', r.status === 400, r.json?.message);
+  check('eligible instructors include the Dekanlık account of the same faculty (it may also teach)', r.status === 200 && eligible.some((u) => u.email === 'admin@selcuk.edu.tr'), eligible.map((u) => u.email));
+  const course301 = (await call('GET', `/courses/${bil301._id}`, ayse.token)).json.data.course;
+  const termOf301 = String(course301.term?._id ?? course301.term);
+  const row301 = ((await call('GET', `/department/${BM._id}/offerings?termId=${termOf301}`, head.token)).json.data.rows as Json[]).find((x) => x.offering && String(x.offering._id) === String(bil301._id));
+  // The course's people include its assistant; only the responsible instructors are set here.
+  const eligibleIds = new Set(eligible.map((u) => String(u._id)));
+  const old301 = (row301?.offering?.instructors as Json[] ?? []).map((i) => String(i._id ?? i)).filter((id) => eligibleIds.has(id));
+  check('before the assignment the dean cannot open the course -> 403', (await call('GET', `/courses/${bil301._id}`, dean.token)).status === 403);
+  r = await call('PUT', `/department/${BM._id}/offerings/${bil301._id}/instructors`, head.token, { instructorIds: [...old301, dean.user._id] });
+  check('the department head assigns the course to the Dekanlık account', r.status === 200, r.json?.message);
+  const deanMe = (await call('GET', '/auth/me', dean.token)).json.data.user;
+  check('the dean is now reported as teaching and lists the course, the role stays Dekanlık', deanMe.teaching === true && deanMe.role === 'DEKANLIK' && ((await call('GET', '/courses', dean.token)).json.data.courses as Json[]).some((c) => c.courseCode === 'BIL301'));
+  r = await call('PUT', `/department/${BM._id}/offerings/${bil301._id}/instructors`, head.token, { instructorIds: old301 });
+  check('when the assignment is withdrawn the dean loses the course at once -> 403', r.status === 200 && (await call('GET', `/courses/${bil301._id}`, dean.token)).status === 403);
   r = await call('DELETE', `/courses/${bil301._id}/assistants/${zeynep.user._id}`, ayse.token, { reason: 'QA geri alma testi' });
   check('responsible instructor revokes the assistant', r.status === 200, r.json?.message);
   r = await call('POST', `/courses/${bil301._id}/assistants`, ayse.token, { userId: zeynep.user._id });

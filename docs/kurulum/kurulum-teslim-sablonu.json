@@ -1,0 +1,24 @@
+{
+  "fakulte": { "kod": "TF", "ad": "Teknoloji Fakültesi" },
+  "bolumler": [
+    {
+      "kod": "BM",
+      "ad": "Bilgisayar Mühendisliği",
+      "baskan": { "ad": "<Ad>", "soyad": "<Soyad>", "eposta": "<bolum.baskani@selcuk.edu.tr>", "personelNo": "<PersonelNo>" }
+    }
+  ],
+  "dekanlik": { "ad": "<Ad>", "soyad": "<Soyad>", "eposta": "<dekanlik@selcuk.edu.tr>", "personelNo": "<PersonelNo>" },
+  "bilgiIslem": { "ad": "<Ad>", "soyad": "<Soyad>", "eposta": "<bilgi.islem@selcuk.edu.tr>", "personelNo": "<PersonelNo>" },
+  "donem": { "akademikYil": "2026-2027", "donem": "GUZ" },
+  "ogretimElemanlari": [
+    { "ad": "<Ad>", "soyad": "<Soyad>", "eposta": "<ogretim.elemani@selcuk.edu.tr>", "personelNo": "<PersonelNo>", "rol": "OGRETIM_ELEMANI", "bolum": "BM" },
+    { "ad": "<Ad>", "soyad": "<Soyad>", "eposta": "<yardimci@selcuk.edu.tr>", "personelNo": "<PersonelNo>", "rol": "YARDIMCI_OGRETIM_ELEMANI", "bolum": "BM" }
+  ],
+  "bologna": [{ "bolum": "BM", "dosya": "bologna-bilgisayar-muhendisligi-2026-12-09.json" }],
+  "dersler": [
+    { "bolum": "BM", "kod": "3301571", "sorumlular": ["<dekanlik@selcuk.edu.tr>"] },
+    { "bolum": "BM", "kod": "3301353", "sorumlular": ["<bolum.baskani@selcuk.edu.tr>"] },
+    { "bolum": "BM", "kod": "3301355", "sorumlular": ["<ogretim.elemani@selcuk.edu.tr>"] }
+  ],
+  "yapayZeka": { "hariciHizmet": true, "ogrenciCevaplari": false }
+}
