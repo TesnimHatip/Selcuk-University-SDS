@@ -13,7 +13,10 @@ import { fileURLToPath } from 'url';
 const backend = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(path.join(backend, 'package.json'));
 const jwt = require('jsonwebtoken');
-const secret = /JWT_SECRET=(.*)/.exec(fs.readFileSync(path.join(backend, '.env'), 'utf8'))[1].trim();
+// The server under test signs tokens with JWT_SECRET: from the environment (as the server gets it) or backend/.env.
+const envFile = path.join(backend, '.env');
+const secret = process.env.JWT_SECRET?.trim() || (fs.existsSync(envFile) ? /JWT_SECRET=(.*)/.exec(fs.readFileSync(envFile, 'utf8'))?.[1]?.trim() : undefined);
+if (!secret) throw new Error('JWT_SECRET bulunamadı: ortam değişkeni olarak verin veya backend/.env dosyasına yazın.');
 
 const BASE = process.env.API_URL ?? 'http://localhost:5000/api';
 let pass = 0, fail = 0;
