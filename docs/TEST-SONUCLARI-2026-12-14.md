@@ -111,3 +111,18 @@ Ayrı bir klasöre açıldı; gerçek `.env` dosyası olmadan, JWT anahtarı yal
 | Tarayıcı: yapay zekâ kapalı/açık paneli, Bilgi İşlem bağlantı doğrulaması (gerçek Gemini), Dekanlık hazır şablonu ve A4 önizleme, yenileme sonrası kalıcılık, öğretim elemanı optik form ekranı, gerçek Gemini ile cevap anahtarı denetimi, öğrenme çıktısı önerisi, genel değerlendirme taslağı, düzenleme ve onay, notların değişmemesi, rol sınırları | yeni sentetik `sds_optik_yz3_test` | 33/33 |
 | `sds_teslim`’e resmî form (`npm run optical:teknoloji -- --varsayilan`) | önce yedek | Yalnızca 1 şablon ve 1 işlem kaydı eklendi; eski şablonun yalnızca varsayılan işareti değişti |
 
+## Kaynak kod paketi, ikinci sürüm (`SDS-SOURCE-CODE-FINAL-2026-12-14.zip`, commit `0a40109`, 310 dosya)
+
+Ayrı bir klasöre açıldı; gerçek `.env` dosyası olmadan. Kullanılan test veritabanlarının hiçbiri önceden yoktu.
+
+| Denetim | Sonuç |
+| --- | --- |
+| `npm ci`, tür denetimi, derleme (arka uç ve ön yüz) | Hepsi başarılı |
+| Temiz kurulum (paket dışındaki kurulum dosyası, `optikSablonu` ile) | Akademik yapı `sds_teslim` ile aynı; farklar yalnızca `sds_teslim`’deki kullanıcı işlemleri (Dekanlık girişi, bir sınav) ve onaylı bakım işlemleri |
+| Yardım kılavuzları ve görseller / giriş, şifre değişimi, roller, görevlendirmeler | 18/18 · 52/52 |
+| smoke / exams / phase3 / phase4 / phase4 Gemini biçimi | 59 / 94 / 127 (1 atlandı) / 192 / 192 |
+| e2e / completion / final-qa / gemini-provider / seed-guard / professor | 75 / 71 / 70 / 50 / 23 / 235 |
+| omr-robustness | Kendinden emin yanlış değer 0 |
+| Gerçek Gemini bağlantısı (uydurma metin, 4 şema) | Başarılı; çıktıda anahtar yok |
+| Paketten derlenen uygulamada Teknoloji Fakültesi formu ve gerçek Gemini akışı | 33/33; istekler: cevap anahtarı, öğrenme çıktısı, değerlendirme başarılı |
+
