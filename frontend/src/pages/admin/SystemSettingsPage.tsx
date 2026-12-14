@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Save } from 'lucide-react';
+import { PlugZap, Save } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -7,7 +7,9 @@ import { Card, CardBody, CardHeader } from '../../components/ui/Card';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { ErrorState, LoadingState } from '../../components/ui/States';
 import { Table, TBody, TD, TH, THead, TR } from '../../components/ui/Table';
+import { getErrorMessage } from '../../lib/api';
 import { formatDateTime } from '../../lib/format';
+import type { AiVerification } from '../../types/phase4';
 import { p4, useAiStatus } from '../../services/phase4Service';
 import { AnalysisThresholdsCard } from './AnalysisThresholdsCard';
 import { useSettingsForm } from './useSettingsForm';
@@ -31,6 +33,15 @@ export function SystemSettingsPage() {
   };
   const form = useSettingsForm((s) => ({ aiPolicy: s.aiPolicy }));
   const [page, setPage] = useState(1);
+  const [check, setCheck] = useState<{ busy: boolean; result?: AiVerification; error?: string }>({ busy: false });
+  const verify = async () => {
+    setCheck({ busy: true });
+    try {
+      setCheck({ busy: false, result: await p4.aiVerify() });
+    } catch (err) {
+      setCheck({ busy: false, error: getErrorMessage(err) });
+    }
+  };
   const requests = useQuery({ queryKey: ['ai', 'requests', page], queryFn: () => p4.aiRequests(page) });
   const d = form.draft;
 
@@ -47,7 +58,19 @@ export function SystemSettingsPage() {
               {status.data.available ? <Badge tone="success">Kullanılabilir</Badge> : <Badge tone="gold">Kullanılamıyor</Badge>}
               {status.data.testFixture && <Badge tone="danger">Test ortamı (sahte sunucu)</Badge>}
               <span>Hizmet: {SERVICE[status.data.provider ?? ''] ?? 'Tanımlı değil'}{status.data.model ? ` (${status.data.model})` : ''}</span>
+              <span className="text-muted">· API anahtarı: {status.data.apiKeyConfigured ? 'sunucuda tanımlı (gösterilmez)' : 'tanımlı değil'}</span>
+              <span className="text-muted">· Veri izni: {status.data.externalProcessingAllowed ? 'açık' : 'kapalı'}; öğrenci cevapları: {status.data.studentAnswerProcessingAllowed ? 'açık' : 'kapalı'}</span>
               {status.data.reason && <span className="w-full text-muted">{status.data.reason}</span>}
+              <div className="mt-2 flex w-full flex-wrap items-center gap-3">
+                <Button size="sm" variant="secondary" icon={<PlugZap className="size-4" />} loading={check.busy} disabled={!status.data.provider || !status.data.apiKeyConfigured} onClick={verify}>Bağlantıyı Doğrula</Button>
+                <span className="text-xs text-muted">Anahtarın ve modelin geçerliliğini sağlayıcıya sorar; sınav, öğrenci veya belge verisi gönderilmez.</span>
+              </div>
+              {check.result && (
+                <p className="w-full rounded-lg border border-success/30 bg-success-soft px-3 py-2 text-success" role="status">
+                  Yapılandırma geçerli: {check.result.displayName ?? check.result.model} ({check.result.model}){check.result.inputTokenLimit ? `, giriş sınırı ${check.result.inputTokenLimit.toLocaleString('tr-TR')} token` : ''}{check.result.outputTokenLimit ? `, çıkış sınırı ${check.result.outputTokenLimit.toLocaleString('tr-TR')} token` : ''}. Veri gönderilmedi · {formatDateTime(check.result.checkedAt)}{check.result.testFixture ? ' · TEST SUNUCUSU' : ''}{!check.result.usable && check.result.reason ? ` · Not: ${check.result.reason}` : ''}
+                </p>
+              )}
+              {check.error && <p className="w-full rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-danger" role="alert">Doğrulanamadı: {check.error}</p>}
             </div>
           ) : <LoadingState />}
         </CardBody>

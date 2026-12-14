@@ -120,6 +120,7 @@ export function OmrPage() {
   const navigate = useNavigate();
   const exam = useExam(examId);
   const scans = useQuery({ queryKey: p4Keys.omr(examId), queryFn: () => p4.omrScans(examId) });
+  const formInfo = useQuery({ queryKey: [...p4Keys.omr(examId), 'form'], queryFn: () => p4.omrFormInfo(examId) });
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
@@ -177,6 +178,7 @@ export function OmrPage() {
   };
 
   const sel = list.find((s) => s._id === selected) ?? null;
+  const showExamCode = list.some((s) => s.examCode || s.examCodeStatus === 'BELIRSIZ');
 
   return (
     <>
@@ -191,7 +193,7 @@ export function OmrPage() {
           <CardBody className="flex flex-wrap items-center gap-3">
             <Button variant="secondary" icon={<Download className="size-4" />} onClick={() => p4.omrForm(examId, 'pdf').catch((err) => toast.error('İndirilemedi.', getErrorMessage(err)))}>Boş Optik Form (PDF)</Button>
             <Button variant="ghost" icon={<Download className="size-4" />} onClick={() => p4.omrForm(examId, 'png').catch((err) => toast.error('İndirilemedi.', getErrorMessage(err)))}>PNG</Button>
-            <p className="text-sm text-muted">Yalnızca köşe işaretleri olan bu form okunabilir.</p>
+            <p className="text-sm text-muted">Yalnızca bu formun köşe işaretli baskısı okunabilir.</p>
             <div className="ml-auto">
               <input ref={input} type="file" multiple accept=".jpg,.jpeg,.png,.pdf" className="hidden" onChange={(ev) => upload(ev.target.files)} />
               <Button icon={<UploadCloud className="size-4" />} loading={busy === 'upload'} disabled={!writable || !!busy} onClick={() => input.current?.click()}>
@@ -199,6 +201,15 @@ export function OmrPage() {
               </Button>
             </div>
           </CardBody>
+          {formInfo.data && (
+            <div className="border-t border-line px-5 py-3 text-sm text-ink-700" data-testid="omr-form-info">
+              <span className="font-medium text-ink">Kullanılan form: {formInfo.data.name}{formInfo.data.version ? ` (sürüm ${formInfo.data.version})` : ''}</span>
+              <span className="text-muted"> · {formInfo.data.source === 'SINAV' ? 'sınavın optik şablonu' : formInfo.data.source === 'VARSAYILAN' ? 'fakültenin varsayılan şablonu (Dekanlık)' : 'yerleşik SDS formu'}</span>
+              <span className="block text-muted">
+                Öğrenci numarası {formInfo.data.studentNumberDigits} hane{formInfo.data.nameBox ? ', ad soyad ve imza (elle yazılır)' : ''}{formInfo.data.booklets.length ? `, kitapçık ${formInfo.data.booklets.join('/')}` : ''}{formInfo.data.examCodeDigits ? `, sınav kodu ${formInfo.data.examCodeDigits} hane` : ''}, en çok {formInfo.data.maxQuestions} soru, {formInfo.data.options.length} şık. Boş form bu sınavın soru sayısıyla basılır.
+              </span>
+            </div>
+          )}
           {!e.questionCount && <p className="px-5 pb-4 text-sm text-muted">Cevap anahtarı henüz girilmediği için formdaki tüm soru alanları okunur; sondaki boş sorular aktarımda atılır.</p>}
         </Card>
         {warnings.length > 0 && (
@@ -217,7 +228,7 @@ export function OmrPage() {
             <div className="overflow-x-auto">
               <Table>
                 <THead>
-                  <TR><TH>Dosya</TH><TH>Öğrenci no</TH><TH>Kitapçık</TH><TH>Boş / Çoklu / Belirsiz</TH><TH>Güven</TH><TH>Durum</TH><TH /></TR>
+                  <TR><TH>Dosya</TH><TH>Öğrenci no</TH><TH>Kitapçık</TH>{showExamCode && <TH>Sınav kodu</TH>}<TH>Boş / Çoklu / Belirsiz</TH><TH>Güven</TH><TH>Durum</TH><TH /></TR>
                 </THead>
                 <TBody>
                   {list.map((s) => (
@@ -225,6 +236,7 @@ export function OmrPage() {
                       <TD className="max-w-56 truncate">{s.fileName}</TD>
                       <TD className="tabular-nums">{s.studentNumber ?? '—'} {s.studentNumberStatus === 'BELIRSIZ' && !s.reviewed && <Badge tone="gold">Belirsiz</Badge>} {s.duplicateNumber && <Badge tone="danger">Tekrar</Badge>}</TD>
                       <TD>{s.bookletType ?? '—'} {s.bookletStatus === 'BELIRSIZ' && !s.reviewed && <Badge tone="gold">Belirsiz</Badge>}</TD>
+                      {showExamCode && <TD className="tabular-nums">{s.examCode ?? '—'} {s.examCodeStatus === 'BELIRSIZ' && <Badge tone="gold">Belirsiz</Badge>}</TD>}
                       <TD className="tabular-nums">{s.flags.filter((f) => f === 'BOS').length} / {s.flags.filter((f) => f === 'COKLU').length} / {s.flags.filter((f) => f === 'BELIRSIZ').length}</TD>
                       <TD className="tabular-nums">%{Math.round(s.confidence * 100)}</TD>
                       <TD>{s.imported ? <Badge tone="dark">Aktarıldı</Badge> : s.needsReview ? <Badge tone="gold">Kontrol bekliyor</Badge> : s.reviewed ? <Badge tone="success">Kontrol edildi</Badge> : <Badge>Okundu</Badge>}</TD>

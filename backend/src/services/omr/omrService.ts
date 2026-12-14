@@ -12,6 +12,8 @@ import { ANSWER_OPTIONS } from '../../utils/constants';
 import { audit, displayName } from '../auditService';
 import { examLabel, importScannedRecords } from '../exams/examService';
 import { pdfPageScans } from '../files/pdfImages';
+import { DEFAULT_OMR_LAYOUT } from './omrLayout';
+import { scanFormFor } from '../opticalTemplateService';
 import { readStoredFile, removeFile, saveFile } from '../storage';
 
 /**
@@ -24,17 +26,7 @@ import { readStoredFile, removeFile, saveFile } from '../storage';
  * enter the same matching/grading pipeline as the optical TXT file.
  */
 
-/** SDS optical form (A4 at 150 dpi). Coordinates are bubble centres. */
-export const DEFAULT_OMR_LAYOUT: IOmrLayout = {
-  width: 1240,
-  height: 1754,
-  bubbleRadius: 13,
-  fillThreshold: 0.45,
-  uncertainMargin: 0.15,
-  studentNumber: { x: 120, y: 300, digits: 10, dx: 40, dy: 36 },
-  booklet: { x: 700, y: 300, codes: ['A', 'B', 'C', 'D'], dx: 50 },
-  answers: { x: 150, y: 760, questions: 100, perColumn: 25, columnDx: 270, dx: 40, dy: 36, options: [...ANSWER_OPTIONS] },
-};
+export { DEFAULT_OMR_LAYOUT } from './omrLayout';
 const MARK = 40; // registration mark size (px)
 const MARK_CENTRES = (l: IOmrLayout) => ({
   tl: { x: 60, y: 60 },
@@ -54,10 +46,11 @@ const answerCentre = (l: IOmrLayout, q: number, opt: number) => {
 };
 const digitCentre = (l: IOmrLayout, col: number, digit: number) => ({ x: l.studentNumber.x + col * l.studentNumber.dx, y: l.studentNumber.y + digit * l.studentNumber.dy });
 const bookletCentre = (l: IOmrLayout, i: number) => ({ x: l.booklet!.x + i * l.booklet!.dx, y: l.booklet!.y });
+const examCodeCentre = (l: IOmrLayout, col: number, digit: number) => ({ x: l.examCode!.x + col * l.examCode!.dx, y: l.examCode!.y + digit * l.examCode!.dy });
 
 // ------------------------------------------------------------------ rendering (printable form, test fixtures)
 
-export function formSvg(l: IOmrLayout, fill?: { studentNumber?: string; booklet?: string; answers?: string[]; questions?: number; title?: string }) {
+export function formSvg(l: IOmrLayout, fill?: { studentNumber?: string; booklet?: string; examCode?: string; answers?: string[]; questions?: number; title?: string }) {
   const r = l.bubbleRadius;
   const parts: string[] = [`<rect width="${l.width}" height="${l.height}" fill="#fff"/>`];
   for (const m of Object.values(MARK_CENTRES(l))) parts.push(`<rect x="${m.x - MARK / 2}" y="${m.y - MARK / 2}" width="${MARK}" height="${MARK}" fill="#000"/>`);
@@ -66,8 +59,34 @@ export function formSvg(l: IOmrLayout, fill?: { studentNumber?: string; booklet?
   const text = (x: number, y: number, s: string, size = 18) => `<text x="${x}" y="${y}" font-family="DejaVu Sans, Arial, sans-serif" font-size="${size}" fill="#000">${s}</text>`;
   const bubble = (c: { x: number; y: number }, filled: boolean) =>
     `<circle cx="${c.x}" cy="${c.y}" r="${r}" fill="${filled ? '#111' : 'none'}" stroke="#000" stroke-width="2"/>`;
-  parts.push(text(240, 170, fill?.title ?? 'SDS Optik Cevap Formu – Selçuk Üniversitesi', 26));
-  parts.push(text(240, 205, 'Yalnızca koyu kurşun kalem kullanın; daireyi tamamen doldurun. Köşe işaretlerinin üzerine yazmayın.', 15));
+  const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  if (l.title) {
+    // Template form: institution and department on top, then the exam (when printed for one).
+    parts.push(text(130, 140, esc(l.title.toLocaleUpperCase('tr-TR')), 26));
+    if (l.subtitle) parts.push(text(130, 172, esc(l.subtitle), 19));
+    if (fill?.title) parts.push(text(130, 200, esc(fill.title), 17));
+    parts.push(text(130, 228, 'Yalnızca koyu kurşun kalem kullanın; daireyi tamamen doldurun. Köşe işaretlerinin üzerine yazmayın.', 15));
+  } else {
+    parts.push(text(240, 170, esc(fill?.title ?? 'SDS Optik Cevap Formu – Selçuk Üniversitesi'), 26));
+    parts.push(text(240, 205, 'Yalnızca koyu kurşun kalem kullanın; daireyi tamamen doldurun. Köşe işaretlerinin üzerine yazmayın.', 15));
+  }
+  if (l.nameBox) {
+    const b = l.nameBox;
+    parts.push(`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="none" stroke="#000" stroke-width="2"/>`);
+    parts.push(text(b.x + 14, b.y + 30, 'ADI SOYADI', 16));
+    for (const yy of [b.y + 75, b.y + 115]) parts.push(`<line x1="${b.x + 14}" y1="${yy}" x2="${b.x + b.w - 14}" y2="${yy}" stroke="#000" stroke-width="1"/>`);
+    parts.push(text(b.x + 14, b.y + 160, 'İMZA', 16));
+    parts.push(`<line x1="${b.x + 14}" y1="${b.y + b.h - 30}" x2="${b.x + b.w - 14}" y2="${b.y + b.h - 30}" stroke="#000" stroke-width="1"/>`);
+  }
+  if (l.examCode) {
+    parts.push(text(l.examCode.x - 20, l.examCode.y - 28, 'SINAV KODU', 16));
+    for (let c = 0; c < l.examCode.digits; c++) {
+      for (let d = 0; d < 10; d++) {
+        if (c === 0) parts.push(text(l.examCode.x - 42, examCodeCentre(l, 0, d).y + 6, String(d), 14));
+        parts.push(bubble(examCodeCentre(l, c, d), fill?.examCode?.[c] === String(d)));
+      }
+    }
+  }
   parts.push(text(l.studentNumber.x - 20, l.studentNumber.y - 50, 'ÖĞRENCİ NUMARASI'));
   for (let c = 0; c < l.studentNumber.digits; c++) {
     for (let d = 0; d < 10; d++) {
@@ -93,6 +112,21 @@ export function formSvg(l: IOmrLayout, fill?: { studentNumber?: string; booklet?
     });
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${l.width}" height="${l.height}" viewBox="0 0 ${l.width} ${l.height}">${parts.join('')}</svg>`;
+}
+
+/** Print-ready A4 PDF of a form (the 150 dpi page fills the A4 sheet exactly). */
+export async function formPdf(l: IOmrLayout, fill?: Parameters<typeof formSvg>[1]): Promise<Buffer> {
+  const png = await renderForm(l, fill);
+  const PDFDocument = (await import('pdfkit')).default;
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: 'A4', margin: 0, info: { Title: l.title ? `${l.title} – optik cevap formu` : 'SDS optik cevap formu', Author: 'Selçuk Üniversitesi SDS' } });
+    const chunks: Buffer[] = [];
+    doc.on('data', (c: Buffer) => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+    doc.image(png, 0, 0, { width: doc.page.width, height: doc.page.height });
+    doc.end();
+  });
 }
 
 export async function renderForm(l: IOmrLayout, fill?: Parameters<typeof formSvg>[1], format: 'png' | 'jpeg' = 'png') {
@@ -355,6 +389,9 @@ export interface OmrReadResult {
   studentNumberStatus: 'OKUNDU' | 'BELIRSIZ';
   bookletType: string | null;
   bookletStatus: 'OKUNDU' | 'BELIRSIZ' | 'YOK';
+  /** Exam code digits when the form has them ('?' for an unreadable digit). */
+  examCode: string | null;
+  examCodeStatus: 'OKUNDU' | 'BELIRSIZ' | 'YOK';
   answers: string[];
   flags: MarkFlag[];
   confidence: number;
@@ -417,6 +454,8 @@ export async function readForm(buffer: Buffer, l: IOmrLayout, questionCount: num
       studentNumberStatus: 'BELIRSIZ',
       bookletType: null,
       bookletStatus: l.booklet ? 'BELIRSIZ' : 'YOK',
+      examCode: null,
+      examCodeStatus: l.examCode ? 'BELIRSIZ' : 'YOK',
       answers: Array.from({ length: n }, () => ''),
       flags: Array.from({ length: n }, () => 'BELIRSIZ' as MarkFlag),
       confidence: 0,
@@ -488,6 +527,28 @@ export async function readForm(buffer: Buffer, l: IOmrLayout, questionCount: num
     }
   }
 
+  // exam code (digits, read like the student number; empty when the student left it blank)
+  let examCode: string | null = null;
+  let examCodeStatus: OmrReadResult['examCodeStatus'] = 'YOK';
+  if (l.examCode) {
+    let code = '';
+    let unsure = false;
+    for (let c = 0; c < l.examCode.digits; c++) {
+      const ds = Array.from({ length: 10 }, (_, d) => level(examCodeCentre(l, c, d)));
+      const marked = ds.map((d, i) => ({ d, i })).filter((x) => x.d >= th);
+      if (ds.some((d) => Math.abs(d - th) < margin)) unsure = true;
+      if (marked.length === 1) code += String(marked[0].i);
+      else if (marked.length > 1) {
+        code += '?';
+        unsure = true;
+      } else code += ' ';
+    }
+    const trimmed = code.trim();
+    if (/\s/.test(trimmed)) unsure = true;
+    examCode = trimmed.replace(/\s/g, '?') || null;
+    examCodeStatus = unsure ? 'BELIRSIZ' : examCode ? 'OKUNDU' : 'YOK';
+  }
+
   // answers
   const answers: string[] = [];
   const flags: MarkFlag[] = [];
@@ -515,6 +576,8 @@ export async function readForm(buffer: Buffer, l: IOmrLayout, questionCount: num
     studentNumberStatus: snUncertain ? 'BELIRSIZ' : 'OKUNDU',
     bookletType,
     bookletStatus,
+    examCode,
+    examCodeStatus,
     answers,
     flags,
     confidence: total ? Math.round((decided / total) * 1000) / 1000 : 0,
@@ -524,14 +587,15 @@ export async function readForm(buffer: Buffer, l: IOmrLayout, questionCount: num
 
 // ------------------------------------------------------------------ exam workflow
 
-const layoutFor = (_exam: ExamDocument) => DEFAULT_OMR_LAYOUT;
 
 export async function uploadScans(exam: ExamDocument, user: UserDocument, uploads: ProcessedUpload[]) {
   if (exam.evaluationType === 'OPEN_ENDED') throw AppError.badRequest('Açık uçlu sınavda optik form okunmaz.');
   const existing = await OmrScan.countDocuments({ exam: exam._id });
   const pages = (await Promise.all(uploads.map(async (u) => (await pagesOf(u)).map((p, i, all) => ({ ...p, name: all.length > 1 ? `${u.originalName} (sayfa ${i + 1})` : u.originalName }))))).flat();
   if (existing + pages.length > 2000) throw AppError.badRequest('Bir sınav için en fazla 2000 form görüntüsü okunabilir.');
-  const l = layoutFor(exam);
+  // The form of the exam's optical template (or the faculty default); built-in SDS form otherwise.
+  const form = await scanFormFor(exam);
+  const l = form.layout;
   const created: OmrScanDocument[] = [];
   const warnings: string[] = [];
   for (const p of pages) {
@@ -550,9 +614,13 @@ export async function uploadScans(exam: ExamDocument, user: UserDocument, upload
         studentNumberStatus: read.studentNumberStatus,
         bookletType: read.bookletType,
         bookletStatus: read.bookletStatus,
+        examCode: read.examCode,
+        examCodeStatus: read.examCodeStatus,
         answers: read.answers,
         flags: read.flags,
         confidence: read.confidence,
+        form: { template: form.template, name: form.name, version: form.version },
+        layout: form.layout,
         corrections: [],
         createdBy: user._id,
       }),

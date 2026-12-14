@@ -156,6 +156,12 @@ export interface IOmrScan {
   studentNumberStatus: 'OKUNDU' | 'BELIRSIZ';
   bookletType: string | null;
   bookletStatus: 'OKUNDU' | 'BELIRSIZ' | 'YOK';
+  examCode?: string | null;
+  examCodeStatus?: 'OKUNDU' | 'BELIRSIZ' | 'YOK';
+  /** Optical template (and version) whose printed form was read; null = built-in SDS form. */
+  form?: { template: Types.ObjectId | null; name: string; version: number } | null;
+  /** Form layout used for reading (needed to draw results on this scan later). */
+  layout?: unknown;
   answers: string[];
   flags: MarkFlag[];
   /** 0..1 — share of bubbles whose darkness was far from the decision threshold. */
@@ -179,6 +185,10 @@ const omrScanSchema = new Schema<IOmrScan>(
     studentNumberStatus: { type: String, enum: ['OKUNDU', 'BELIRSIZ'], required: true },
     bookletType: { type: String, default: null },
     bookletStatus: { type: String, enum: ['OKUNDU', 'BELIRSIZ', 'YOK'], required: true },
+    examCode: { type: String, default: null },
+    examCodeStatus: { type: String, enum: ['OKUNDU', 'BELIRSIZ', 'YOK'], default: 'YOK' },
+    form: { type: Schema.Types.Mixed, default: null },
+    layout: { type: Schema.Types.Mixed, default: null },
     answers: { type: [String], default: [] },
     flags: { type: [String], default: [] },
     confidence: { type: Number, default: 0 },

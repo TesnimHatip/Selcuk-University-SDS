@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Download, Eye, FileUp, Pencil, Plus, ScanLine } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { ArrowLeft, Building2, Download, Eye, FileUp, Pencil, Plus, ScanLine } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, CardBody, CardHeader } from '../../components/ui/Card';
@@ -84,6 +84,17 @@ function FormDrawing({ svg, active }: { svg: string; active: OpticalField | null
       <div className="form-drawing [&_svg]:h-auto [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
     </div>
   );
+}
+
+const PRESET_NAME = 'Teknoloji Fakültesi Optik Formu';
+
+/** The printed, scannable A4 form of a version: exactly what "Optik Form Tarama" reads. */
+function ScanFormPreview({ id, version }: { id: string; version: number }) {
+  const q = useQuery({ queryKey: ['admin', 'template-scan-form', id, version], queryFn: () => adminService.templateScanFormImage(id, version), staleTime: Infinity, retry: false });
+  useEffect(() => () => { if (q.data) URL.revokeObjectURL(q.data); }, [q.data]);
+  if (q.isLoading) return <LoadingState />;
+  if (q.error) return <Notice tone="warning">Form görüntüsü oluşturulamadı: {getErrorMessage(q.error)}</Notice>;
+  return <img src={q.data} alt="Taranabilir A4 optik cevap formu" className="w-full rounded-lg border border-line bg-white" />;
 }
 
 function TemplateEditor({ id, initial, onClose }: { id?: string; initial: TemplateInput; onClose: () => void }) {
@@ -180,7 +191,8 @@ function TemplateEditor({ id, initial, onClose }: { id?: string; initial: Templa
             <CardHeader title="Form bilgileri" />
             <CardBody className="grid gap-4 sm:grid-cols-2">
               <TextField label="Şablon adı" required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-              <TextField label="Form başlığı (isteğe bağlı)" value={form.title ?? ''} maxLength={100} onChange={(e) => setDraft({ ...draft, form: { ...form, title: e.target.value } })} />
+              <TextField label="Form başlığı (isteğe bağlı)" hint="Ör. Selçuk Üniversitesi Teknoloji Fakültesi" value={form.title ?? ''} maxLength={100} onChange={(e) => setDraft({ ...draft, form: { ...form, title: e.target.value } })} />
+              <TextField label="İkinci başlık satırı (isteğe bağlı)" hint="Ör. Bilgisayar Mühendisliği Bölümü · Optik Cevap Formu" value={form.subtitle ?? ''} maxLength={100} onChange={(e) => setDraft({ ...draft, form: { ...form, subtitle: e.target.value } })} />
               <NumberField label="Şık sayısı" rules={{ label: 'Şık sayısı', required: true, integer: true, min: 2, max: 5 }} value={form.optionCount} onValueChange={(v) => setDraft({ ...draft, form: { ...form, optionCount: v ?? Number.NaN } })} />
               <NumberField label="Formdaki kitapçık kodu sayısı" hint="4 ise A, B, C, D" rules={{ label: 'Kitapçık sayısı', required: true, integer: true, min: 0, max: 26 }} value={form.bookletCount} onValueChange={(v) => setDraft({ ...draft, form: { ...form, bookletCount: v ?? Number.NaN } })} />
               <TextField label="Açıklama" value={draft.description ?? ''} onChange={(e) => setDraft({ ...draft, description: e.target.value })} />
@@ -226,7 +238,8 @@ function TemplateEditor({ id, initial, onClose }: { id?: string; initial: Templa
         <div className="min-w-0 xl:sticky xl:top-24 xl:self-start">
           <h2 className="mb-2 text-sm font-semibold text-ink">Formun görünümü</h2>
           {drawing.data ? <FormDrawing svg={drawing.data.svg} active={active} /> : drawing.error ? <Card><ErrorState error={drawing.error} /></Card> : <Card><LoadingState /></Card>}
-          <p className="mt-2 text-xs text-muted">Temsili çizimdir. Alanın üzerine gelince formdaki yeri belirginleşir.</p>
+          <p className="mt-2 text-xs text-muted">Okuyucu dosyasının sütunlarını gösteren temsili çizimdir. Alanın üzerine gelince formdaki yeri belirginleşir.</p>
+          <Notice tone="info" className="mt-3">Kaydedilen her sürüm, aynı alanlardan üretilen köşe işaretli bir A4 cevap formu da içerir. Bu form basılır ve “Optik Form Tarama” ekranında görüntüden okunur. Sınırlar: öğrenci numarası en çok 12, sınav kodu en çok 3 hane, en çok 100 soru, en çok 4 kitapçık (A–D). Soru sayısını her sınavda öğretim elemanı belirler.</Notice>
         </div>
       </div>
     </>
@@ -239,20 +252,45 @@ export function OpticalTemplatesPage() {
   const [editing, setEditing] = useState<{ id?: string; initial: TemplateInput } | null>(null);
   const [view, setView] = useState<{ template: OpticalTemplate; version: number } | null>(null);
   const shown = useQuery({ queryKey: ['admin', 'template-form', view?.template._id, view?.version], queryFn: () => adminService.templateForm(view!.template._id, view!.version), enabled: !!view });
+  const [preset, setPreset] = useState(false);
+  const [presetDefault, setPresetDefault] = useState(true);
+  const addPreset = useAdminMutation((isDefault: boolean) => adminService.addPresetTemplate('teknoloji-fakultesi', isDefault));
+  const hasPreset = !!data?.some((t) => t.name === PRESET_NAME);
+  const viewedVersion = view?.template.versions.find((v) => v.version === view.version);
+  const createPreset = async () => {
+    try {
+      const r = await addPreset.mutateAsync(presetDefault);
+      toast.success(`"${r.template.name}" eklendi (sürüm ${r.template.currentVersion}).`);
+      setPreset(false);
+      await refetch();
+    } catch (err) {
+      toast.error('Şablon eklenemedi.', getErrorMessage(err));
+    }
+  };
 
   if (editing) return <TemplateEditor id={editing.id} initial={editing.initial} onClose={() => setEditing(null)} />;
 
   const download = (t: OpticalTemplate, version: number) => adminService.templateFormPdf(t._id, version).catch((e) => toast.error('Form indirilemedi.', getErrorMessage(e)));
+  const downloadA4 = (t: OpticalTemplate, version: number) => adminService.templateScanFormPdf(t._id, version).catch((e) => toast.error('Form indirilemedi.', getErrorMessage(e)));
   return (
     <>
-      <PageHeader title="Optik Form Şablonları" description="Optik okuyucu dosyalarının hangi sütununda ne olduğunu tanımlar." actions={<Button icon={<Plus className="size-4" />} onClick={() => setEditing({ initial: emptyTemplate() })}>Yeni Şablon</Button>} />
+      <PageHeader
+        title="Optik Form Şablonları"
+        description="Optik okuyucu dosyalarının hangi sütununda ne olduğunu ve basılan A4 cevap formunu tanımlar. Öğretim elemanları sınavlarında kullanımdaki şablonları kullanır."
+        actions={
+          <>
+            {data && !hasPreset && <Button variant="secondary" icon={<Building2 className="size-4" />} onClick={() => setPreset(true)}>Hazır Şablon: Teknoloji Fakültesi</Button>}
+            <Button icon={<Plus className="size-4" />} onClick={() => setEditing({ initial: emptyTemplate() })}>Yeni Şablon</Button>
+          </>
+        }
+      />
       <Card>
         {isLoading && <LoadingState />}
         {error && <ErrorState error={error} onRetry={() => refetch()} />}
         {data && data.length === 0 && <EmptyState icon={<ScanLine className="size-6" />} title="Henüz şablon yok" description="İlk şablonu ekleyin; formun çizimini düzenlerken görürsünüz." action={<Button onClick={() => setEditing({ initial: emptyTemplate() })}>Yeni Şablon</Button>} />}
         {data && data.length > 0 && (
           <Table>
-            <THead><TR><TH>Şablon</TH><TH>Soru</TH><TH>Sürüm</TH><TH>Durum</TH><TH className="text-right">İşlemler</TH></TR></THead>
+            <THead><TR><TH>Şablon</TH><TH>Soru</TH><TH>Sürüm</TH><TH>A4 form</TH><TH>Durum</TH><TH className="text-right">İşlemler</TH></TR></THead>
             <TBody>
               {data.map((t) => {
                 const v = t.versions.find((x) => x.version === t.currentVersion);
@@ -261,6 +299,7 @@ export function OpticalTemplatesPage() {
                     <TD><span className="font-semibold text-ink">{t.name}</span>{t.description && <span className="block max-w-md text-xs text-muted">{t.description}</span>}</TD>
                     <TD className="tabular-nums">{v ? widthOf(v.fields.answers) : '—'}</TD>
                     <TD className="tabular-nums">{t.currentVersion}</TD>
+                    <TD>{v?.omrLayout ? <Badge tone="success">Görüntüden okunur</Badge> : <Badge tone="neutral">Yalnızca okuyucu dosyası</Badge>}</TD>
                     <TD><span className="flex flex-wrap gap-1">{t.isDefault && <Badge tone="gold">Varsayılan</Badge>}<Badge tone={t.isActive ? 'success' : 'neutral'}>{t.isActive ? 'Kullanımda' : 'Kullanılmıyor'}</Badge></span></TD>
                     <TD><div className="flex flex-wrap justify-end gap-2">
                       <Button size="sm" variant="secondary" icon={<Eye className="size-4" />} onClick={() => setView({ template: t, version: t.currentVersion })}>Önizle</Button>
@@ -279,25 +318,56 @@ export function OpticalTemplatesPage() {
         onClose={() => setView(null)}
         size="lg"
         title={view?.template.name ?? ''}
-        footer={view && <><Button variant="secondary" onClick={() => setView(null)}>Kapat</Button><Button icon={<Download className="size-4" />} onClick={() => download(view.template, view.version)}>PDF İndir</Button></>}
+        footer={view && <><Button variant="secondary" onClick={() => setView(null)}>Kapat</Button><Button variant="secondary" icon={<Download className="size-4" />} onClick={() => download(view.template, view.version)}>Sütun Çizimi (PDF)</Button>{viewedVersion?.omrLayout && <Button icon={<Download className="size-4" />} onClick={() => downloadA4(view.template, view.version)}>A4 Cevap Formu (PDF)</Button>}</>}
       >
         {view && (
           <div className="space-y-4">
             <SelectField label="Sürüm" value={view.version} onChange={(e) => setView({ ...view, version: Number(e.target.value) })}>
               {view.template.versions.slice().reverse().map((v) => <option key={v.version} value={v.version}>Sürüm {v.version}{v.version === view.template.currentVersion ? ' (geçerli)' : ''}, {formatDateTime(v.createdAt)}{typeof v.createdBy === 'object' ? `, ${fullName(v.createdBy)}` : ''}</option>)}
             </SelectField>
+            <section aria-label="Taranabilir A4 form" className="space-y-2">
+              <h3 className="text-sm font-semibold text-ink">Basılan ve görüntüden okunan A4 form</h3>
+              {viewedVersion?.omrLayout ? (
+                <>
+                  <p className="text-xs text-muted">
+                    Öğrenci numarası {viewedVersion.omrLayout.studentNumber.digits} hane{viewedVersion.omrLayout.nameBox ? ', ad soyad ve imza kutusu' : ''}{viewedVersion.omrLayout.booklet ? `, kitapçık (${viewedVersion.omrLayout.booklet.codes.join('/')})` : ''}{viewedVersion.omrLayout.examCode ? `, sınav kodu ${viewedVersion.omrLayout.examCode.digits} hane` : ''}, en çok {viewedVersion.omrLayout.answers.questions} soru, {viewedVersion.omrLayout.answers.options.length} şık. Dört köşe işareti ve üst ortadaki yön çubuğu formun hizalanmasını ve ters taranmasını algılar.
+                  </p>
+                  <ScanFormPreview id={view.template._id} version={view.version} />
+                </>
+              ) : (
+                <Notice tone="warning">Bu sürüm taranabilir form özelliğinden önce kaydedilmiş veya sınırların dışında. Şablonu düzenleyip kaydedin; yeni sürüm A4 formu da içerir.</Notice>
+              )}
+            </section>
             {shown.isLoading && <LoadingState />}
             {shown.error && <ErrorState error={shown.error} />}
             {shown.data && (
-              <>
-                <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-700">
+              <details>
+                <summary className="cursor-pointer text-sm font-semibold text-ink">Okuyucu dosyasının sütunları</summary>
+                <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-700">
                   {FIELDS.map((f) => { const r = view.template.versions.find((v) => v.version === view.version)?.fields[f.key]; return r && <li key={f.key} className="flex items-center gap-1.5"><span className="size-3 rounded-sm" style={{ background: f.color }} aria-hidden />{f.label}: {r.startIndex}–{r.endIndex}</li>; })}
                 </ul>
-                <FormDrawing svg={shown.data.svg} active={null} />
-              </>
+                <div className="mt-3"><FormDrawing svg={shown.data.svg} active={null} /></div>
+              </details>
             )}
           </div>
         )}
+      </Dialog>
+
+      <Dialog
+        open={preset}
+        onClose={() => setPreset(false)}
+        title="Hazır şablon: Teknoloji Fakültesi Optik Formu"
+        footer={<><Button variant="secondary" onClick={() => setPreset(false)}>Vazgeç</Button><Button loading={addPreset.isPending} onClick={createPreset}>Şablonu Ekle</Button></>}
+      >
+        <div className="space-y-3 text-sm text-ink-700">
+          <p>Selçuk Üniversitesi Teknoloji Fakültesi Bilgisayar Mühendisliği Bölümü için resmî optik cevap formu, sürüm 1 olarak kaydedilir. Var olan şablonlar ve sınavlar değişmez.</p>
+          <ul className="list-disc space-y-1 pl-5">
+            <li>Öğrenci numarası 10 hane (sütun 1–10), ad soyad 25 harf (11–35), kitapçık A–D (36), sınav kodu 2 hane (37–38), en çok 100 soru (39–138), 5 şık (A–E).</li>
+            <li>Köşe işaretli, yön çubuklu, yazdırmaya hazır A4 form; “Optik Form Tarama” bu formu görüntüden okur.</li>
+            <li>Soru sayısını her sınavda öğretim elemanı belirler; form o sayıda soruyla basılır.</li>
+          </ul>
+          <label className="flex items-center gap-3 text-ink"><input type="checkbox" className="size-4 accent-ink" checked={presetDefault} onChange={(e) => setPresetDefault(e.target.checked)} />Fakültenin varsayılan formu olsun (önceki varsayılan şablon kullanımda kalır)</label>
+        </div>
       </Dialog>
     </>
   );

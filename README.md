@@ -10,10 +10,11 @@ SDS, bir sınavın optik kâğıtlarının okunmasından Bölüm Başkanlığın
 - **Ders açma ve görevlendirme:** Bölüm Başkanlığı dersi açar ve sorumluları atar. Dekanlık ve Bölüm Başkanlığı, kendilerine atanan derslere üstteki “Öğretim Elemanı” düğmesiyle geçer.
 - **Bologna:** dersler resmî Bologna sitesinden (yalnızca HTTPS) veya XLSX/CSV/JSON dosyasından alınır. Değişiklikler onaylanmadan uygulanmaz.
 - **Sınav ve cevap anahtarı:** PDF/Word kitapçıktaki işaretli cevaplardan, elle veya optik anahtar satırından. A, B, C, D… kitapçıklarında soru ve şık sırası eşlenir.
-- **Optik okuma:** optik okuyucu çıktısı (TXT) ve form görüntüsü; sorunlu kayıtlar tahmin edilmez, öğretim elemanı çözer.
+- **Optik okuma:** optik okuyucu çıktısı (TXT) ve köşe işaretli A4 form görüntüsü (görüntü işleme; yapay zekâ değildir). Sorunlu kayıtlar tahmin edilmez, öğretim elemanı çözer.
+- **Optik form şablonları:** Dekanlık şablonları sürümlü yönetir; hazır **Teknoloji Fakültesi Optik Formu** (öğrenci no, ad soyad, kitapçık A–D, sınav kodu, en çok 100 soru) okuyucu dosyası sütunlarını ve yazdırılabilir, taranabilir A4 formu birlikte tanımlar.
 - **Analiz ve not:** soru ve öğrenme çıktısı analizi; yüksek, orta ve düşük puanlı kâğıtlar; iki düzeyli ağırlıklar ve sınırlı bonus.
 - **Rapor akışı:** taslak → Bölüm Başkanlığına gönderme → incelendi veya revizyon. PDF, Excel ve Word çıktıları.
-- **Yapay zekâ (Google Gemini, isteğe bağlı):** cevap anahtarı denetimi, öğrenme çıktısı önerisi, genel değerlendirme taslağı. Öğretim elemanı onaylamadan hiçbir şey uygulanmaz, hiçbir not değişmez; kapalıyken her adım elle yapılır.
+- **Yapay zekâ (Google Gemini, isteğe bağlı):** kitapçıktan cevap anahtarı denetimi, öğrenme çıktısı eşleştirme önerisi, açık uçlu cevap puan önerisi, genel değerlendirme taslağı ve istatistiğe dayalı iyileştirme önerileri. Her sınav sayfasındaki “Yapay Zekâ Desteği” paneli bu işlerin yerini ve durumunu gösterir; kapalıyken nedeni ve izni kimin verebileceği yazar. Öğretim elemanı onaylamadan hiçbir şey uygulanmaz, hiçbir not değişmez.
 - **İşlem kayıtları:** giriş, çıkış ve bütün değişiklikler; süzme, Excel ve CSV.
 - **Yardım:** rol bazlı hızlı tur ve uygulama içinden inen PDF/Word kullanım kılavuzları (`frontend/public/kilavuzlar`).
 
@@ -94,7 +95,7 @@ cd backend; $env:MONGODB_URI = 'mongodb://127.0.0.1:27017/sds_ornek'; npm run se
 cd backend; $env:MONGODB_URI = 'mongodb://127.0.0.1:27017/sds_teslim'; npm run setup:production -- C:\guvenli-klasor\kurulum.json
 ```
 
-Kurulum dosyası [docs/kurulum/kurulum-teslim-sablonu.json](docs/kurulum/kurulum-teslim-sablonu.json) şablonundan doldurulur: fakülte, bölüm, dönem, hesaplar, Bologna kataloğu ([docs/kurulum](docs/kurulum), 118 ders), açılacak dersler ve sorumluları, yapay zekâ izni. Gerçek kişilerin bilgilerini içeren doldurulmuş dosyayı depo dışında saklayın. Adım adım anlatım: [docs/kurulum/README.md](docs/kurulum/README.md).
+Kurulum dosyası [docs/kurulum/kurulum-teslim-sablonu.json](docs/kurulum/kurulum-teslim-sablonu.json) şablonundan doldurulur: fakülte, bölüm, dönem, hesaplar, Bologna kataloğu ([docs/kurulum](docs/kurulum), 118 ders), açılacak dersler ve sorumluları, yapay zekâ izni ve Teknoloji Fakültesi optik formu (`optikSablonu`). Önceden kurulmuş bir veritabanına bu formu eklemek için: `npm run optical:teknoloji -- --varsayilan`. Gerçek kişilerin bilgilerini içeren doldurulmuş dosyayı depo dışında saklayın. Adım adım anlatım: [docs/kurulum/README.md](docs/kurulum/README.md).
 
 ## Çalıştırma
 
@@ -132,7 +133,7 @@ Tarayıcıda `http://localhost:5070` açılır. Sunucu başlarken bağlandığı
 1. [Google AI Studio](https://aistudio.google.com/) üzerinden kendi anahtarınızı alın.
 2. `backend/.env` içinde `AI_PROVIDER=gemini`, `GEMINI_API_KEY=<anahtarınız>` ve `AI_MODEL` değerlerini girin. Anahtarı koda veya depoya yazmayın.
 3. Bağlantıyı uydurma metinle deneyin: `cd backend; npm run ai:gemini-check -- --schemas`.
-4. Bilgi İşlem Yöneticisi “Sistem Ayarları” ekranından yapay zekâ veri iznini açar. Öğrenci adı ve numarası hiçbir zaman gönderilmez.
+4. Bilgi İşlem Yöneticisi “Sistem Ayarları” ekranında hizmeti, modeli, anahtarın tanımlı olup olmadığını (anahtarın kendisi gösterilmez), veri izinlerini ve istek kayıtlarını görür; “Bağlantıyı Doğrula” veri göndermeden anahtar ve modeli denetler. Yapay zekâ veri iznini de bu ekrandan açar. Öğrenci adı ve numarası hiçbir zaman gönderilmez.
 
 Ayrıntılar: [docs/GEMINI-ENTEGRASYONU.md](docs/GEMINI-ENTEGRASYONU.md).
 

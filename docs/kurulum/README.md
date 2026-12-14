@@ -36,6 +36,16 @@ Bu klasör, gerçek kullanım için temiz bir başlangıç kurulumunu yeniden ü
 
    **5060 ve 5061 portlarını kullanmayın.** Chrome ve Edge bu portları (SIP) güvenlik nedeniyle engeller; sayfa `ERR_UNSAFE_PORT` hatasıyla hiç açılmaz.
 
+## Teknoloji Fakültesi optik formu
+
+Kurulum dosyasındaki `"optikSablonu": "teknoloji-fakultesi"` satırı, resmî **Teknoloji Fakültesi Optik Formu**nu fakültenin varsayılan optik şablonu olarak ekler: öğrenci numarası 10 hane, ad soyad, kitapçık A–D, sınav kodu 2 hane, en çok 100 soru, 5 şık. Okuyucu dosyası (TXT) sütunları ve köşe işaretli, yazdırılabilir A4 form aynı şablon sürümündedir; “Optik Form Tarama” bu formu görüntüden okur. Dekanlık aynı formu “Optik Form Şablonları → Hazır Şablon: Teknoloji Fakültesi” düğmesiyle de ekleyebilir.
+
+Daha önce kurulmuş bir veritabanına eklemek için (başka hiçbir kayıt değişmez; önceki varsayılan şablon kullanımda kalır):
+
+```powershell
+cd C:\yol\SDS-TS\backend; $env:MONGODB_URI = 'mongodb://127.0.0.1:27017/sds_teslim'; npm run optical:teknoloji -- --varsayilan
+```
+
 ## Geçici şifreleri yenileme
 
 İlk giriş dosyası başkasının eline geçtiyse, ilk girişini henüz yapmamış hesapların şifrelerini aynı kuralla yenileyin (14 karakter, kriptografik rastgele, hesaba özgü). Roller, dersler ve diğer kayıtlar değişmez. Önceki dosya “GEÇERSİZ” işaretiyle `.onceki-<zaman>.txt` olarak saklanır; iki dosyaya da yalnızca komutu çalıştıran kullanıcı erişebilir. İlk girişini yapmış hesaplar reddedilir; onların şifresi “Kullanıcılar” ekranından sıfırlanır.

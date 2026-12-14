@@ -20,5 +20,6 @@
     { "bolum": "BM", "kod": "3301353", "sorumlular": ["<bolum.baskani@selcuk.edu.tr>"] },
     { "bolum": "BM", "kod": "3301355", "sorumlular": ["<ogretim.elemani@selcuk.edu.tr>"] }
   ],
-  "yapayZeka": { "hariciHizmet": true, "ogrenciCevaplari": false }
+  "yapayZeka": { "hariciHizmet": true, "ogrenciCevaplari": false },
+  "optikSablonu": "teknoloji-fakultesi"
 }

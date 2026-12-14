@@ -131,6 +131,11 @@ export const adminService = {
   illustrateTemplate: (body: { name: string; fields: TemplateInput['fields']; form: TemplateInput['form'] }) => unwrap<TemplateDrawing>(api.post('/admin/optical-templates/illustration', body)),
   templateForm: (id: string, version: number) => unwrap<TemplateDrawing>(api.get(`/admin/optical-templates/${id}/form`, { params: { format: 'svg', version } })),
   templateFormPdf: (id: string, version: number) => downloadFrom(`/admin/optical-templates/${id}/form`, { format: 'pdf', version }, `optik-form-v${version}.pdf`),
+  /** Scannable A4 form (what is printed and read by "Optik Form Tarama") as an image URL for the preview. */
+  templateScanFormImage: async (id: string, version: number) => URL.createObjectURL((await api.get(`/admin/optical-templates/${id}/scan-form`, { params: { format: 'png', version }, responseType: 'blob' })).data as Blob),
+  templateScanFormPdf: (id: string, version: number) => downloadFrom(`/admin/optical-templates/${id}/scan-form`, { format: 'pdf', version }, `optik-cevap-formu-v${version}.pdf`),
+  /** "Hazır Şablon Ekle": the official faculty form as a new versioned template. */
+  addPresetTemplate: (key: 'teknoloji-fakultesi', isDefault: boolean) => unwrap<{ template: OpticalTemplate }>(api.post(`/admin/optical-templates/presets/${key}`, { isDefault })),
 
   policies: () => unwrap<{ policies: InstitutionPolicy[] }>(api.get('/admin/assessment-policies')).then((d) => d.policies),
   savePolicy: (input: InstitutionPolicyInput) => unwrap<{ policy: InstitutionPolicy }>(api.post('/admin/assessment-policies', input)),

@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { Router } from 'express';
 import * as admin from '../controllers/adminController';
 import * as org from '../controllers/orgController';
@@ -20,6 +21,7 @@ import {
   noteSchema,
   opticalTemplateSchema,
   templateFormQuerySchema,
+  templateScanFormQuerySchema,
   templateIllustrationSchema,
   rejectResetRequestSchema,
   termCreateSchema,
@@ -72,6 +74,8 @@ router.get('/optical-templates', dean, admin.listOpticalTemplates);
 router.post('/optical-templates', dean, validate({ body: opticalTemplateSchema }), admin.saveOpticalTemplate);
 router.post('/optical-templates/illustration', dean, validate({ body: templateIllustrationSchema }), admin.illustrateOpticalTemplate);
 router.get('/optical-templates/:id/form', dean, validate({ params: idParamSchema, query: templateFormQuerySchema }), admin.opticalTemplateForm);
+router.post('/optical-templates/presets/:key', dean, validate({ params: z.object({ key: z.enum(['teknoloji-fakultesi']) }), body: z.object({ isDefault: z.boolean().optional() }) }), admin.addOpticalPreset);
+router.get('/optical-templates/:id/scan-form', dean, validate({ params: idParamSchema, query: templateScanFormQuerySchema }), admin.opticalTemplateScanForm);
 router.post('/optical-templates/preview', dean, uploadOptical.single('file'), admin.previewOpticalTemplate);
 router.put('/optical-templates/:id', dean, validate({ params: idParamSchema, body: opticalTemplateSchema }), admin.saveOpticalTemplate);
 

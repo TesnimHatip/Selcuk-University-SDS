@@ -39,6 +39,8 @@ aiRoutes.use(authenticate, requirePasswordChanged);
 aiRoutes.get('/status', p4.aiStatus);
 // Who used the external AI service and when: part of Bilgi İşlem's system settings.
 aiRoutes.get('/requests', authorize(ROLES.BILGI_ISLEM), p4.aiRequests);
+// Checks key and model with the provider without sending any data (Bilgi İşlem, Sistem Ayarları).
+aiRoutes.post('/verify', authorize(ROLES.BILGI_ISLEM), p4.aiVerify);
 
 export const reportRoutes = Router();
 reportRoutes.use(authenticate, requirePasswordChanged);

@@ -5,7 +5,9 @@ import { consumeUploads } from '../middleware/upload';
 import { AiRequest, ReportArchive } from '../models/Phase4';
 import { displayName } from '../services/auditService';
 import { audit } from '../services/auditService';
+import * as aiService from '../services/ai/aiService';
 import { getAiStatus } from '../services/ai/aiService';
+import * as opticalTemplates from '../services/opticalTemplateService';
 import * as evaluation from '../services/ai/evaluationService';
 import * as extraction from '../services/ai/questionExtractionService';
 import * as scores from '../services/ai/scoreSuggestionService';
@@ -104,29 +106,35 @@ export const rejectExtraction = asyncHandler(async (req, res) => {
 
 export const omrBlankForm = asyncHandler(async (req, res) => {
   const exam = examOf(req);
-  const png = await omr.renderForm(omr.DEFAULT_OMR_LAYOUT, { questions: exam.questionCount ?? omr.DEFAULT_OMR_LAYOUT.answers.questions, title: `${courseOf(req).courseCode} ${examService.examLabel(exam)} – Optik Cevap Formu` });
+  // The printed form of the exam's optical template (faculty default otherwise), with the exam's question count.
+  const form = await opticalTemplates.scanFormFor(exam);
+  const fill = { questions: Math.min(exam.questionCount ?? form.layout.answers.questions, form.layout.answers.questions), title: `${courseOf(req).courseCode} ${examService.examLabel(exam)} – Optik Cevap Formu` };
+  res.setHeader('X-Optik-Form', encodeURIComponent(`${form.name}${form.version ? ` (sürüm ${form.version})` : ''}`));
   if (req.query.format === 'png') {
     res.setHeader('Content-Type', 'image/png');
     res.setHeader('Content-Disposition', 'attachment; filename="optik-form.png"');
-    return res.send(png);
+    return res.send(await omr.renderForm(form.layout, fill));
   }
-  const doc = new PDFDocument({ size: 'A4', margin: 0 });
-  const chunks: Buffer[] = [];
-  doc.on('data', (c: Buffer) => chunks.push(c));
-  doc.on('end', () => {
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', 'attachment; filename="optik-form.pdf"');
-    res.send(Buffer.concat(chunks));
-  });
-  doc.image(png, 0, 0, { width: doc.page.width, height: doc.page.height });
-  doc.end();
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', 'attachment; filename="optik-form.pdf"');
+  res.send(await omr.formPdf(form.layout, fill));
 });
 export const omrUpload = asyncHandler(async (req, res) => {
   const uploads = await consumeUploads(req.files as Express.Multer.File[] | undefined);
   const r = await omr.uploadScans(examOf(req), userOf(req), uploads);
   sendSuccess(res, { scans: await omr.listScans(examOf(req)), warnings: r.warnings }, `${r.scans.length} form okundu. Belirsiz okumaları "Optik Okuma Kontrolü" ekranında inceleyin.`, 201);
 });
-export const omrList = asyncHandler(async (req, res) => sendSuccess(res, { scans: await omr.listScans(examOf(req)) }));
+export const omrList = asyncHandler(async (req, res) => {
+  const form = await opticalTemplates.scanFormFor(examOf(req));
+  const l = form.layout;
+  sendSuccess(res, {
+    scans: await omr.listScans(examOf(req)),
+    form: { name: form.name, version: form.version, source: form.source, studentNumberDigits: l.studentNumber.digits, booklets: l.booklet?.codes ?? [], examCodeDigits: l.examCode?.digits ?? 0, nameBox: !!l.nameBox, maxQuestions: l.answers.questions, options: l.answers.options },
+  });
+});
+export const aiVerify = asyncHandler(async (_req, res) => {
+  sendSuccess(res, await aiService.verifyConnection(), 'Yapay zekâ yapılandırması doğrulandı.');
+});
 export const omrImage = asyncHandler(async (req, res) => {
   const img = await omr.scanImage(examOf(req), req.params.id);
   res.setHeader('Content-Type', img.mime);

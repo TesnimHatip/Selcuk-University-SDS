@@ -15,6 +15,7 @@ import { useStatistics } from '../../services/phase4Service';
 import type { AdvancedAnalysis } from '../../types/phase4';
 import { Tabs } from '../../components/ui/Tabs';
 import { EvaluationPanel } from '../phase4/EvaluationPanel';
+import { AiFeaturesCard } from '../phase4/AiFeaturesCard';
 import { fmtCell, fmtPct } from '../phase4/common';
 import { PapersPanel } from '../reports/PapersPanel';
 import { SubmitReportCard } from '../reports/SubmitReportCard';
@@ -286,6 +287,7 @@ export function ExamAnalysisPage() {
           </div>
         }
       />
+      <AiFeaturesCard exam={e} />
       <Tabs<TabId> className="mb-6" label="Sonuç bölümleri" value={tab} onChange={setTab} items={[...TABS]} />
       {(tab === 'soru' || tab === 'cikti') && <CoverageBanner a={a} examId={examId} />}
       {a.classLevel.graded === 0 && tab !== 'rapor' && tab !== 'degerlendirme' && tab !== 'kagit' ? (

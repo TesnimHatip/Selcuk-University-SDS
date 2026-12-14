@@ -96,6 +96,22 @@ Doğrulanan durum (`sds_teslim`):
 | **Düzeltme** | Bütün geçici şifreler tek kurala bağlandı: `crypto.randomInt`, 14 karakter, hesaba özgü, ad/e-posta/yıldan türetilmez, 12’den kısası reddedilir. İlk giriş dosyası yalnızca komutu çalıştıran kullanıcıya açık yazılır; önceki dosya “GEÇERSİZ” işaretiyle ayrı ve korumalı saklanır. `npm run passwords:renew` ilk girişini yapmamış hesapların şifresini aynı kuralla yeniler; kullanılmaya başlanmış hesapları reddeder. |
 | **Son durum** | `professor-test` 219/219 (yönetici sıfırlaması da 14 karakter; geçici şifre yeni şifre olamaz; şifre değişmeden hiçbir işlem yapılamaz). Teslim veritabanının tek kullanımlık kopyasında: yalnızca beş hesabın şifre özeti ve oturum sürümü değişti, roller ve dersler aynı; dosya denetimi 12/12; tarayıcı denetimi 52/52. Teslim veritabanında yenileme 14 Aralık’ta kullanıcı onayıyla yapıldı: önce doğrulanmış yedek alındı; yalnızca beş hesabın şifre özeti ve oturum sürümü değişti, beş “şifre yenileme” işlem kaydı eklendi; ad, e-posta, rol, bölüm ve ders görevlendirmeleri aynı; beşi de ilk girişte şifre değiştirmek zorunda; önceki şifrelerin hiçbiri artık geçerli değil. Önceki bilgi dosyası “GEÇERSİZ” işaretiyle korunuyor. |
 
+## 8. Teknoloji Fakültesi optik formu (14 Aralık)
+
+| | |
+| --- | --- |
+| **Tespit** | Optik şablonlar yalnızca okuyucu dosyasının (TXT) sütunlarını tanımlıyordu; önizlemesi temsili bir çizimdi. Görüntüden okunan SDS formu ise koda sabitti, şablona bağlı değildi; formda ad soyad ve sınav kodu alanı yoktu. Fakülteye özgü resmî bir şablon yoktu. |
+| **Düzeltme** | Her şablon sürümü artık aynı alanlardan üretilen köşe işaretli, yön çubuklu, yazdırılabilir A4 formu da saklar (öğrenci numarası, elle yazılan ad soyad ve imza kutusu, kitapçık, sınav kodu, soru ve şık sayısı, fakülte başlığı). “Optik Form Tarama” sınavın şablonunun veya fakültenin varsayılan şablonunun formunu okur; sınav kodu da okunur ve her okuma şablonunu ve sürümünü kaydeder. Dekanlık ekranına “Hazır Şablon: Teknoloji Fakültesi” düğmesi, gerçek A4 form önizlemesi ve A4 PDF eklendi; kurulum dosyasına `optikSablonu`, var olan kurulumlar için `npm run optical:teknoloji` eklendi. |
+| **Son durum** | “Teknoloji Fakültesi Optik Formu” temiz teslim veritabanına sürüm 1 ve fakültenin varsayılan formu olarak eklendi (önce yedek alındı; yalnızca şablon ve bir işlem kaydı eklendi, eski şablonun yalnızca varsayılan işareti kaldırıldı). Testte doldurulan formlar görüntüden okundu: numara, kitapçık, sınav kodu ve bütün cevaplar doğru; okumalar normal puanlamaya aktarıldı. |
+
+## 9. Yapay zekâ işlevlerinin bulunabilirliği (14 Aralık)
+
+| | |
+| --- | --- |
+| **Tespit** | Yapay zekâ düğmeleri ilgili alt sayfalardaydı (cevap anahtarı denetimi, puan payları, açık uçlu puanlama, değerlendirme metni); sınav sayfasında hepsini bir arada gösteren bir yer yoktu. Bilgi İşlem ekranında API yapılandırmasının geçerliliği denetlenemiyordu. |
+| **Düzeltme** | Her sınav sayfasına ve sonuç sayfasına “Yapay Zekâ Desteği (Google Gemini)” paneli eklendi: kitapçıktan cevap anahtarı denetimi, öğrenme çıktısı eşleştirme önerisi, açık uçlu puan önerisi, genel değerlendirme ve istatistiğe dayalı iyileştirme önerileri; her birinin adımı, durumu, açma bağlantısı ve kapalıyken nedeni ile izni verecek yetkili (Bilgi İşlem). Adım çubuğunda yapay zekâ destekli adımlar “YZ” ile işaretlendi. Sistem Ayarları’na anahtarın tanımlı olup olmadığı (anahtarın kendisi değil), veri izinleri ve veri göndermeden çalışan “Bağlantıyı Doğrula” eklendi. Optik okumanın yapay zekâ olmadığı açıkça yazılıdır. Dekanlık menüsüne yapay zekâ yönetimi eklenmedi. |
+| **Son durum** | Yalıtılmış sentetik veritabanında gerçek tarayıcıyla ve gerçek Gemini ile denendi: bağlantı doğrulandı; cevap anahtarı denetimi, öğrenme çıktısı önerisi ve genel değerlendirme taslağı başarılı; öğretim elemanı taslağı düzenleyip onayladı; notlar değişmedi (33/33). |
+
 ## Tamamlanamayan veya kullanıcıya kalan işler
 
 - GitHub’a gönderme, canlı yayın ve teslim e-postası kullanıcı onayıyla yapılacaktır.

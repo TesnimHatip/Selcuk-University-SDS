@@ -7,7 +7,23 @@ export interface AiStatus {
   testFixture: boolean;
   externalProcessingAllowed: boolean;
   studentAnswerProcessingAllowed: boolean;
+  apiKeyConfigured?: boolean;
+  databaseBlocked?: boolean;
   reason?: string;
+}
+
+/** Result of "Bağlantıyı Doğrula" (no data is sent to the provider). */
+export interface AiVerification {
+  provider: string;
+  model: string;
+  displayName: string | null;
+  inputTokenLimit: number | null;
+  outputTokenLimit: number | null;
+  testFixture: boolean;
+  usable: boolean;
+  reason: string | null;
+  checkedAt: string;
+  dataSent: false;
 }
 
 export interface Decision {
@@ -57,6 +73,9 @@ export interface OmrScan {
   studentNumberStatus: 'OKUNDU' | 'BELIRSIZ';
   bookletType: string | null;
   bookletStatus: 'OKUNDU' | 'BELIRSIZ' | 'YOK';
+  examCode?: string | null;
+  examCodeStatus?: 'OKUNDU' | 'BELIRSIZ' | 'YOK';
+  form?: { name: string; version: number } | null;
   answers: string[];
   flags: MarkFlag[];
   confidence: number;
@@ -66,6 +85,19 @@ export interface OmrScan {
   needsReview: boolean;
   duplicateNumber: boolean;
   createdAt: string;
+}
+
+/** Printed form "Optik Form Tarama" reads for an exam (template form or the built-in SDS form). */
+export interface OmrFormInfo {
+  name: string;
+  version: number;
+  source: 'SINAV' | 'VARSAYILAN' | 'SISTEM';
+  studentNumberDigits: number;
+  booklets: string[];
+  examCodeDigits: number;
+  nameBox: boolean;
+  maxQuestions: number;
+  options: string[];
 }
 
 export interface Allocation {

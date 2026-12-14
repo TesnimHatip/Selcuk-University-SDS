@@ -225,6 +225,7 @@ const printFormSchema = z.object({
   optionCount: z.number({ error: 'Şık sayısı sayısal olmalıdır.' }).int('Şık sayısı tam sayı olmalıdır.').min(2, 'En az 2 şık olmalıdır.').max(5, 'En fazla 5 şık (A–E) desteklenir.'),
   bookletCount: z.number({ error: 'Kitapçık sayısı sayısal olmalıdır.' }).int('Kitapçık sayısı tam sayı olmalıdır.').min(0, 'Kitapçık sayısı negatif olamaz.').max(26, 'En fazla 26 kitapçık kodu olabilir.'),
   title: z.string().trim().max(100).optional(),
+  subtitle: z.string().trim().max(100).optional(),
 });
 const looseRange = z.object({ startIndex: positiveInt('Başlangıç sütunu', 1000), endIndex: positiveInt('Bitiş sütunu', 1000) });
 /** Drawing request of the editor: overlapping ranges are accepted, because showing them is the point. */
@@ -234,6 +235,7 @@ export const templateIllustrationSchema = z.object({
   form: printFormSchema.nullable().optional(),
 });
 export const templateFormQuerySchema = z.object({ format: z.enum(['pdf', 'svg']).optional(), version: z.string().regex(/^\d{1,4}$/).optional() });
+export const templateScanFormQuerySchema = z.object({ format: z.enum(['pdf', 'png']).optional(), version: z.string().regex(/^\d{1,4}$/).optional() });
 
 export const opticalTemplateSchema = z
   .object({

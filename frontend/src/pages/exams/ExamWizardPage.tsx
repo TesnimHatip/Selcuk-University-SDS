@@ -14,6 +14,7 @@ import { ANALYSIS_STEP_LABEL, EVALUATION_LABELS, analysisPath, stepLabel } from 
 import { examService, useExam } from '../../services/examService';
 import { courseKeys } from '../../services/courseService';
 import { Stepper } from './components/Stepper';
+import { AiFeaturesCard } from '../phase4/AiFeaturesCard';
 import { AnswerKeyStep } from './steps/AnswerKeyStep';
 import { ClassListStep } from './steps/ClassListStep';
 import { GradesStep } from './steps/GradesStep';
@@ -134,8 +135,11 @@ export function ExamWizardPage() {
           completed={exam.completedStep}
           maxReachable={exam.status === 'COMPLETED' ? stepCount + 1 : maxReachable}
           onSelect={(step) => (step > stepCount ? navigate(analysisPath(exam._id)) : goTo(step))}
+          aiSteps={[...exam.steps.map((s, i) => (['ANSWER_KEY', 'LEARNING_OUTCOMES', 'SCORES'].includes(s) ? i + 1 : 0)).filter(Boolean), stepCount + 1]}
         />
       </Card>
+
+      <AiFeaturesCard exam={exam} />
 
       <h2 className="mb-5 text-xl font-semibold text-ink">
         {current}. {labels[current - 1]}

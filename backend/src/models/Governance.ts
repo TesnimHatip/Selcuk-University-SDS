@@ -88,6 +88,13 @@ export interface IOmrLayout {
   studentNumber: { x: number; y: number; digits: number; dx: number; dy: number };
   booklet: { x: number; y: number; codes: string[]; dx: number } | null;
   answers: { x: number; y: number; questions: number; perColumn: number; columnDx: number; dx: number; dy: number; options: string[] };
+  /** Exam code digits (columns of 0–9 bubbles), read like the student number. */
+  examCode?: { x: number; y: number; digits: number; dx: number; dy: number } | null;
+  /** Handwritten name/surname and signature box (not read; the student is identified by number). */
+  nameBox?: { x: number; y: number; w: number; h: number } | null;
+  /** Header lines printed on the form (institution, department). */
+  title?: string;
+  subtitle?: string;
 }
 
 export interface IOpticalTemplateVersion {
@@ -109,6 +116,8 @@ export interface IOpticalPrintForm {
   /** Booklet codes printed on the form (A..); 0 = no booklet field. */
   bookletCount: number;
   title?: string;
+  /** Second header line of the printed form (department, form name). */
+  subtitle?: string;
 }
 
 export interface IOpticalTemplate {

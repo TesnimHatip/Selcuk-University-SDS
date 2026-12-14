@@ -102,3 +102,12 @@ Ayrı bir klasöre açıldı; gerçek `.env` dosyası olmadan, JWT anahtarı yal
 | Gerçek Gemini (uydurma metin, 4 çıktı şeması) | Hepsi kabul edildi ve doğrulandı; çıktıda anahtar yok |
 | Gizli bilgi taraması | Gerçek `.env` değeri, ilk giriş şifresi, gerçek kişi bilgisi yok; iki test dosyasında yalnızca sahte sunucu için uydurulmuş anahtar biçimli değer |
 
+## Teknoloji Fakültesi optik formu ve yapay zekâ paneli (14 Aralık)
+
+| Denetim | Ortam | Sonuç |
+| --- | --- | --- |
+| `professor-test` (16 yeni denetim: hazır şablon, yetki, sürüm, A4 önizleme ve PDF, öğretim elemanı erişimi, boş sınav formu, doldurulmuş formun görüntüden okunması, puanlamaya aktarım) | `sds_prof_test` | 235/235 |
+| `omr-robustness` (yerleşik form) | veritabanı yok | Kendinden emin yanlış değer 0 |
+| Tarayıcı: yapay zekâ kapalı/açık paneli, Bilgi İşlem bağlantı doğrulaması (gerçek Gemini), Dekanlık hazır şablonu ve A4 önizleme, yenileme sonrası kalıcılık, öğretim elemanı optik form ekranı, gerçek Gemini ile cevap anahtarı denetimi, öğrenme çıktısı önerisi, genel değerlendirme taslağı, düzenleme ve onay, notların değişmemesi, rol sınırları | yeni sentetik `sds_optik_yz3_test` | 33/33 |
+| `sds_teslim`’e resmî form (`npm run optical:teknoloji -- --varsayilan`) | önce yedek | Yalnızca 1 şablon ve 1 işlem kaydı eklendi; eski şablonun yalnızca varsayılan işareti değişti |
+

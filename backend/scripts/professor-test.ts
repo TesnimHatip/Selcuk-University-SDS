@@ -25,7 +25,7 @@ import PDFDocument from 'pdfkit';
 import { paperShapes, shapesToSvg, type PaperModel } from '../src/services/analysis/paperService';
 import { selectRepresentatives } from '../src/services/analysis/analysisService';
 import { parseQuestionDocument, pdfText } from '../src/services/files/questionDocParser';
-import { DEFAULT_OMR_LAYOUT, renderForm } from '../src/services/omr/omrService';
+import { DEFAULT_OMR_LAYOUT, formSvg, renderForm } from '../src/services/omr/omrService';
 import { classListSpreadsheet, encodeOpticalFile, formatOpticalLine } from '../src/scripts/sampleData';
 
 const DB_NAME = 'sds_prof_test';
@@ -789,6 +789,48 @@ async function main() {
   const formPdf = await binary(`/admin/optical-templates/${tpl._id}/form`, dean.token);
   check('printable PDF of the form', formPdf.status === 200 && formPdf.buf.subarray(0, 4).toString() === '%PDF' && (await pdfText(formPdf.buf)).text.includes('CEVAPLAR'));
   check('cross-faculty: template invisible and not editable for another dean', (await call('GET', '/admin/optical-templates', dean2.token)).json.data.templates.every((t: Json) => t._id !== tpl._id) && (await call('PUT', `/admin/optical-templates/${tpl._id}`, dean2.token, { name: 'Önizlemeli şablon', encoding: 'utf-8', fields, answerKeyRule: { enabled: false, studentNumberPattern: '^0+$' } })).status === 403 && (await call('GET', `/admin/optical-templates/${tpl._id}/form`, dean2.token)).status === 404);
+
+  // ================================================================ Technology Faculty optical form
+  console.log('# Teknoloji Fakültesi Optik Formu: Dekanlık hazır şablonu, A4 form, görüntüden okuma');
+  {
+    const before = (await call('GET', '/admin/optical-templates', dean.token)).json.data.templates as Json[];
+    check('teacher, head and Bilgi İşlem cannot add the official form -> 403', (await Promise.all([ayse, head, it].map((u) => call('POST', '/admin/optical-templates/presets/teknoloji-fakultesi', u.token, { isDefault: true })))).every((x) => x.status === 403));
+    r = await call('POST', '/admin/optical-templates/presets/teknoloji-fakultesi', dean.token, { isDefault: true });
+    const tf = r.json.data?.template;
+    const tfv = tf?.versions?.[0];
+    check('Dekanlık adds "Teknoloji Fakültesi Optik Formu" as version 1, default, active', r.status === 201 && tf.name === 'Teknoloji Fakültesi Optik Formu' && tf.currentVersion === 1 && tf.isDefault === true && tf.isActive === true, r.json);
+    check('reader layout: number 1–10, name 11–35, booklet 36, exam code 37–38, answers 39–138', JSON.stringify(tfv.fields) === JSON.stringify({ studentNumber: { startIndex: 1, endIndex: 10 }, studentName: { startIndex: 11, endIndex: 35 }, bookletType: { startIndex: 36, endIndex: 36 }, examType: { startIndex: 37, endIndex: 38 }, answers: { startIndex: 39, endIndex: 138 } }), tfv.fields);
+    const tl = tfv.omrLayout as typeof DEFAULT_OMR_LAYOUT;
+    check('version carries its scannable A4 form: 10 digits, A–D, 2-digit exam code, name box, 100 questions, A–E, header', tl && tl.studentNumber.digits === 10 && tl.booklet?.codes.join('') === 'ABCD' && tl.examCode?.digits === 2 && !!tl.nameBox && tl.answers.questions === 100 && tl.answers.options.join('') === 'ABCDE' && tl.title === 'Selçuk Üniversitesi Teknoloji Fakültesi' && !!tl.subtitle, tl);
+    check('same official form cannot be added twice -> 409', (await call('POST', '/admin/optical-templates/presets/teknoloji-fakultesi', dean.token, {})).status === 409);
+    const after = (await call('GET', '/admin/optical-templates', dean.token)).json.data.templates as Json[];
+    check('existing templates keep every version; only the default flag moved to the new form', before.every((b) => { const a = after.find((x) => x._id === b._id); return a && JSON.stringify(a.versions) === JSON.stringify(b.versions) && a.currentVersion === b.currentVersion && a.isActive === b.isActive && a.isDefault === false; }));
+    const png = await binary(`/admin/optical-templates/${tf._id}/scan-form?format=png`, dean.token);
+    check('A4 preview image of the scannable form (1240×1754 = A4 at 150 dpi)', png.status === 200 && png.type === 'image/png' && png.buf.readUInt32BE(16) === 1240 && png.buf.readUInt32BE(20) === 1754);
+    const a4 = await binary(`/admin/optical-templates/${tf._id}/scan-form`, dean.token);
+    check('print-ready A4 PDF of the form', a4.status === 200 && a4.buf.subarray(0, 4).toString() === '%PDF' && /\/MediaBox \[0 0 595\.28 841\.89\]/.test(a4.buf.toString('latin1')));
+    const svgForm = formSvg(tl, { title: 'x' });
+    check('printed form shows corner marks, orientation bar, name box, exam code and the faculty header', (svgForm.match(/width="40" height="40" fill="#000"/g) ?? []).length === 4 && svgForm.includes('width="120" height="28"') && svgForm.includes('ADI SOYADI') && svgForm.includes('İMZA') && svgForm.includes('SINAV KODU') && svgForm.includes('TEKNOLOJİ FAKÜLTESİ'));
+    check('teacher, head and another dean cannot open the Dekanlık preview -> 403', (await Promise.all([ayse, head].map((u) => binary(`/admin/optical-templates/${tf._id}/scan-form?format=png`, u.token)))).every((x) => x.status === 403) && (await binary(`/admin/optical-templates/${tf._id}/scan-form?format=png`, dean2.token)).status === 404);
+    r = await call('GET', '/org/optical-templates', ayse.token);
+    check('instructor sees the official form among the usable templates', r.status === 200 && r.json.data.templates.some((t: Json) => t._id === tf._id && t.isDefault));
+    r = await call('POST', `/courses/${bil301._id}/exams`, ayse.token, { examType: 'QUIZ', evaluationType: 'MULTIPLE_CHOICE', title: 'Teknoloji formu' });
+    const examT = r.json.data.exam._id as string;
+    r = await call('GET', `/exams/${examT}/omr/scans`, ayse.token);
+    check('exam uses the faculty default form for scanning (name, version, fields)', r.json.data.form?.name === 'Teknoloji Fakültesi Optik Formu' && r.json.data.form.version === 1 && r.json.data.form.source === 'VARSAYILAN' && r.json.data.form.examCodeDigits === 2 && r.json.data.form.nameBox === true, r.json.data.form);
+    const blankPdf = await binary(`/exams/${examT}/omr/form`, ayse.token);
+    const blankPng = await binary(`/exams/${examT}/omr/form?format=png`, ayse.token);
+    check('instructor downloads the blank exam form in this template (A4 PDF and PNG)', blankPdf.status === 200 && blankPdf.buf.subarray(0, 4).toString() === '%PDF' && blankPng.status === 200 && blankPng.buf.readUInt32BE(16) === 1240);
+    const fill3 = sheets.filter((x) => x.booklet === 'A' && !x.printed.includes('*')).slice(0, 3);
+    await upload(`/exams/${examT}/files/class-list`, ayse.token, [{ name: 'liste.xlsx', data: await classListSpreadsheet(fill3) }]);
+    const tfForms = await Promise.all(fill3.map(async (x, i) => ({ name: `tf${i}.jpg`, data: await renderForm(tl, { studentNumber: x.studentNumber, booklet: 'A', examCode: `0${i + 1}`, answers: x.printed, questions: 10 }, 'jpeg') })));
+    r = await upload(`/exams/${examT}/omr/scans`, ayse.token, tfForms, 'files');
+    const read = (r.json.data?.scans ?? []) as Json[];
+    check('filled Technology Faculty forms are read from the image: number, booklet, exam code and all answers', read.length === 3 && read.every((x, i) => x.studentNumber === fill3[i].studentNumber.padEnd(10, ' ').trim() && x.bookletType === 'A' && x.examCode === `0${i + 1}` && x.examCodeStatus === 'OKUNDU' && x.answers.slice(0, 10).join('') === fill3[i].printed.slice(0, 10).join('')), read.map((x) => [x.studentNumber, x.bookletType, x.examCode, x.answers?.slice(0, 10).join('')]));
+    check('each reading records the template and version it was read with', read.every((x) => x.form?.name === 'Teknoloji Fakültesi Optik Formu' && x.form.version === 1));
+    r = await call('POST', `/exams/${examT}/omr/import`, ayse.token);
+    check('readings enter the normal grading pipeline (import)', r.status === 200, r.json?.message);
+  }
 
   // ================================================================ report submission
   console.log('# report to the department head: draft, sent, revision');

@@ -14,7 +14,7 @@ import type {
   GeneratedBooklets,
   ImprovementAction,
   MappingSuggestion,
-  OmrScan,
+  OmrFormInfo, OmrScan,
   OpenAnswer,
   OutcomeRevision,
   OutcomeSuggestion,
@@ -27,6 +27,7 @@ import type {
   ReportType,
   ScoreSuggestion,
   SubmissionInput,
+  AiVerification,
 } from '../types/phase4';
 
 export const p4Keys = {
@@ -60,6 +61,7 @@ export async function downloadFrom(url: string, params: Record<string, unknown>,
 
 export const p4 = {
   aiStatus: () => unwrap<{ status: AiStatus }>(api.get('/ai/status')).then((d) => d.status),
+  aiVerify: () => unwrap<AiVerification>(api.post('/ai/verify')),
   aiRequests: (page = 1) => unwrap<{ items: Record<string, unknown>[]; total: number }>(api.get('/ai/requests', { params: { page } })),
   statistics: (examId: string) => unwrap<{ analysis: AdvancedAnalysis }>(api.get(`/exams/${examId}/statistics`)).then((d) => d.analysis),
 
@@ -71,6 +73,7 @@ export const p4 = {
   rejectExtraction: (examId: string, id: string, note?: string) => unwrap(api.post(`/exams/${examId}/question-extractions/${id}/reject`, { note })),
 
   omrScans: (examId: string) => unwrap<{ scans: OmrScan[] }>(api.get(`/exams/${examId}/omr/scans`)).then((d) => d.scans),
+  omrFormInfo: (examId: string) => unwrap<{ form: OmrFormInfo }>(api.get(`/exams/${examId}/omr/scans`)).then((d) => d.form),
   omrUpload: async (examId: string, files: File[], onProgress?: (p: number) => void) => {
     const form = new FormData();
     files.forEach((f) => form.append('files', f));

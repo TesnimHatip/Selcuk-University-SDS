@@ -9,6 +9,7 @@ import { ANSWER_OPTIONS, bookletCodes } from '../../utils/constants';
 import { round2 } from '../../utils/text';
 import { examLabel } from '../exams/examService';
 import { optionOrderFor, positionsFor } from '../exams/grading';
+import type { IOmrLayout } from '../../models/Governance';
 import { formGeometry, locatedPage } from '../omr/omrService';
 import { readStoredFile } from '../storage';
 import { selectRepresentatives, type RepresentativeCounts } from './analysisService';
@@ -386,7 +387,8 @@ async function scanFor(exam: ExamDocument, studentId: string) {
   const scan = scans.find((x) => same(x.answers, record.answers));
   if (!scan) return null;
   const data = await readStoredFile('omr', scan.storedName);
-  return data ? locatedPage(data) : null;
+  // The layout the scan was read with (template form); older scans used the built-in SDS form.
+  return data ? locatedPage(data, (scan.layout as IOmrLayout | null) ?? undefined) : null;
 }
 
 export async function drawPaper(exam: ExamDocument, m: PaperModel): Promise<{ shapes: Shape[]; background?: Buffer; source: PaperModel['source'] }> {

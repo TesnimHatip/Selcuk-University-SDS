@@ -112,6 +112,18 @@ export interface OpticalPrintForm {
   optionCount: number;
   bookletCount: number;
   title?: string;
+  subtitle?: string;
+}
+
+/** Scannable A4 form of a template version (read by "Optik Form Tarama"). */
+export interface OmrFormLayout {
+  studentNumber: { digits: number };
+  booklet: { codes: string[] } | null;
+  examCode?: { digits: number } | null;
+  nameBox?: object | null;
+  answers: { questions: number; options: string[] };
+  title?: string;
+  subtitle?: string;
 }
 
 export interface OpticalTemplateVersion {
@@ -120,6 +132,7 @@ export interface OpticalTemplateVersion {
   fields: { studentNumber: FieldRange; studentName: FieldRange | null; bookletType: FieldRange | null; examType: FieldRange | null; answers: FieldRange };
   answerKeyRule: AnswerKeyRule;
   form?: OpticalPrintForm | null;
+  omrLayout?: OmrFormLayout | null;
   note?: string;
   createdBy: { name: string; surname: string } | string;
   createdAt: string;

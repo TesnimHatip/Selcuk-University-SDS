@@ -7,6 +7,7 @@ import { User, type UserDocument } from '../models/User';
 import { audit, displayName } from '../services/auditService';
 import * as courseService from '../services/courseService';
 import * as opticalTemplates from '../services/opticalTemplateService';
+import * as omr from '../services/omr/omrService';
 import * as policyService from '../services/policyService';
 import * as templateForm from '../services/templateFormService';
 import { auditMeta, exportAuditLogs, listAuditLogs as queryAuditLogs, type AuditQuery } from '../services/auditQueryService';
@@ -297,6 +298,12 @@ export const saveOpticalTemplate = asyncHandler(async (req, res) => {
   sendSuccess(res, { template, versionCreated: template.versionCreated }, template.versionCreated ? `Optik şablon kaydedildi (yeni sürüm ${template.currentVersion}).` : `Şablon bilgileri güncellendi; alan düzeni değişmediği için sürüm ${template.currentVersion} geçerli.`, req.params.id ? 200 : 201);
 });
 
+/** "Hazır Şablon Ekle": an official form (e.g. Teknoloji Fakültesi Optik Formu) as a new versioned template. */
+export const addOpticalPreset = asyncHandler(async (req, res) => {
+  const template = await opticalTemplates.addPresetTemplate(req.user!, req.params.key as opticalTemplates.PresetKey, { isDefault: req.body?.isDefault === true });
+  sendSuccess(res, { template }, `"${template.name}" sürüm ${template.currentVersion} olarak kaydedildi.`, 201);
+});
+
 /** Drawing of the form for an unsaved layout, with the problems found in it. */
 export const illustrateOpticalTemplate = asyncHandler(async (req, res) => {
   const { name, fields, form } = req.body;
@@ -314,6 +321,20 @@ export const opticalTemplateForm = asyncHandler(async (req, res) => {
   res.setHeader('Content-Disposition', `attachment; filename="optik-form-v${version.version}.pdf"`);
   res.setHeader('Cache-Control', 'private, no-store');
   res.send(await templateForm.templatePdf(`${template.name} v${version.version}`, version.fields, version.form));
+});
+
+/** Scannable A4 form of a template version: what is printed and what "Optik Form Tarama" reads. */
+export const opticalTemplateScanForm = asyncHandler(async (req, res) => {
+  const { template, version, layout } = await opticalTemplates.templateScanLayout(await requireFaculty(req.user!), req.params.id, req.query.version ? Number(req.query.version) : undefined);
+  const fill = { title: `${template.name} · sürüm ${version.version}` };
+  res.setHeader('Cache-Control', 'private, no-store');
+  if (req.query.format === 'png') {
+    res.setHeader('Content-Type', 'image/png');
+    return res.send(await omr.renderForm(layout, fill));
+  }
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="optik-form-${template._id}-v${version.version}.pdf"`);
+  res.send(await omr.formPdf(layout, fill));
 });
 
 export const previewOpticalTemplate = asyncHandler(async (req, res) => {

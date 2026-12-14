@@ -38,7 +38,35 @@ export interface AiStatus {
   fallbackEnabled: boolean;
   /** Connected database is on the AI block list (copy of real data). */
   databaseBlocked: boolean;
+  /** Whether the provider key is set on the server (the key itself is never sent). */
+  apiKeyConfigured: boolean;
   reason?: string;
+}
+
+/**
+ * "Bağlantıyı Doğrula" in Sistem Ayarları: asks the provider whether the configured key can use the
+ * configured model (Gemini models.get). No exam, student or document data is sent and nothing is
+ * stored; the key never leaves the server.
+ */
+export async function verifyConnection() {
+  const status = await getAiStatus();
+  if (!status.provider) throw AppError.badRequest('Yapay zekâ sağlayıcısı yapılandırılmamış (AI_PROVIDER). Sunucu ayarlarını tamamlayın.');
+  if (status.provider !== 'gemini') throw AppError.badRequest('Veri göndermeden bağlantı doğrulaması yalnızca Google Gemini için yapılır.');
+  if (!env.ai.geminiApiKey) throw AppError.badRequest('Gemini API anahtarı tanımlanmamış (GEMINI_API_KEY).');
+  if (!env.ai.model) throw AppError.badRequest('Gemini modeli tanımlanmamış (AI_MODEL).');
+  const info = await verifyGeminiModel({ force: true });
+  return {
+    provider: status.provider,
+    model: info.name.replace(/^models\//, ''),
+    displayName: info.displayName ?? null,
+    inputTokenLimit: info.inputTokenLimit ?? null,
+    outputTokenLimit: info.outputTokenLimit ?? null,
+    testFixture: status.testFixture,
+    usable: status.available,
+    reason: status.reason ?? null,
+    checkedAt: new Date().toISOString(),
+    dataSent: false,
+  };
 }
 
 export async function getAiStatus(): Promise<AiStatus> {
@@ -52,6 +80,7 @@ export async function getAiStatus(): Promise<AiStatus> {
     // Provider-side model fallback exists only for Anthropic.
     fallbackEnabled: env.ai.fallbackEnabled && env.ai.provider === 'anthropic',
     databaseBlocked: env.ai.blockedDatabases.includes((mongoose.connection.name ?? '').toLowerCase()),
+    apiKeyConfigured: env.ai.provider === 'gemini' ? !!env.ai.geminiApiKey : !!env.ai.apiKey,
   };
   if (base.databaseBlocked) {
     return {

@@ -9,6 +9,7 @@
  *  - dersler: courses of the open term, opened from that catalogue by code, with their responsible
  *    instructors (Dekanlık, department head or instructor accounts of the file),
  *  - yapayZeka: the initial AI data permission (default: closed).
+ *  - optikSablonu: "teknoloji-fakultesi" adds the official faculty form as the default optical template.
  * Course data is never invented: a course that is not in the Bologna copy stops the installation.
  *
  *   MONGODB_URI="<bağlantı adresi>" npm run setup:production -- kurulum.json
@@ -33,6 +34,7 @@ import * as courseService from '../services/courseService';
 import { DEFAULT_OPTICAL_FORM } from '../models/SystemSettings';
 import { ROLES, termOrder, type Role } from '../utils/constants';
 import { generateTemporaryPassword, hashPassword } from '../utils/password';
+import { addPresetTemplate } from '../services/opticalTemplateService';
 import { writeCredentialsFile } from './credentialsFile';
 import { databaseNameOf } from './seedGuard';
 
@@ -48,6 +50,7 @@ const config = z.object({
   bologna: z.array(z.object({ bolum: z.string().min(2), dosya: z.string().min(1) })).default([]),
   dersler: z.array(z.object({ bolum: z.string().min(2), kod: z.string().min(2), sorumlular: z.array(z.email()).min(1) })).default([]),
   yapayZeka: z.object({ hariciHizmet: z.boolean(), ogrenciCevaplari: z.boolean() }).optional(),
+  optikSablonu: z.enum(['teknoloji-fakultesi']).optional(),
 });
 const bolognaCopy = z.object({
   kaynak: z.object({ adres: z.string().url(), alinmaZamani: z.string(), protokol: z.string() }).passthrough(),
@@ -188,6 +191,8 @@ async function main() {
     await courseService.setResponsibleInstructors(actor, offering, d.sorumlular.map((e) => String(users.get(e)!._id)));
     opened++;
   }
+  // Official faculty form, through the same service as "Hazır Şablon Ekle" on the Dekanlık screen.
+  if (c.optikSablonu) await addPresetTemplate(dean, c.optikSablonu, { isDefault: true, note: 'Resmî fakülte formu; ilk kurulumda eklendi.' });
   if (c.yapayZeka) {
     await SystemSettings.updateOne({ key: 'global' }, { $set: { aiPolicy: { allowExternalProcessing: c.yapayZeka.hariciHizmet, allowStudentAnswerProcessing: c.yapayZeka.hariciHizmet && c.yapayZeka.ogrenciCevaplari } } });
   }
@@ -203,6 +208,7 @@ async function main() {
     'Her kişiye yalnızca kendi bilgisini, yüz yüze veya kurumsal bir kanaldan ayrı ayrı iletin; sonra bu dosyayı silin.',
   ], handover);
   console.log(`[kurulum] "${dbName}" hazır: 1 fakülte, ${c.bolumler.length} bölüm, ${handover.length} hesap, 1 açık dönem, ${await CourseDefinition.countDocuments()} Bologna dersi, ${opened} açılmış ders. Öğrenci, sınav ve not kaydı yok.`);
+  if (c.optikSablonu) console.log('[kurulum] Optik form: "Teknoloji Fakültesi Optik Formu" (varsayılan, taranabilir A4 form).');
   if (c.yapayZeka) console.log(`[kurulum] Yapay zekâ veri izni: harici hizmet ${c.yapayZeka.hariciHizmet ? 'açık' : 'kapalı'}, öğrenci cevapları ${c.yapayZeka.hariciHizmet && c.yapayZeka.ogrenciCevaplari ? 'açık' : 'kapalı'}.`);
   console.log(`[kurulum] İlk giriş bilgileri: ${out}`);
 }
