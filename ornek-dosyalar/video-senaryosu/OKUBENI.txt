@@ -1,7 +1,0 @@
-﻿Video ve deneme için örnek dosyalar. Sorular ve öğrenciler tamamen uydurmadır.
-
-1  A kitapçığı: doğru şıklar sarı ile işaretli (cevap anahtarı belgeden okunur).
-2  B kitapçığı: aynı sorular, farklı soru ve şık sırası; işaret yok.
-3  Sınıf listesi: 30 öğrenci.
-4  Optik okuyucu çıktısı: 28 kayıt. Bir numara eksik okunmuş, bir kayıtta kitapçık kodu yok.
-   Şablon: Varsayılan şablon.
